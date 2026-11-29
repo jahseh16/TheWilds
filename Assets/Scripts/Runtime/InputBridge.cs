@@ -1,0 +1,46 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Wilds
+{
+    /// <summary>Single place gameplay reads input from. Touch UI writes UiMove/UiLook; keyboard/mouse is an editor fallback.</summary>
+    [DefaultExecutionOrder(-100)]
+    public class InputBridge : MonoBehaviour
+    {
+        public Vector2 Move { get; private set; }
+        public Vector2 LookDelta { get; private set; }
+        public Vector2 UiMove;
+        public Vector2 UiLook;
+        bool hit, pickup;
+
+        public void RequestHit() { hit = true; }
+        public void RequestPickup() { pickup = true; }
+        public bool ConsumeHit() { bool v = hit; hit = false; return v; }
+        public bool ConsumePickup() { bool v = pickup; pickup = false; return v; }
+
+        void Update()
+        {
+            Vector2 move = UiMove;
+            Vector2 look = UiLook;
+            UiLook = Vector2.zero;
+
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                Vector2 k = Vector2.zero;
+                if (kb.wKey.isPressed) k.y += 1;
+                if (kb.sKey.isPressed) k.y -= 1;
+                if (kb.dKey.isPressed) k.x += 1;
+                if (kb.aKey.isPressed) k.x -= 1;
+                if (k != Vector2.zero) move = k.normalized;
+                if (kb.fKey.wasPressedThisFrame) hit = true;
+                if (kb.eKey.wasPressedThisFrame) pickup = true;
+            }
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.isPressed) look += mouse.delta.ReadValue() * 0.1f;
+
+            Move = move;
+            LookDelta = look;
+        }
+    }
+}
