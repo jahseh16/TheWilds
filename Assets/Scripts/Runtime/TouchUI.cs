@@ -53,7 +53,7 @@ namespace Wilds
 
         void Start() { RefreshInventory(); }
 
-        void RefreshInventory() { inventoryText.text = "Troncos: " + inventory.Logs + "    Piedras: " + inventory.Stones; }
+        void RefreshInventory() { inventoryText.text = "Troncos: " + inventory.Logs; }
 
         void OnPreviewChanged(bool on)
         {
@@ -65,7 +65,7 @@ namespace Wilds
 
         void OnState(RunState s)
         {
-            if (s == RunState.Running) goalText.text = "Meta: reúne 3 troncos y 2 piedras, abre Construir y enciende una fogata";
+            if (s == RunState.Running) goalText.text = "Meta: reúne 5 troncos, abre Construir y enciende una fogata";
             if (s == RunState.Won) { goalText.text = "¡Fogata encendida!"; winPanel.SetActive(true); }
         }
 

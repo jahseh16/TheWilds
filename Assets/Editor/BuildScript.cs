@@ -14,7 +14,7 @@ namespace Wilds.EditorTools
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Scenes/Main.unity" },
-                locationPathName = "Builds/TheWilds_v0.1.apk",
+                locationPathName = "Builds/TheWilds_v0.2.apk",
                 target = BuildTarget.Android,
                 options = BuildOptions.None
             };
