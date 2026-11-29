@@ -22,11 +22,18 @@ namespace Wilds
             input.UiMove = v / radius;
         }
 
-        public void OnPointerUp(PointerEventData e)
+        public void OnPointerUp(PointerEventData e) { ResetStick(); }
+
+        void ResetStick()
         {
-            knob.anchoredPosition = Vector2.zero;
-            input.UiMove = Vector2.zero;
+            if (knob != null) knob.anchoredPosition = Vector2.zero;
+            if (input != null) input.UiMove = Vector2.zero;
         }
+
+        // Never leave the stick stuck: finger lifted, focus lost, app paused, or object disabled.
+        void OnDisable() { ResetStick(); }
+        void OnApplicationFocus(bool focus) { if (!focus) ResetStick(); }
+        void OnApplicationPause(bool paused) { if (paused) ResetStick(); }
     }
 
     /// <summary>Drag anywhere on the right side of the screen to rotate the camera.</summary>
