@@ -38,7 +38,9 @@ namespace Wilds
             Speed = Time.deltaTime > 0f ? moved.magnitude / Time.deltaTime : 0f;
             Grounded = cc.isGrounded;
             AirTime = Grounded ? 0f : AirTime + Time.deltaTime;
-            if (dir.sqrMagnitude > 0.01f)
+            // first person: the body always faces where the camera looks (strafing; hits land in front of the view)
+            if (rig.FirstPerson) transform.rotation = Quaternion.Euler(0f, rig.Yaw, 0f);
+            else if (dir.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 12f * Time.deltaTime);
         }
     }

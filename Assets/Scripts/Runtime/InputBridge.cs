@@ -11,7 +11,7 @@ namespace Wilds
         public Vector2 LookDelta { get; private set; }
         public Vector2 UiMove;
         public Vector2 UiLook;
-        bool hit, pickup, jump;
+        bool hit, pickup, jump, toggleView;
         public bool Run { get; private set; }
 
         public void RequestHit() { hit = true; }
@@ -20,6 +20,8 @@ namespace Wilds
         public bool ConsumePickup() { bool v = pickup; pickup = false; return v; }
         public void RequestJump() { jump = true; }
         public bool ConsumeJump() { bool v = jump; jump = false; return v; }
+        public void RequestToggleView() { toggleView = true; }
+        public bool ConsumeToggleView() { bool v = toggleView; toggleView = false; return v; }
 
         void Update()
         {
@@ -39,6 +41,7 @@ namespace Wilds
                 if (kb.fKey.wasPressedThisFrame) hit = true;
                 if (kb.eKey.wasPressedThisFrame) pickup = true;
                 if (kb.spaceKey.wasPressedThisFrame) jump = true;
+                if (kb.vKey.wasPressedThisFrame) toggleView = true;
                 Run = kb.leftShiftKey.isPressed;
             }
             else Run = false;

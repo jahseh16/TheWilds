@@ -16,7 +16,8 @@ namespace Wilds
         public GameLoop loop;
 
         Font font;
-        Text inventoryText, goalText, messageText, horaText, calidadText;
+        Text inventoryText, goalText, messageText, horaText, calidadText, viewText;
+        CameraRig rig;
         TimeOfDay tod;
         QualityPresets quality;
         float labelTimer;
@@ -59,7 +60,12 @@ namespace Wilds
             RefreshInventory();
             tod = FindFirstObjectByType<TimeOfDay>(); quality = FindFirstObjectByType<QualityPresets>();
             RefreshLabels();
+            if (rig != null) { rig.ViewChanged += OnViewChanged; OnViewChanged(rig.FirstPerson); }
         }
+
+        void OnDestroy() { if (rig != null) rig.ViewChanged -= OnViewChanged; }
+
+        void OnViewChanged(bool firstPerson) { if (viewText != null) viewText.text = "VISTA\n" + (firstPerson ? "1ª" : "3ª"); }
 
         void Update()
         {
@@ -145,6 +151,17 @@ namespace Wilds
                               () => { if (tod != null) { tod.NextMoment(); ShowMessage(tod.MomentName); RefreshLabels(); } });
             calidadText = Button(root, "Calidad", "CALIDAD", new Vector2(1, 1), new Vector2(-800, -70), new Vector2(300, 90), new Color(0.32f, 0.50f, 0.50f, 0.85f), 26,
                                  () => { if (quality != null) { quality.Cycle(); ShowMessage("Calidad " + quality.LevelName.ToLowerInvariant()); RefreshLabels(); } });
+
+            // camera view (1st / 3rd person): a small dark round button above GOLPEAR, clear of the joystick, the action buttons
+            // and CONFIRMAR/CANCELAR; always visible
+            rig = FindFirstObjectByType<CameraRig>();
+            var ring = Img(root, "VistaRing", circle, new Color(1f, 1f, 1f, 0.30f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(142, 142), new Vector2(-170, 475));
+            ring.GetComponent<Image>().raycastTarget = false;                    // a thin light rim around the dark disc
+            viewText = Button(root, "Vista", "VISTA\n3ª", new Vector2(1, 0), new Vector2(-170, 475), new Vector2(134, 134), new Color(0.06f, 0.07f, 0.08f, 0.88f), 26,
+                              () => { if (input != null) input.RequestToggleView(); });
+            var vb = viewText.GetComponentInParent<UnityEngine.UI.Button>();
+            var cb = vb.colors; cb.highlightedColor = Color.white; cb.selectedColor = Color.white; cb.pressedColor = new Color(0.55f, 0.75f, 0.95f); vb.colors = cb;
+            viewText.lineSpacing = 0.85f; viewText.color = new Color(0.92f, 0.95f, 0.97f);
 
             // build menu
             buildMenu = new GameObject("BuildMenu", typeof(RectTransform), typeof(Image));
