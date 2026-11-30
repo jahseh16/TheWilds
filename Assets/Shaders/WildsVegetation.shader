@@ -92,6 +92,9 @@ Shader "Wilds/Vegetation"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull [_Cull]
+            // alpha to coverage (the game always runs with MSAA 2x): leaf and blade edges get partial sample coverage instead
+            // of a hard stair-stepped cut; where a driver ignores it, the clip below is a plain alpha test
+            AlphaToMask On
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -149,7 +152,9 @@ Shader "Wilds/Vegetation"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
-                clip(tex.a - _Cutoff);
+                // alpha sharpened to the pixel footprint around the cutoff: 0.5 exactly on the cutoff edge, 0..1 over ~1 pixel
+                half cover = _Cutoff > 0.001h ? saturate((tex.a - _Cutoff) / max(fwidth(tex.a), 0.0001h) + 0.5h) : 1.0h;
+                clip(cover - 0.25h);
                 clip(LodKeep(i.lodDist, i.positionCS.xy));
                 tex.rgb *= lerp(half3(1, 1, 1), lerp(_TintDark.rgb, _TintLight.rgb, i.aoFog.z), _TintVar);   // no two leaf clusters the same green
                 half3 n = normalize(i.normalWS) * ((front || _FlipBackNormals < 0.5h) ? 1.0h : -1.0h);
@@ -175,7 +180,7 @@ Shader "Wilds/Vegetation"
                 }
                 col += tex.rgb * WildsFire(i.positionWS, n) * lerp(1.0h, ao, 0.6h);     // campfire
                 col = MixFog(col, i.aoFog.y);
-                return half4(col, 1);
+                return half4(col, cover);
             }
             ENDHLSL
         }

@@ -52,6 +52,7 @@ namespace Wilds.EditorTools
             SetupImports();
             var layers = MakeLayers();
             var terrainMat = MakeTerrainMaterial();
+            MobileTerrainSamplerBudget();
             var cover = MakeCoverKinds();
             var debris = MakeDebris();
             AssetDatabase.SaveAssets();
@@ -203,12 +204,39 @@ namespace Wilds.EditorTools
             return l;
         }
 
+        /// <summary>
+        /// OpenGL ES 3 drivers allow 16 textures per fragment shader. Terrain Lit with 4 layers, normal maps, mask maps and
+        /// Height-based Blend already needs 13 (control + 4 x 3); on top of that come the per-pixel terrain normal (needed:
+        /// without it the instanced terrain gets no ambient light), the main shadow map and the reflection cubemap = 16. Every
+        /// other optional texture pushed it past 16 and the shader failed to link on the phone (flat, untextured ground):
+        /// terrain holes, the second cubemap of reflection-probe blending and the light cookie atlas. None of them is used by
+        /// this game, so they are switched off in every URP asset: 16 textures, the GLES limit. Vulkan has no such limit.
+        /// </summary>
+        public static void MobileTerrainSamplerBudget()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var so = new SerializedObject(AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(path));
+                foreach (var prop in new[] { "m_SupportsTerrainHoles", "m_ReflectionProbeBlending", "m_SupportsLightCookies" })
+                {
+                    var sp = so.FindProperty(prop);
+                    if (sp == null) { Debug.LogWarning("Wilds: URP property not found: " + prop); continue; }
+                    sp.boolValue = false;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(so.targetObject);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         static Material MakeTerrainMaterial()
         {
             string path = Mats + "/TerrainForest.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")); AssetDatabase.CreateAsset(m, path); }
             m.SetFloat("_EnableHeightBlend", 1f); m.SetFloat("_HeightTransition", 0.35f); m.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
+            // the per-pixel normal must stay on: without it the instanced terrain got no ambient light (black in shade)
             m.SetFloat("_EnableInstancedPerPixelNormal", 1f); m.EnableKeyword("_TERRAIN_INSTANCED_PERPIXEL_NORMAL");
             m.EnableKeyword("_NORMALMAP"); m.EnableKeyword("_MASKMAP");
             EditorUtility.SetDirty(m);
@@ -275,6 +303,14 @@ namespace Wilds.EditorTools
                     // rock: steep slopes, the summit, and convex knobs and ridges on sloping ground
                     float rock = Mathf.Max(1f - Smooth(cos38, cos24, ny), Smooth(150f, 180f, h + bend * 14f));
                     rock = Mathf.Max(rock, Smooth(0.35f, 1.2f, -concave) * Smooth(0.97f, 0.90f, ny) * 0.85f);
+                    // strata: ledges of bare rock every ~15 m of height on the mountain's slopes, wavering with noise - the
+                    // mountain reads as layered relief from far away (only colour: the heightmap is not touched)
+                    if (h > 50f)
+                    {
+                        float band = Mathf.Sin((h + bend * 6f + (N(x * 0.018f + 7f, z * 0.018f + 3f) - 0.5f) * 14f) * 0.42f);
+                        float strata = Smooth(0.45f, 0.85f, band) * Smooth(50f, 80f, h) * Smooth(0.995f, 0.93f, ny);
+                        rock = Mathf.Max(rock, strata * 0.9f);
+                    }
                     // sand: sea beaches and the lake bank
                     float sand = (1f - Smooth(2.4f, 4.2f, h + bend)) * (1f - rock);
                     float lakeD = IslandTerrain.LakeD(x, z);

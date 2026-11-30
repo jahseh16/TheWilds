@@ -9,8 +9,8 @@ namespace Wilds.EditorTools
 {
     /// <summary>
     /// Phase 2 (atmosphere, day/night, shadows, quality) applied ON TOP of the existing scene. It never touches the terrain
-    /// (heightmap, alphamaps, layers): it only adds the Atmosphere object (TimeOfDay + QualityPresets), creates the three
-    /// URP quality assets, and updates the campfire prefab. Safe to run again. Menu: Wilds/Setup Phase 2 (keeps terrain).
+    /// (heightmap, alphamaps, layers): it only adds the Atmosphere object (TimeOfDay + HighQuality), creates the High URP
+    /// asset (the game always runs at High quality: there are no Low/Medium presets), and updates the campfire prefab. Safe to run again. Menu: Wilds/Setup Phase 2 (keeps terrain).
     /// </summary>
     public static class Phase2Setup
     {
@@ -20,13 +20,11 @@ namespace Wilds.EditorTools
 
         struct Preset { public string name; public float distance; public int resolution; public int cascades; public bool soft; public int softQuality; public float renderScale; public int msaa; public int perObjectLights; }
 
-        // Shadow budget per level. Medium is the Adreno 610 target: ONE cascade over ~40 m at 1024, hard edges (Unity warns that
-        // soft shadows are costly on tile-based GPUs). High adds a second cascade and low-quality soft shadows, Low shrinks everything.
+        // The one quality level: 2 cascades over 70 m at 2048, soft shadows (low quality filter), full render scale, MSAA 2x
+        // (alpha-to-coverage on the foliage needs it).
         static readonly Preset[] Presets =
         {
-            new Preset { name = "Low",    distance = 25f, resolution = 512,  cascades = 1, soft = false, softQuality = 1, renderScale = 0.70f, msaa = 1, perObjectLights = 1 },
-            new Preset { name = "Medium", distance = 40f, resolution = 1024, cascades = 1, soft = false, softQuality = 1, renderScale = 0.85f, msaa = 1, perObjectLights = 2 },
-            new Preset { name = "High",   distance = 60f, resolution = 2048, cascades = 2, soft = true,  softQuality = 1, renderScale = 1.00f, msaa = 2, perObjectLights = 4 },
+            new Preset { name = "High", distance = 70f, resolution = 2048, cascades = 2, soft = true, softQuality = 1, renderScale = 1.00f, msaa = 2, perObjectLights = 4 },
         };
 
         [MenuItem("Wilds/Setup Phase 2 (keeps terrain)")]
@@ -35,7 +33,7 @@ namespace Wilds.EditorTools
             var urp = CreateUrpAssets();
             PatchCampfire();
             ApplyToScene(urp);
-            Debug.Log("Wilds: Phase 2 applied (TimeOfDay, QualityPresets, 3 URP assets, campfire light). Terrain untouched.");
+            Debug.Log("Wilds: Phase 2 applied (TimeOfDay, HighQuality, High URP asset, campfire light). Terrain untouched.");
         }
 
         static UniversalRenderPipelineAsset[] CreateUrpAssets()
@@ -56,7 +54,7 @@ namespace Wilds.EditorTools
                 so.FindProperty("m_RenderScale").floatValue = p.renderScale;
                 so.FindProperty("m_MSAA").intValue = p.msaa;
                 so.FindProperty("m_AdditionalLightsPerObjectLimit").intValue = p.perObjectLights;
-                so.FindProperty("m_Cascade2Split").floatValue = 0.28f;          // the near cascade covers the first 28 % of the distance
+                so.FindProperty("m_Cascade2Split").floatValue = 0.25f;          // the near cascade covers the first 25 % of the distance
                 so.FindProperty("m_ShadowDepthBias").floatValue = 1f;
                 so.FindProperty("m_ShadowNormalBias").floatValue = 1f;
                 so.FindProperty("m_SupportsHDR").boolValue = false;
@@ -66,6 +64,29 @@ namespace Wilds.EditorTools
             }
             AssetDatabase.SaveAssets();
             return result;
+        }
+
+        /// <summary>
+        /// Every quality level and the default pipeline use the High asset: the player build includes exactly the shader features
+        /// of that asset (soft shadows, 2 cascades), with nothing stripped or swapped at run time.
+        /// </summary>
+        public static void UseEverywhere(UniversalRenderPipelineAsset high)
+        {
+            var qs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
+            if (qs.Length > 0)
+            {
+                var so = new SerializedObject(qs[0]);
+                var levels = so.FindProperty("m_QualitySettings");
+                for (int i = 0; i < levels.arraySize; i++)
+                {
+                    var rp = levels.GetArrayElementAtIndex(i).FindPropertyRelative("customRenderPipeline");
+                    if (rp != null) rp.objectReferenceValue = high;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            GraphicsSettings.defaultRenderPipeline = high;
+            foreach (var old in new[] { Settings + "/WildsURP_Low.asset", Settings + "/WildsURP_Medium.asset" })
+                if (AssetDatabase.LoadMainAssetAtPath(old) != null) AssetDatabase.DeleteAsset(old);
         }
 
         /// <summary>The campfire light: warm, wide enough to show the trunks around the camp, no shadow, flickering.</summary>
@@ -126,11 +147,13 @@ namespace Wilds.EditorTools
             if (go == null) go = new GameObject("Atmosphere");
             var tod = go.GetComponent<TimeOfDay>() ?? go.AddComponent<TimeOfDay>();
             tod.sun = sun; tod.skyMaterial = skyMat; tod.water = water; tod.dayLengthSeconds = 1200f; tod.running = true;
-            var qp = go.GetComponent<QualityPresets>() ?? go.AddComponent<QualityPresets>();
-            qp.assets = urp;
+            GameObjectUtility.RemoveMonoBehavioursWithMissingScript(go);      // the old QualityPresets component
+            var hq = go.GetComponent<HighQuality>() ?? go.AddComponent<HighQuality>();
+            hq.asset = urp[0];
+            UseEverywhere(urp[0]);
 
-            if (sun != null) { sun.shadows = LightShadows.Hard; sun.shadowStrength = 1f; }
-            tod.Preview(0.40f);                          // the scene opens in the humid-forest day
+            if (sun != null) { sun.shadows = LightShadows.Soft; sun.shadowStrength = 1f; }
+            tod.Preview(TimeOfDay.MomentTimes[1]);       // the scene opens in the forest day (sun at 35 deg)
             foreach (var r in water) if (r.sharedMaterial != null) EditorUtility.SetDirty(r.sharedMaterial);
             if (skyMat != null) EditorUtility.SetDirty(skyMat);
             EditorUtility.SetDirty(go);

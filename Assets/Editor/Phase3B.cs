@@ -202,7 +202,13 @@ namespace Wilds.EditorTools
                 var go = new GameObject("Tree_" + s.name);
                 var model = new GameObject("Model"); model.transform.SetParent(go.transform, false);
                 model.AddComponent<MeshFilter>().sharedMesh = lod0;
-                var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { mats.bark[0], mats.leaf[0] }; mr.shadowCastingMode = ShadowCastingMode.On;
+                var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { mats.bark[0], mats.leaf[0] }; mr.shadowCastingMode = ShadowCastingMode.Off;
+                // its shadow comes from the LOD1 mesh (~4x fewer triangles in the shadow pass, same crown and trunk shape);
+                // TreeField switches it off when the shadow cannot fall inside the view
+                var shadow = new GameObject("Shadow"); shadow.transform.SetParent(go.transform, false);
+                shadow.AddComponent<MeshFilter>().sharedMesh = lod1;
+                var smr = shadow.AddComponent<MeshRenderer>(); smr.sharedMaterials = new[] { mats.bark[1], mats.leaf[1] };
+                smr.shadowCastingMode = ShadowCastingMode.ShadowsOnly; smr.receiveShadows = false;
                 var cc = go.AddComponent<CapsuleCollider>(); cc.center = new Vector3(0, 3f, 0); cc.radius = s.baseRadius * 1.15f; cc.height = 6f;
                 var rn = go.AddComponent<ResourceNode>(); rn.drop = ItemType.Log; rn.hitsToBreak = 6; rn.dropCount = 4; rn.dropPrefab = logDrop;
                 var near = PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/TreeNear_" + s.name + ".prefab");

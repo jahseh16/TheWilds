@@ -16,10 +16,10 @@ namespace Wilds
         public GameLoop loop;
 
         Font font;
-        Text inventoryText, goalText, messageText, horaText, calidadText, viewText;
+        Text inventoryText, goalText, messageText, horaText, viewText;
+        static string[] horaLabels;                      // "HORA: Día" ... built once: no string garbage in Update
         CameraRig rig;
         TimeOfDay tod;
-        QualityPresets quality;
         float labelTimer;
         GameObject actionGroup, buildMenu, previewGroup, winPanel;
         Coroutine msgRoutine;
@@ -58,7 +58,8 @@ namespace Wilds
         void Start()
         {
             RefreshInventory();
-            tod = FindFirstObjectByType<TimeOfDay>(); quality = FindFirstObjectByType<QualityPresets>();
+            tod = FindFirstObjectByType<TimeOfDay>();
+            if (horaLabels == null) { horaLabels = new string[TimeOfDay.MomentNames.Length]; for (int i = 0; i < horaLabels.Length; i++) horaLabels[i] = "HORA: " + TimeOfDay.MomentNames[i]; }
             RefreshLabels();
             if (rig != null) { rig.ViewChanged += OnViewChanged; OnViewChanged(rig.FirstPerson); }
         }
@@ -76,8 +77,7 @@ namespace Wilds
 
         void RefreshLabels()
         {
-            if (horaText != null && tod != null) horaText.text = "HORA: " + tod.MomentName;
-            if (calidadText != null && quality != null) calidadText.text = "CALIDAD: " + quality.LevelName;
+            if (horaText != null && tod != null && horaLabels != null) { var l = horaLabels[tod.Moment]; if (!ReferenceEquals(horaText.text, l)) horaText.text = l; }
         }
 
         void RefreshInventory() { inventoryText.text = "Troncos: " + inventory.Logs; }
@@ -146,11 +146,18 @@ namespace Wilds
             Button(ag, "Recoger", "RECOGER", new Vector2(1, 0), new Vector2(-440, 120), new Vector2(190, 190), new Color(0.35f, 0.62f, 0.35f, 0.85f), 28, () => input.RequestPickup());
             Button(ag, "Construir", "CONSTRUIR", new Vector2(1, 1), new Vector2(-150, -70), new Vector2(260, 90), new Color(0.30f, 0.45f, 0.70f, 0.85f), 30, () => buildMenu.SetActive(!buildMenu.activeSelf));
 
-            // atmosphere and quality (top row, left of CONSTRUIR): HORA jumps to the next of the 5 moments, CALIDAD cycles Baja/Media/Alta
+            // atmosphere (top row, left of CONSTRUIR): HORA jumps to the next of the 5 moments. No quality button: always High.
             horaText = Button(root, "Hora", "HORA", new Vector2(1, 1), new Vector2(-470, -70), new Vector2(300, 90), new Color(0.55f, 0.38f, 0.62f, 0.85f), 26,
                               () => { if (tod != null) { tod.NextMoment(); ShowMessage(tod.MomentName); RefreshLabels(); } });
-            calidadText = Button(root, "Calidad", "CALIDAD", new Vector2(1, 1), new Vector2(-800, -70), new Vector2(300, 90), new Color(0.32f, 0.50f, 0.50f, 0.85f), 26,
-                                 () => { if (quality != null) { quality.Cycle(); ShowMessage("Calidad " + quality.LevelName.ToLowerInvariant()); RefreshLabels(); } });
+
+            // FPS counter: bottom-left corner, under the joystick, small and quiet
+            var pill = Panel(root, "FpsCounter", Vector2.zero, Vector2.zero, new Color(0.04f, 0.05f, 0.06f, 0.55f));
+            pill.pivot = Vector2.zero; pill.sizeDelta = new Vector2(250, 44); pill.anchoredPosition = new Vector2(24, 18);
+            pill.GetComponent<Image>().raycastTarget = false;
+            var fps = pill.gameObject.AddComponent<FpsCounter>();
+            fps.fpsText = Label(pill, "Fps", 24, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(12, -4), new Vector2(110, 36));
+            fps.msText = Label(pill, "Ms", 24, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(112, -4), new Vector2(136, 36));
+            fps.fpsText.text = "-- FPS"; fps.msText.text = "| -- ms";
 
             // camera view (1st / 3rd person): a small dark round button above GOLPEAR, clear of the joystick, the action buttons
             // and CONFIRMAR/CANCELAR; always visible

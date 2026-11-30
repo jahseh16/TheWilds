@@ -20,7 +20,7 @@ namespace Wilds
 
         public static readonly string[] MomentNames = { "Amanecer", "Día", "Atardecer", "Anochecer", "Noche" };
         // clock position of each quick-jump moment, in ascending order: dawn, humid forest day, sunset, dusk, deep night
-        public static readonly float[] MomentTimes = { 0.2433f, 0.40f, 0.7606f, 0.8078f, 0.95f };
+        public static readonly float[] MomentTimes = { 0.2433f, 0.3643f, 0.7606f, 0.8078f, 0.95f };   // "Día": sun at 35 deg, long shadows on the trails
 
         // sun path: sin(elevation) = 0.72 * sin(2 pi (t - 0.25)) + 0.10  ->  sunrise at t = 0.228, noon peak 55 deg, sunset at 0.772
         const float SunriseTime = 0.2278f;
@@ -135,9 +135,9 @@ namespace Wilds
             E(C(.40f,.20f,.30f), 0f,    C(.050f,.080f,.220f), C(.420f,.300f,.400f), C(.130f,.150f,.300f), C(.120f,.120f,.220f), C(.050f,.050f,.090f), 0.0031f, C(.9f,.35f,.25f,.50f)),
             E(C(1.0f,.42f,.20f), .15f,  C(.120f,.160f,.360f), C(.780f,.360f,.300f), C(.240f,.240f,.400f), C(.350f,.220f,.220f), C(.140f,.100f,.100f), 0.0029f, C(1f,.38f,.12f,.90f)),
             E(C(1.0f,.50f,.20f), .85f,  C(.200f,.300f,.550f), C(.980f,.520f,.240f), C(.380f,.380f,.520f), C(.560f,.340f,.220f), C(.260f,.170f,.110f), 0.0026f, C(1f,.45f,.10f,1.0f)),
-            E(C(1.0f,.76f,.48f), 1.05f, C(.270f,.450f,.720f), C(.880f,.720f,.580f), C(.500f,.560f,.680f), C(.550f,.480f,.400f), C(.300f,.250f,.180f), 0.0024f, C(1f,.60f,.30f,.50f)),
-            E(C(1.0f,.92f,.80f), 1.20f, C(.300f,.520f,.800f), C(.700f,.790f,.840f), C(.560f,.660f,.780f), C(.500f,.560f,.550f), C(.300f,.290f,.240f), 0.0027f, C(0,0,0,0)),
-            E(C(1.0f,.95f,.86f), 1.25f, C(.280f,.500f,.800f), C(.640f,.760f,.760f), C(.560f,.660f,.780f), C(.500f,.560f,.550f), C(.300f,.290f,.240f), 0.0031f, C(0,0,0,0)),   // humid forest noon: denser, greener haze
+            E(C(1.0f,.74f,.46f), 1.15f, C(.270f,.450f,.720f), C(.880f,.720f,.580f), C(.480f,.490f,.530f), C(.520f,.450f,.370f), C(.300f,.250f,.180f), 0.0030f, C(1f,.60f,.30f,.50f)),
+            E(C(1.0f,.87f,.70f), 1.38f, C(.300f,.520f,.800f), C(.700f,.775f,.800f), C(.540f,.570f,.560f), C(.480f,.480f,.420f), C(.320f,.290f,.230f), 0.0032f, C(0,0,0,0)),
+            E(C(1.0f,.92f,.80f), 1.42f, C(.280f,.500f,.800f), C(.640f,.740f,.740f), C(.560f,.590f,.580f), C(.490f,.490f,.430f), C(.330f,.300f,.240f), 0.0034f, C(0,0,0,0)),   // humid forest noon: denser, greener haze
         };
         static readonly Env[] Dawn =
         {
@@ -145,9 +145,9 @@ namespace Wilds
             E(C(.40f,.25f,.35f), 0f,    C(.060f,.090f,.240f), C(.360f,.360f,.550f), C(.140f,.160f,.300f), C(.120f,.120f,.220f), C(.050f,.050f,.090f), 0.0036f, C(.8f,.45f,.5f,.40f)),
             E(C(1.0f,.55f,.45f), .12f,  C(.160f,.200f,.420f), C(.900f,.520f,.560f), C(.260f,.260f,.420f), C(.400f,.280f,.300f), C(.150f,.120f,.120f), 0.0036f, C(1f,.55f,.50f,.90f)),
             E(C(1.0f,.74f,.48f), .80f,  C(.300f,.380f,.620f), C(.980f,.700f,.580f), C(.420f,.440f,.580f), C(.580f,.450f,.380f), C(.280f,.220f,.170f), 0.0034f, C(1f,.72f,.40f,1.0f)),
-            E(C(1.0f,.86f,.66f), 1.05f, C(.280f,.480f,.760f), C(.860f,.800f,.720f), C(.520f,.600f,.720f), C(.540f,.520f,.460f), C(.300f,.270f,.200f), 0.0030f, C(1f,.80f,.50f,.40f)),
-            E(C(1.0f,.92f,.80f), 1.20f, C(.300f,.520f,.800f), C(.700f,.790f,.840f), C(.560f,.660f,.780f), C(.500f,.560f,.550f), C(.300f,.290f,.240f), 0.0027f, C(0,0,0,0)),
-            E(C(1.0f,.95f,.86f), 1.25f, C(.280f,.500f,.800f), C(.640f,.760f,.760f), C(.560f,.660f,.780f), C(.500f,.560f,.550f), C(.300f,.290f,.240f), 0.0031f, C(0,0,0,0)),
+            E(C(1.0f,.84f,.62f), 1.15f, C(.280f,.480f,.760f), C(.860f,.800f,.720f), C(.490f,.520f,.560f), C(.510f,.480f,.410f), C(.300f,.270f,.200f), 0.0032f, C(1f,.80f,.50f,.40f)),
+            E(C(1.0f,.87f,.70f), 1.38f, C(.300f,.520f,.800f), C(.700f,.775f,.800f), C(.540f,.570f,.560f), C(.480f,.480f,.420f), C(.320f,.290f,.230f), 0.0032f, C(0,0,0,0)),
+            E(C(1.0f,.92f,.80f), 1.42f, C(.280f,.500f,.800f), C(.640f,.740f,.740f), C(.560f,.590f,.580f), C(.490f,.490f,.430f), C(.330f,.300f,.240f), 0.0034f, C(0,0,0,0)),
         };
 
         static Env Evaluate(float elevDeg, bool dawn)
@@ -188,6 +188,9 @@ namespace Wilds
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = env.ambSky; RenderSettings.ambientEquatorColor = env.ambEq; RenderSettings.ambientGroundColor = env.ambGnd;
+            // sky reflections on the ground and bark: weak (a forest floor under a canopy does not mirror the open sky; at
+            // grazing angles it turned the shaded trails navy blue)
+            RenderSettings.reflectionIntensity = 0.45f;
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = env.horizon; RenderSettings.fogDensity = env.fogDensity;
 

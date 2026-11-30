@@ -19,11 +19,8 @@ namespace Wilds
         public Kind[] kinds;
         public Camera viewCamera;
         public float chunkSize = 32f;
-        public float radiusScale = 1f;      // quality preset: shrinks every plant's draw radius (the shader fade follows _WildsFadeScale)
-        [Range(0f, 1f)] public float densityKeep = 1f;   // quality preset: share of the tufts drawn (a stable random subset)
 
         Matrix4x4[] matrices;
-        float[] rank;                       // stable random 0..1 per tuft: drawn when rank < densityKeep
         int[][] chunkItems;
         Bounds[] chunkBounds;
         int cw, ch;
@@ -39,8 +36,6 @@ namespace Wilds
         {
             int n = data.positions.Length;
             matrices = new Matrix4x4[n];
-            rank = new float[n];
-            for (int i = 0; i < n; i++) rank[i] = ((uint)(i * 2654435761u) >> 8) / 16777216f;
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
             for (int i = 0; i < n; i++)
             {
@@ -91,8 +86,8 @@ namespace Wilds
                     foreach (var i in items)
                     {
                         int k = data.kind[i];
-                        float r = kinds[k].radius * radiusScale;
-                        if (rank[i] < densityKeep && (data.positions[i] - c).sqrMagnitude < r * r) lists[k].Add(matrices[i]);
+                        float r = kinds[k].radius;
+                        if ((data.positions[i] - c).sqrMagnitude < r * r) lists[k].Add(matrices[i]);
                     }
                 }
             int vis = 0;
