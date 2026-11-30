@@ -7,7 +7,7 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: sand
-  m_DiffuseTexture: {fileID: 2800000, guid: 602faf1629066a0a2b0ce4b434cd10bf, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: 7e8c90f2d88d57a169aa0b2365c23e1a, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 7eb6ddd4e303ceed1823893e5b90e861, type: 3}
   m_MaskMapTexture: {fileID: 2800000, guid: c96d27ed99f7a0369a46073795669722, type: 3}
   m_TileSize: {x: 3, y: 3}

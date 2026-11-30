@@ -32,10 +32,16 @@ Material:
     - _AOStrength: 1
     - _Cull: 0
     - _Cutoff: 0.5
-    - _FadeEnd: 36
-    - _FadeStart: 28.800001
+    - _FadeEnd: 55
+    - _FadeStart: 44
+    - _FlipBackNormals: 0
+    - _TransPower: 4
+    - _TransStrength: 0.7
     - _Wind: 0.06
     m_Colors:
-    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 0.85, g: 1, b: 0.8, a: 1}
+    - _LodIn: {r: 0, g: 0, b: 0, a: 0}
+    - _LodOut: {r: 0, g: 0, b: 0, a: 0}
+    - _TransColor: {r: 0.78, g: 0.95, b: 0.34999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

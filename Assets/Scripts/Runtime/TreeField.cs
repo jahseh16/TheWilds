@@ -9,6 +9,17 @@ namespace Wilds
     /// near the player each pine is a pooled GameObject (full LOD0 mesh, collider, ResourceNode: it can be felled);
     /// to lod1Radius the ~350-triangle mesh; to farRadius the low 3D crown. Chunks outside the view frustum are skipped.
     /// </summary>
+    /// <summary>
+    /// Distance bands (metres from the camera to the tree's root) where two LODs are drawn at once and dither-cross-fade
+    /// in the Wilds/Vegetation shader. The materials of each LOD carry the same numbers (_LodIn / _LodOut).
+    /// </summary>
+    public static class LodBands
+    {
+        public const float NearStart = 26f, NearEnd = 34f;     // LOD0 (real object) -> LOD1
+        public const float FarStart = 80f, FarEnd = 100f;      // LOD1 -> LOD2
+        public const float SaplingFade = 10f;                  // saplings fade out over the last 10 m of their range
+    }
+
     public class TreeField : MonoBehaviour
     {
         [Serializable]
@@ -27,8 +38,8 @@ namespace Wilds
         public Kind[] kinds;
         public Transform player;
         public Camera viewCamera;
-        public float nearRadius = 32f;
-        public float lod1Radius = 90f;
+        public float nearRadius = LodBands.NearEnd;   // proxies must exist before LOD0 starts to show (fade-out band end)
+        public float lod1Radius = LodBands.FarEnd;
         public float farRadius = 450f;
         public float chunkSize = 64f;
 
@@ -94,8 +105,9 @@ namespace Wilds
 
         void UpdateProxies()
         {
-            if (player == null) return;
-            Vector3 pp = player.position;
+            if (player == null && viewCamera == null) return;
+            // proxies follow the camera, the same point the LOD bands are measured from, so no tree is ever half-faded without its object
+            Vector3 pp = viewCamera != null ? viewCamera.transform.position : player.position;
             float keep = (nearRadius + 4f) * (nearRadius + 4f), want = nearRadius * nearRadius;
 
             release.Clear();
@@ -139,7 +151,7 @@ namespace Wilds
             if (viewCamera == null) return;
             Vector3 c = viewCamera.transform.position;
             GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
-            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius;
+            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius, far0 = LodBands.FarStart * LodBands.FarStart;
             for (int x = 0; x < cw; x++)
                 for (int z = 0; z < ch; z++)
                 {
@@ -149,13 +161,16 @@ namespace Wilds
                     if (b.SqrDistance(c) > far2 || !GeometryUtility.TestPlanesAABB(planes, b)) continue;
                     foreach (var i in list)
                     {
-                        if (felled[i] || proxies.ContainsKey(i)) continue;
+                        if (felled[i]) continue;
                         int kind = data.kind[i];
                         var k = kinds[kind];
                         float d2 = (data.positions[i] - c).sqrMagnitude;
+                        // medium LOD: from where the real object starts to fade out (even while its proxy is still alive) ...
                         float m2 = k.maxDistance > 0 ? k.maxDistance * k.maxDistance : mid2;
-                        if (d2 < m2) l1[kind].Add(matrices[i]);
-                        else if (k.lod2 != null && d2 < far2) l2[kind].Add(matrices[i]);
+                        float in2 = k.nearPrefab != null ? LodBands.NearStart * LodBands.NearStart : 0f;
+                        if (d2 >= in2 && d2 < m2) l1[kind].Add(matrices[i]);
+                        // ... far LOD: from the start of the far band
+                        if (k.lod2 != null && d2 >= far0 && d2 < far2) l2[kind].Add(matrices[i]);
                     }
                 }
         }

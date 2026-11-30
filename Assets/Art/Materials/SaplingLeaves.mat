@@ -34,8 +34,14 @@ Material:
     - _Cutoff: 0.5
     - _FadeEnd: 0
     - _FadeStart: 0
+    - _FlipBackNormals: 1
+    - _TransPower: 4
+    - _TransStrength: 0.9
     - _Wind: 0.1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _LodIn: {r: 0, g: 0, b: 0, a: 0}
+    - _LodOut: {r: 50, g: 60, b: 0, a: 0}
+    - _TransColor: {r: 0.75, g: 0.92, b: 0.3, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

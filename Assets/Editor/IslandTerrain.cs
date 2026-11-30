@@ -264,7 +264,7 @@ namespace Wilds.EditorTools
                     if (h > 60f && MountainS(x, z, out _) > 1.05f) Debug.LogError("Wilds: terrain spike " + h.ToString("F0") + " m at (" + x + ", " + z + ")");
                 }
 
-            data.terrainLayers = new[] { Layer("forest_ground", 2.5f), Layer("trail", 2.5f), Layer("rock", 6f), Layer("sand", 3f) };
+            data.terrainLayers = new[] { Layer("forest_ground", 2.5f, GreenGround()), Layer("trail", 2.5f), Layer("rock", 6f), Layer("sand", 3f, LightSand()) };
             data.alphamapResolution = 1024;
             AssetDatabase.DeleteAsset(Gen + "/IslandTerrain.asset");
             AssetDatabase.CreateAsset(data, Gen + "/IslandTerrain.asset");
@@ -310,13 +310,71 @@ namespace Wilds.EditorTools
             return matteMask = AssetDatabase.LoadAssetAtPath<Texture2D>(p);
         }
 
-        static TerrainLayer Layer(string name, float tile)
+        /// <summary>
+        /// A living forest floor made from the imported (brown) forest_ground texture: its own detail (needles, twigs, specks)
+        /// is kept, but remapped from brown to a lush moss/grass green ramp. The original file is not touched.
+        /// </summary>
+        static Texture2D GreenGround()
+        {
+            string p = Gen + "/forest_ground_green_diff.png";
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            src.LoadImage(File.ReadAllBytes(Imp + "/Terrain/forest_ground_diff.jpg"));
+            var px = src.GetPixels(); double sum = 0;
+            foreach (var c in px) sum += c.grayscale;
+            float mean = Mathf.Max(0.02f, (float)(sum / px.Length));
+            var dark = new Color(0.08f, 0.20f, 0.04f); var mid = new Color(0.20f, 0.40f, 0.08f); var light = new Color(0.40f, 0.58f, 0.14f);
+            for (int i = 0; i < px.Length; i++)
+            {
+                float l = Mathf.Clamp(px[i].grayscale / mean, 0f, 2.2f) / 2.2f;                                // 0..1 detail
+                var green = l < 0.45f ? Color.Lerp(dark, mid, l / 0.45f) : Color.Lerp(mid, light, (l - 0.45f) / 0.55f);
+                px[i] = Color.Lerp(green, px[i] * 1.5f, 0.18f);                                                 // a little of the original brown litter
+                px[i].a = 1f;
+            }
+            src.SetPixels(px); src.Apply();
+            File.WriteAllBytes(p, src.EncodeToPNG());
+            Object.DestroyImmediate(src);
+            AssetDatabase.ImportAsset(p);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(p);
+            ti.maxTextureSize = 512; ti.mipmapEnabled = true;
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
+            ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+        }
+
+        /// <summary>The imported sand is a dark wet brown: a brighter, warmer copy (same detail) for sunny beaches.</summary>
+        static Texture2D LightSand()
+        {
+            string p = Gen + "/sand_light_diff.png";
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            src.LoadImage(File.ReadAllBytes(Imp + "/Terrain/sand_diff.jpg"));
+            var px = src.GetPixels(); double sum = 0;
+            foreach (var c in px) sum += c.grayscale;
+            float k = 0.66f / Mathf.Max(0.02f, (float)(sum / px.Length));
+            var tint = new Color(1.0f, 0.93f, 0.76f);
+            for (int i = 0; i < px.Length; i++)
+            {
+                float g = Mathf.Clamp01(px[i].grayscale * k);
+                var c = Color.Lerp(new Color(g, g, g), new Color(px[i].r * k, px[i].g * k, px[i].b * k), 0.35f);
+                px[i] = new Color(Mathf.Clamp01(c.r * tint.r), Mathf.Clamp01(c.g * tint.g), Mathf.Clamp01(c.b * tint.b), 1f);
+            }
+            src.SetPixels(px); src.Apply();
+            File.WriteAllBytes(p, src.EncodeToPNG());
+            Object.DestroyImmediate(src);
+            AssetDatabase.ImportAsset(p);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(p);
+            ti.maxTextureSize = 512; ti.mipmapEnabled = true;
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
+            ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+        }
+
+        static TerrainLayer Layer(string name, float tile, Texture2D diffuse = null)
         {
             string path = Gen + "/" + name + ".terrainlayer";
             AssetDatabase.DeleteAsset(path);
             var l = new TerrainLayer
             {
-                diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/Terrain/" + name + "_diff.jpg"),
+                diffuseTexture = diffuse != null ? diffuse : AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/Terrain/" + name + "_diff.jpg"),
                 normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/Terrain/" + name + "_nor.jpg"),
                 maskMapTexture = MatteMask(),
                 tileSize = new Vector2(tile, tile), smoothness = 0f, metallic = 0f
@@ -346,7 +404,11 @@ namespace Wilds.EditorTools
                     if (lakeD < 1.6f) sand = Mathf.Max(sand, (1f - Smooth(LakeLevel + 0.3f, LakeLevel + 1.1f, h + bend * 0.5f)) * (1f - rock));
                     float td = TrailDistance(x, z, out _, out float tw, out _);
                     float trail = (1f - Smooth(tw * 0.6f, tw + 1.2f, td + bend)) * (1f - rock) * (1f - sand);
+                    // macro variation: big soft patches (~40 m) of bare dirt in the green floor, plus finer mottling (~12 m)
+                    float patch = Smooth(0.58f, 0.82f, P(x * 0.024f + 31f, z * 0.024f + 7f) * 0.7f + P(x * 0.085f + 3f, z * 0.085f + 19f) * 0.3f);
+                    float dirt = patch * 0.42f * (1f - rock) * (1f - sand);
                     float forest = Mathf.Max(0f, 1f - rock - sand - trail);
+                    trail += forest * dirt; forest *= 1f - dirt;
                     float sum = forest + trail + rock + sand;
                     a[zi, xi, 0] = forest / sum; a[zi, xi, 1] = trail / sum; a[zi, xi, 2] = rock / sum; a[zi, xi, 3] = sand / sum;
                 }
@@ -364,7 +426,7 @@ namespace Wilds.EditorTools
 
         // ---------------- ground cover ----------------
 
-        public class CoverKind { public Mesh mesh; public Material material; public bool meadow; public float chance; public int maxCount = 1; public float clusterScale = 0.07f; public float radius = 40f; public float scaleMul = 1f; }
+        public class CoverKind { public Mesh mesh; public Material material; public bool meadow; public float chance; public int maxCount = 1; public float clusterScale = 0.07f; public float radius = 40f; public float scaleMul = 1f; public float minHabitat = 0f; }
 
         /// <summary>Scatters the ground cover over the forest-floor layer (grass and flowers in the open, ferns and bushes under the pines).</summary>
         public static void PlaceCover(Terrain t, CoverKind[] kinds, Wilds.CoverFieldData data)
@@ -382,14 +444,14 @@ namespace Wilds.EditorTools
                 {
                     float cx = (xi + 0.5f) * cell, cz = (zi + 0.5f) * cell;
                     int ax = Mathf.Clamp((int)(cx / Size * (ar - 1)), 0, ar - 1), az = Mathf.Clamp((int)(cz / Size * (ar - 1)), 0, ar - 1);
-                    if (al[az, ax, 0] < 0.6f) continue;
+                    if (al[az, ax, 0] < 0.55f) continue;
                     float h0 = WorldHeight(t, cx, cz);
                     if (h0 < 4.2f || h0 > 160f || NormalY(t, cx, cz) < 0.86f || LakeD(cx, cz) < 1.25f) continue;
                     float forest = ForestMask(cx, cz);
                     for (int p = 0; p < kinds.Length; p++)
                     {
                         var k = kinds[p];
-                        float habitat = k.meadow ? 1f - Smooth(0.3f, 0.6f, forest) : Smooth(0.3f, 0.55f, forest);
+                        float habitat = Mathf.Max(k.minHabitat, k.meadow ? 1f - Smooth(0.3f, 0.6f, forest) : Smooth(0.3f, 0.55f, forest));
                         float cluster = P(cx * k.clusterScale + p * 13.1f, cz * k.clusterScale + p * 7.3f);
                         if (cluster < 0.48f || rnd.NextDouble() > k.chance * habitat) continue;
                         int count = 1 + rnd.Next(k.maxCount);

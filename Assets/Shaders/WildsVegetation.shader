@@ -12,6 +12,12 @@ Shader "Wilds/Vegetation"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 0
         _FadeStart("Shrink from (m, 0 = off)", Float) = 0
         _FadeEnd("Gone at (m)", Float) = 0
+        _FlipBackNormals("Flip normal on back faces (0 for baked volume normals)", Float) = 1
+        _TransStrength("Translucency (light through the leaf)", Range(0, 3)) = 0
+        _TransPower("Translucency focus", Range(1, 12)) = 4
+        _TransColor("Translucency colour", Color) = (0.78, 0.95, 0.35, 1)
+        _LodIn("LOD dither fade-in band (start m, end m)", Vector) = (0, 0, 0, 0)
+        _LodOut("LOD dither fade-out band (start m, end m)", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -29,6 +35,12 @@ Shader "Wilds/Vegetation"
             float _Cull;
             float _FadeStart;
             float _FadeEnd;
+            half _FlipBackNormals;
+            half _TransStrength;
+            half _TransPower;
+            half4 _TransColor;
+            float4 _LodIn;
+            float4 _LodOut;
         CBUFFER_END
 
         // ground cover shrinks towards its root before it reaches the end of its draw radius: no popping
@@ -47,6 +59,17 @@ Shader "Wilds/Vegetation"
             float sway = sin(t * 0.9 + ph) * 0.7 + sin(t * 2.3 + ph * 1.7) * 0.3;
             float flutter = sin(t * 5.1 + dot(positionWS.xz, float2(0.9, 1.3))) * 0.15;
             return float3(sway + flutter, 0, (sway * 0.6 - flutter)) * (_Wind * weight);
+        }
+
+        // Dithered LOD cross-fade. A tree is drawn by two LODs at once inside a distance band; each keeps a complementary
+        // subset of the pixels (same screen-space noise, thresholds 1-k and 1-k), so together they cover every pixel once.
+        // The distance is measured to the tree's origin: the whole tree fades as one.
+        float LodKeep(float dist, float2 pixel)
+        {
+            float fin = _LodIn.y > _LodIn.x ? saturate((dist - _LodIn.x) / (_LodIn.y - _LodIn.x)) : 1.0;
+            float fout = _LodOut.y > _LodOut.x ? saturate((dist - _LodOut.x) / (_LodOut.y - _LodOut.x)) : 0.0;
+            float n = frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));   // interleaved gradient noise
+            return min(n - (1.0 - fin), (1.0 - fout) - n);      // < 0 : discard
         }
         ENDHLSL
 
@@ -79,6 +102,7 @@ Shader "Wilds/Vegetation"
                 float3 positionWS : TEXCOORD1;
                 half3 normalWS : TEXCOORD2;
                 half2 aoFog : TEXCOORD3;
+                float lodDist : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -91,6 +115,7 @@ Shader "Wilds/Vegetation"
                 float3 ws = DistanceFade(TransformObjectToWorld(i.positionOS.xyz), origin);
                 ws += WindOffset(ws, origin, i.color.a);
                 o.positionWS = ws;
+                o.lodDist = distance(origin, GetCameraPositionWS());
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
@@ -103,12 +128,23 @@ Shader "Wilds/Vegetation"
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 clip(tex.a - _Cutoff);
-                half3 n = normalize(i.normalWS) * (front ? 1.0h : -1.0h);
+                clip(LodKeep(i.lodDist, i.positionCS.xy));
+                half3 n = normalize(i.normalWS) * ((front || _FlipBackNormals < 0.5h) ? 1.0h : -1.0h);
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 // wrapped diffuse: foliage cards light softly through, never flat black on the shadow side
                 half ndl = saturate(dot(n, l.direction) * 0.6h + 0.4h);
+                half ao = i.aoFog.x;
                 half3 light = l.color * ndl * l.shadowAttenuation + SampleSH(n) * 0.9h;
-                half3 col = tex.rgb * light * i.aoFog.x;
+                half3 col = tex.rgb * light * ao;
+                if (_TransStrength > 0.001h)
+                {
+                    // light through the leaf: strongest when the sun is behind it as seen from the camera (ref: backlit canopy)
+                    half3 toCam = normalize(GetCameraPositionWS() - i.positionWS);
+                    half back = pow(saturate(dot(l.direction, -toCam)), _TransPower);
+                    half lit = lerp(0.30h, 1.0h, l.shadowAttenuation);
+                    half3 transCol = lerp(tex.rgb, _TransColor.rgb * tex.rgb * 2.2h, 0.45h);      // light through a leaf is paler and more yellow-green than the leaf itself
+                    col += transCol * l.color * (back * lit * _TransStrength * ao * ao);
+                }
                 col = MixFog(col, i.aoFog.y);
                 return half4(col, 1);
             }

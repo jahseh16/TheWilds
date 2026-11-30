@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Wilds.EditorTools
 {
     /// <summary>
-    /// Tall conifers in the style of The Forest (16-24 m): a straight tapered trunk on a flared stump and a crown of 7-9
+    /// Tall conifers in the style of The Forest (16-24 m): a straight tapered trunk on a flared stump and a crown of 8-10
     /// whorls of down-swept branches. Every branch is an inverted-V card of needles along a drooping axis rooted inside the
     /// trunk (nothing floats), with two side twigs. AO is baked per vertex (dark near the trunk and in the lower whorls),
     /// the wind weight grows towards the tips and the top. Submesh 0 = bark, 1 = needles.
-    ///  LOD0 (~1.4k tris): full branches with twigs, gaps between the arms (sky shows through).
-    ///  LOD1 (~350 tris): 7 single-segment branches per whorl over a dark opaque core cone.
+    ///  LOD0 (~4k tris): full branches with twigs and three crossing planes per branch (two drooping halves + a vertical fin);
+    ///  vertex normals are baked as one crown ellipsoid (volume), so the canopy shades as a rounded mass.
+    ///  LOD1 (~900 tris): 12 two-segment branches per whorl, wide cards.
     ///  LOD2 (~60 tris): real 3D tiers of ragged drooping cones and a thin trunk - never a flat billboard.
     /// </summary>
     public static class PineGenerator
@@ -29,12 +30,25 @@ namespace Wilds.EditorTools
         public const float StumpTop = 0.45f, StumpBury = 0.35f;
         const float Tilt = 0.56f;                       // the two halves of a branch card droop ~32 degrees
 
+        // Phase 1: thicker trunks, a lower and fuller crown, longer drooping fronds (refs: dense dark canopy, reddish thick bark)
         public static readonly Spec[] Specs =
         {
-            new Spec { height = 17.6f, baseRadius = 0.44f, crownBase = 6.2f, tiers = 7, branches = 14, crownRadius = 3.7f, droop = 0.44f, seed = 11 },
-            new Spec { height = 20.8f, baseRadius = 0.52f, crownBase = 7.6f, tiers = 8, branches = 13, crownRadius = 4.2f, droop = 0.50f, seed = 23 },
-            new Spec { height = 24.0f, baseRadius = 0.60f, crownBase = 9.2f, tiers = 9, branches = 12, crownRadius = 4.7f, droop = 0.54f, seed = 37 },
+            new Spec { height = 17.6f, baseRadius = 0.48f, crownBase = 5.2f, tiers = 8,  branches = 18, crownRadius = 4.3f, droop = 0.55f, seed = 11 },
+            new Spec { height = 20.8f, baseRadius = 0.57f, crownBase = 6.4f, tiers = 9,  branches = 17, crownRadius = 4.8f, droop = 0.60f, seed = 23 },
+            new Spec { height = 24.0f, baseRadius = 0.66f, crownBase = 7.8f, tiers = 10, branches = 16, crownRadius = 5.3f, droop = 0.65f, seed = 37 },
         };
+
+        /// <summary>
+        /// Volume normal: the vertex normal points away from the crown's centre, as if the whole crown were one lit ellipsoid
+        /// (the standard trick for card foliage): the canopy reads as a rounded mass, not as flat cardboard.
+        /// </summary>
+        static Vector3 VolNormal(Spec s, Vector3 p)
+        {
+            float cy = s.crownBase + 0.5f * (s.height - s.crownBase), ay = 0.62f * (s.height - s.crownBase), ar = s.crownRadius * 1.15f;
+            var n = new Vector3(p.x / (ar * ar), (p.y - cy) / (ay * ay), p.z / (ar * ar));
+            n = n.sqrMagnitude < 1e-8f ? Vector3.up : n.normalized;
+            return Vector3.Lerp(n, Vector3.up, 0.18f).normalized;
+        }
 
         // needle texture layout (v): branch card 0.04..0.70 (twig axis at 0.37), opaque needle mat 0.78..1.0
         const float CardV0 = 0.04f, CardV1 = 0.70f, MatV0 = 0.80f, MatV1 = 0.98f;
@@ -107,9 +121,9 @@ namespace Wilds.EditorTools
             {
                 float t = i / (s.tiers - 1f);
                 float y = s.crownBase + (top - s.crownBase) * Mathf.Pow(t, 0.92f);
-                float radius = s.crownRadius * Mathf.Pow(1f - t, 0.85f) * (0.90f + 0.20f * rnd.Next()) + 0.45f;
+                float radius = s.crownRadius * Mathf.Pow(1f - t, 0.75f) * (0.90f + 0.20f * rnd.Next()) + 0.60f;
                 float tierAo = 0.55f + 0.45f * t;
-                int count = lod ? 9 : Mathf.Max(6, (int)(s.branches * (1f - 0.40f * t)));
+                int count = lod ? 12 : Mathf.Max(8, (int)(s.branches * (1f - 0.35f * t)));
                 float offset = rnd.Next() * 6.283f;
                 for (int j = 0; j < count; j++)
                 {
@@ -120,10 +134,10 @@ namespace Wilds.EditorTools
                     float droop = s.droop * (0.60f + 0.65f * rnd.Next());
                     float lift = rnd.Next() < 0.35f ? 0.14f * (1f - 0.5f * t) : 0f;
                     float yRoot = y + 0.18f + (rnd.Next() - 0.5f) * 0.6f;
-                    float width = 0.50f * Mathf.Min(len, 2.4f) + 0.30f;
+                    float width = 0.62f * Mathf.Min(len, 3.0f) + 0.40f;
                     float twigSide = rnd.Next() < 0.5f ? 1f : -1f, twigDev = 0.55f + 0.35f * rnd.Next(), twigLen = 0.38f + 0.18f * rnd.Next();
-                    if (!lod && skip < 0.08f + 0.12f * t) continue;      // gaps in the whorls: sky between the arms
-                    var main = Branch(g, s, a, yRoot, len, droop, lift, lod ? width * 1.25f : width, lod ? 2 : 3, tierAo);
+                    if (!lod && skip < 0.03f + 0.07f * t) continue;      // a few gaps in the whorls: sky between the arms
+                    var main = Branch(g, s, a, yRoot, len, droop, lift, lod ? width * 1.45f : width, lod ? 2 : 3, tierAo);
                     if (!lod)
                     {
                         // four side twigs from a third and two thirds of the branch: a full, layered spray
@@ -131,6 +145,7 @@ namespace Wilds.EditorTools
                         Twig(g, main, 1, a - twigSide * (twigDev + 0.15f), len * (twigLen - 0.06f), droop, width * 0.55f, tierAo, yRoot, s);
                         Twig(g, main, 2, a + twigSide * (twigDev - 0.1f), len * (twigLen - 0.10f), droop, width * 0.50f, tierAo, yRoot, s);
                         Twig(g, main, 2, a - twigSide * twigDev, len * (twigLen - 0.12f), droop, width * 0.45f, tierAo, yRoot, s);
+                        Fin(g, s, main, width, tierAo);        // third plane: a vertical card along the branch
                     }
                 }
             }
@@ -155,7 +170,7 @@ namespace Wilds.EditorTools
                 aos[k] = Mathf.Clamp(tierAo * (0.30f + 0.70f * f), 0.2f, 1f);
                 sways[k] = f * (0.65f + 0.35f * (yRoot / s.height));
             }
-            return CardStrip(g, centre, widths, aos, sways, dx, dz, -1);
+            return CardStrip(g, s, centre, widths, aos, sways, dx, dz, -1);
         }
 
         static void Twig(MeshGeo g, Strip main, int row, float angle, float length, float droop, float width, float tierAo, float yRoot, Spec s)
@@ -166,11 +181,11 @@ namespace Wilds.EditorTools
             var widths = new[] { 0.12f * width, 0.5f * width };
             var aos = new[] { Mathf.Clamp(tierAo * 0.55f, 0.2f, 1f), Mathf.Clamp(tierAo * 0.95f, 0.2f, 1f) };
             var sways = new[] { 0.5f * (0.65f + 0.35f * (yRoot / s.height)), 0.95f };
-            CardStrip(g, centre, widths, aos, sways, dx, dz, main.ids[row * 3 + 1]);
+            CardStrip(g, s, centre, widths, aos, sways, dx, dz, main.ids[row * 3 + 1]);
         }
 
         // Inverted-V card along the centre line: 3 vertices per row (left edge, axis, right edge).
-        static Strip CardStrip(MeshGeo g, Vector3[] centre, float[] widths, float[] aos, float[] sways, float dx, float dz, int shared)
+        static Strip CardStrip(MeshGeo g, Spec s, Vector3[] centre, float[] widths, float[] aos, float[] sways, float dx, float dz, int shared)
         {
             float sx = -dz, sz = dx, ct = Mathf.Cos(Tilt), st = Mathf.Sin(Tilt);
             int n = centre.Length;
@@ -182,8 +197,8 @@ namespace Wilds.EditorTools
                 {
                     if (k == 0 && side == 1 && shared >= 0) { ids[1] = shared; continue; }
                     float sgn = side - 1;
-                    var nrm = new Vector3(dx * 0.55f + sx * sgn * 0.25f, 0.8f, dz * 0.55f + sz * sgn * 0.25f); // soft, volumetric
                     var p = centre[k] + new Vector3(sx * widths[k] * ct * sgn, -widths[k] * st * Mathf.Abs(sgn), sz * widths[k] * ct * sgn);
+                    var nrm = VolNormal(s, p);
                     ids[k * 3 + side] = g.Vtx(p, nrm, new Vector2(u, Mathf.Lerp(CardV0, CardV1, (sgn + 1f) * 0.5f)), aos[k], sways[k]);
                 }
             }
@@ -194,6 +209,24 @@ namespace Wilds.EditorTools
                 g.Tri(1, a, b, a1); g.Tri(1, a1, b, b1); g.Tri(1, a1, b1, a2); g.Tri(1, a2, b1, b2);
             }
             return new Strip { ids = ids, centre = centre };
+        }
+
+        /// <summary>The third plane of a branch: a vertical card standing on the branch axis, mostly above it (needles rise from the arm).</summary>
+        static void Fin(MeshGeo g, Spec s, Strip main, float width, float tierAo)
+        {
+            int n = main.centre.Length;
+            var top = new int[n]; var bot = new int[n];
+            for (int k = 0; k < n; k++)
+            {
+                float f = k / (n - 1f), u = 0.02f + 0.96f * f;
+                float h = width * (0.30f + 0.35f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, f * 1.15f))) * (1f - 0.3f * f);   // a fin: tall in the middle, tapering to the tip
+                var c = main.centre[k];
+                float ao = Mathf.Clamp(tierAo * (0.35f + 0.65f * f), 0.2f, 1f);
+                var pt = c + Vector3.up * h; var pb = c - Vector3.up * h * 0.25f;
+                top[k] = g.Vtx(pt, VolNormal(s, pt), new Vector2(u, CardV1), ao, 0.4f + 0.55f * f);
+                bot[k] = g.Vtx(pb, VolNormal(s, pb), new Vector2(u, CardV0), ao * 0.9f, 0.4f + 0.55f * f);
+            }
+            for (int k = 0; k < n - 1; k++) { g.Tri(1, bot[k], top[k], bot[k + 1]); g.Tri(1, bot[k + 1], top[k], top[k + 1]); }
         }
 
         /// <summary>The leader: two crossed upright needle cards over the last metre and a half of the trunk.</summary>
@@ -271,7 +304,7 @@ namespace Wilds.EditorTools
         public static Texture2D NeedleTexture(string path, int size = 512)
         {
             var px = new Color[size * size];
-            var bleed = new Color(0.10f, 0.17f, 0.08f, 0f);
+            var bleed = new Color(0.09f, 0.18f, 0.07f, 0f);
             for (int i = 0; i < px.Length; i++) px[i] = bleed;
             var rnd = new Rng(4242);
             void Plot(int x, int y, Color col) { if (x >= 0 && y >= 0 && x < size && y < size) px[y * size + x] = col; }
@@ -288,7 +321,7 @@ namespace Wilds.EditorTools
             // card: a full twig - dense fine needles at 35-65 degrees under a feathery, tapered envelope, lighter tips
             float axis = 0.37f * size, half = (CardV1 - CardV0) * 0.5f * size;
             for (int pass = 0; pass < 2; pass++)
-                for (float x = 3 + pass * 0.7f; x < size - 6; x += 1.4f)
+                for (float x = 3 + pass * 0.55f; x < size - 6; x += 1.1f)
                 {
                     float u = x / size;
                     float envelope = (0.55f + 0.45f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, u * 1.2f))) * (1f - 0.40f * u);
@@ -297,7 +330,7 @@ namespace Wilds.EditorTools
                         if (rnd.Next() < 0.06f) continue;
                         float ang = Mathf.Deg2Rad * (35f + 30f * rnd.Next());
                         float len = half * envelope * (0.70f + 0.30f * rnd.Next());
-                        var col = Color.Lerp(new Color(0.11f, 0.24f, 0.10f), new Color(0.24f, 0.40f, 0.16f), rnd.Next() * (0.4f + 0.6f * u));
+                        var col = Color.Lerp(new Color(0.08f, 0.20f, 0.08f), new Color(0.33f, 0.50f, 0.15f), rnd.Next() * (0.35f + 0.65f * u));   // dark inside, olive-yellow tips: they glow when backlit
                         float ex = x + Mathf.Cos(ang) * len, ey = axis + side * Mathf.Sin(ang) * len;
                         Line(x, axis, ex, ey, col, 1);
                         if (rnd.Next() < 0.25f) Line(ex - Mathf.Cos(ang) * 5f, ey - side * Mathf.Sin(ang) * 5f, ex, ey, new Color(0.30f, 0.46f, 0.18f), 1);

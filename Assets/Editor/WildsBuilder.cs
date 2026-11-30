@@ -40,10 +40,28 @@ namespace Wilds.EditorTools
             var needleTex = PineGenerator.NeedleTexture(Gen + "/PineNeedles.png");
             var sapTex = FloraGenerator.SaplingAtlas(Gen + "/SaplingAtlas.png");
             var floraTex = FloraGenerator.FloraAtlas(Gen + "/FloraAtlas.png");
-            var bark = VegMat("PineBark", Tex("Trees/pine_bark_diff.jpg"), 0f, CullMode.Back, 0.10f);
-            var needles = VegMat("PineNeedles", needleTex, 0.5f, CullMode.Off, 0.12f);
+            // one material per LOD: the dither cross-fade bands differ (LOD0 fades out, LOD1 fades in then out, LOD2 fades in)
+            var barkTex = Tex("Trees/pine_bark_diff.jpg");
+            var bark = new Material[3]; var needles = new Material[3];
+            for (int l = 0; l < 3; l++)
+            {
+                bark[l] = VegMat("PineBark_L" + l, barkTex, 0f, CullMode.Back, 0.10f);
+                bark[l].SetColor("_BaseColor", new Color(1f, 0.86f, 0.78f));          // warmer, reddish bark (ref)
+                bark[l].SetFloat("_FlipBackNormals", 1f);
+                needles[l] = VegMat("PineNeedles_L" + l, needleTex, 0.5f, CullMode.Off, 0.12f);
+                needles[l].SetFloat("_FlipBackNormals", 0f);                           // baked volume normals: never flipped
+                needles[l].SetFloat("_TransStrength", 2.2f); needles[l].SetFloat("_TransPower", 2.4f);
+                needles[l].SetColor("_TransColor", new Color(0.72f, 0.92f, 0.30f));
+                var inBand = l > 0 ? new Vector4(LodBand(l, true).x, LodBand(l, true).y, 0, 0) : Vector4.zero;
+                var outBand = l < 2 ? new Vector4(LodBand(l, false).x, LodBand(l, false).y, 0, 0) : Vector4.zero;
+                foreach (var m in new[] { bark[l], needles[l] }) { m.SetVector("_LodIn", inBand); m.SetVector("_LodOut", outBand); EditorUtility.SetDirty(m); }
+            }
             var sapLeaves = VegMat("SaplingLeaves", sapTex, 0.5f, CullMode.Off, 0.10f);
+            sapLeaves.SetFloat("_TransStrength", 0.9f); sapLeaves.SetColor("_TransColor", new Color(0.75f, 0.92f, 0.30f));
+            var sapBark = VegMat("SaplingBark", barkTex, 0f, CullMode.Back, 0.10f);
+            foreach (var m in new[] { sapLeaves, sapBark }) { m.SetVector("_LodOut", new Vector4(60f - Wilds.LodBands.SaplingFade, 60f, 0, 0)); EditorUtility.SetDirty(m); }
             var flora = VegMat("Flora", floraTex, 0.5f, CullMode.Off, 0.08f);
+            flora.SetFloat("_TransStrength", 0.6f);
             var mLog = LitMat("Log", LogC); var mSand = LitMat("Foundation", Sand); var mCoal = LitMat("Coal", Coal);
             var mFire = LitMat("Fire", new Color(1f, 0.55f, 0.15f), true);
             var ghostOk = Ghost("GhostOK", new Color(0.2f, 1f, 0.3f, 0.5f));
@@ -102,17 +120,17 @@ namespace Wilds.EditorTools
                     var g = new GameObject("Pine" + vv);
                     var model = new GameObject("Model"); model.transform.SetParent(g.transform, false);
                     model.AddComponent<MeshFilter>().sharedMesh = lod0;
-                    var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { bark, needles }; mr.shadowCastingMode = ShadowCastingMode.On;
+                    var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { bark[0], needles[0] }; mr.shadowCastingMode = ShadowCastingMode.On;
                     var cc = g.AddComponent<CapsuleCollider>(); cc.center = new Vector3(0, 3f, 0); cc.radius = spec.baseRadius * 1.1f; cc.height = 6f;
                     var rn = g.AddComponent<Wilds.ResourceNode>(); rn.drop = Wilds.ItemType.Log; rn.hitsToBreak = 6; rn.dropCount = 4; rn.dropPrefab = logDrop;
                     return g;
                 });
-                kinds.Add(new Wilds.TreeField.Kind { name = "Pine" + v, lod1 = lod1, lod1Materials = new[] { bark, needles }, lod2 = lod2, lod2Materials = new[] { bark, needles }, nearPrefab = near });
+                kinds.Add(new Wilds.TreeField.Kind { name = "Pine" + v, lod1 = lod1, lod1Materials = new[] { bark[1], needles[1] }, lod2 = lod2, lod2Materials = new[] { bark[2], needles[2] }, nearPrefab = near });
             }
             for (int v = 0; v < 4; v++)
             {
                 var m = SaveMesh(FloraGenerator.Sapling(v, "Sapling_" + FloraGenerator.SaplingNames[v]));
-                kinds.Add(new Wilds.TreeField.Kind { name = FloraGenerator.SaplingNames[v], lod1 = m, lod1Materials = new[] { bark, sapLeaves }, maxDistance = 60f });
+                kinds.Add(new Wilds.TreeField.Kind { name = FloraGenerator.SaplingNames[v], lod1 = m, lod1Materials = new[] { sapBark, sapLeaves }, maxDistance = 60f });
             }
 
             // ground cover: the 11 imported plant cards and the 5 procedural plants
@@ -120,29 +138,30 @@ namespace Wilds.EditorTools
             // name: (open meadow?, chance per 1.4 m cell, max tufts per cell, draw radius m)
             var coverRules = new Dictionary<string, (bool meadow, float chance, int max, float radius)>
             {
-                { "grass_01", (true, 0.75f, 4, 32f) }, { "grass_02", (true, 0.65f, 3, 32f) }, { "grass_03", (true, 0.50f, 3, 32f) }, { "dandelion_01", (true, 0.12f, 1, 36f) },
-                { "fern_01", (false, 0.22f, 1, 45f) }, { "fern_02", (false, 0.20f, 1, 45f) }, { "fern_03", (false, 0.16f, 1, 45f) }, { "nettle_01", (false, 0.08f, 1, 45f) },
-                { "brush_01", (false, 0.06f, 1, 45f) }, { "shrub_01", (false, 0.07f, 1, 45f) }, { "weed_01", (false, 0.10f, 1, 36f) },
-                { "Hosta", (false, 0.07f, 1, 45f) }, { "Longleaf", (false, 0.08f, 1, 45f) }, { "Fireweed", (true, 0.06f, 1, 40f) }, { "Lavender", (true, 0.07f, 1, 40f) }, { "WhiteFlower", (true, 0.10f, 1, 36f) },
+                { "grass_01", (true, 0.95f, 3, 50f) }, { "grass_02", (true, 0.85f, 3, 50f) }, { "grass_03", (true, 0.65f, 2, 50f) }, { "dandelion_01", (true, 0.18f, 1, 55f) },
+                { "fern_01", (false, 0.35f, 1, 70f) }, { "fern_02", (false, 0.32f, 2, 70f) }, { "fern_03", (false, 0.26f, 1, 70f) }, { "nettle_01", (false, 0.14f, 1, 70f) },
+                { "brush_01", (false, 0.12f, 1, 70f) }, { "shrub_01", (false, 0.12f, 1, 70f) }, { "weed_01", (false, 0.14f, 1, 55f) },
+                { "Hosta", (false, 0.12f, 1, 65f) }, { "Longleaf", (false, 0.12f, 1, 65f) }, { "Fireweed", (true, 0.08f, 1, 55f) }, { "Lavender", (true, 0.09f, 1, 55f) }, { "WhiteFlower", (true, 0.14f, 1, 55f) },
             };
             // the imported cards come at very different sizes: bring each to a natural height
-            var cardScale = new Dictionary<string, float> { { "grass_01", 2.4f }, { "grass_02", 1.4f }, { "grass_03", 1.2f }, { "dandelion_01", 2.0f }, { "weed_01", 2.0f }, { "shrub_01", 0.6f } };
+            var cardScale = new Dictionary<string, float> { { "grass_01", 3.6f }, { "grass_02", 2.2f }, { "grass_03", 1.9f }, { "dandelion_01", 2.0f }, { "weed_01", 2.0f }, { "shrub_01", 0.6f } };
             foreach (var name in Cards)
             {
                 var r = coverRules[name];
                 bool grass = name.StartsWith("grass");
                 var mat = VegMat("Cover_" + name, Tex("Foliage/" + name + ".png"), grass ? 0.35f : 0.5f, CullMode.Off, grass ? 0.09f : 0.06f);
-                mat.SetColor("_BaseColor", grass ? new Color(0.72f, 0.95f, 0.62f) : Color.white);
+                mat.SetColor("_BaseColor", grass ? new Color(0.62f, 1f, 0.50f) : new Color(0.85f, 1f, 0.80f));
+                mat.SetFloat("_TransStrength", grass ? 0.9f : 0.7f); mat.SetFloat("_FlipBackNormals", 0f);
                 mat.SetFloat("_FadeStart", r.radius * 0.8f); mat.SetFloat("_FadeEnd", r.radius);
-                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(CardWithColors(name)), material = mat, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = r.radius,
+                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(CardWithColors(name)), material = mat, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = r.radius, minHabitat = grass ? 0.5f : 0.12f,
                                                         scaleMul = cardScale.TryGetValue(name, out var sc) ? sc : 1f });
             }
-            flora.SetFloat("_FadeStart", 32f); flora.SetFloat("_FadeEnd", 40f);
+            flora.SetFloat("_FadeStart", 52f); flora.SetFloat("_FadeEnd", 65f);
             for (int p = 0; p < FloraGenerator.PlantNames.Length; p++)
             {
                 var name = FloraGenerator.PlantNames[p];
                 var r = coverRules[name];
-                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(FloraGenerator.Plant(p, "Plant_" + name)), material = flora, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = 40f });
+                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(FloraGenerator.Plant(p, "Plant_" + name)), material = flora, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = 65f, minHabitat = 0.12f });
             }
 
             var survivor = AvatarImporter.Import(Imp + "/Avatar/survivor.bytes", Gen + "/Avatar", avatarMat);
@@ -278,7 +297,7 @@ namespace Wilds.EditorTools
                 for (float gz = 3; gz < IslandTerrain.Size; gz += 6f)
                 {
                     float x = gx + R() * 5f, z = gz + R() * 5f;
-                    if (R() > Smooth(0.16f, 0.45f, IslandTerrain.ForestMask(x, z)) * 0.95f) continue;
+                    if (R() > Smooth(0.12f, 0.40f, IslandTerrain.ForestMask(x, z))) continue;
                     if (!Ok(x, z, 5f, 165f, 0.82f) || !Free(x, z)) continue;
                     float r = R();
                     Add(x, z, (byte)(r < 0.33f ? 0 : r < 0.72f ? 1 : 2), 0.92f + 0.08f * R());
@@ -289,7 +308,7 @@ namespace Wilds.EditorTools
                 {
                     float x = gx + R() * 8f, z = gz + R() * 8f;
                     float f = IslandTerrain.ForestMask(x, z);
-                    if (R() > 0.15f + 0.35f * Smooth(0.2f, 0.5f, f)) continue;
+                    if (R() > 0.20f + 0.40f * Smooth(0.2f, 0.5f, f)) continue;
                     if (!Ok(x, z, 4.5f, 150f, 0.85f) || !Free(x, z, 0)) continue;
                     Add(x, z, (byte)(3 + rnd.Next(4)), 0.88f + 0.24f * R());
                 }
@@ -321,6 +340,13 @@ namespace Wilds.EditorTools
                 ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
                 ti.SaveAndReimport();
             }
+        }
+
+        /// <summary>The (start, end) distance of the band where LOD l fades in (in = true) or out (in = false).</summary>
+        static Vector2 LodBand(int l, bool fadeIn)
+        {
+            if (fadeIn) return l == 1 ? new Vector2(Wilds.LodBands.NearStart, Wilds.LodBands.NearEnd) : new Vector2(Wilds.LodBands.FarStart, Wilds.LodBands.FarEnd);
+            return l == 0 ? new Vector2(Wilds.LodBands.NearStart, Wilds.LodBands.NearEnd) : new Vector2(Wilds.LodBands.FarStart, Wilds.LodBands.FarEnd);
         }
 
         static Texture2D Tex(string rel) { return AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/" + rel); }
@@ -399,9 +425,18 @@ namespace Wilds.EditorTools
             var src = AssetDatabase.LoadAssetAtPath<Mesh>(Imp + "/Foliage/" + name + ".obj");
             var m = new Mesh { name = "Card_" + name };
             var v = src.vertices; float top = Mathf.Max(0.05f, src.bounds.max.y);
-            var cols = new Color[v.Length];
-            for (int i = 0; i < v.Length; i++) { float f = Mathf.Clamp01(v[i].y / top); cols[i] = new Color(0.55f + 0.45f * f, 0.55f + 0.45f * f, 0.55f + 0.45f * f, f * f); }
-            m.vertices = v; m.uv = src.uv; m.normals = src.normals; m.colors = cols; m.triangles = src.triangles;
+            var cols = new Color[v.Length]; var nrm = new Vector3[v.Length];
+            // Normals: every card of a tuft would be lit as a flat plane (one half bright, the next dark: "boxes"). Instead each
+            // vertex points up and away from the tuft's centre, so a tuft shades as one soft clump (grass most upward).
+            float up = name.StartsWith("grass") || name == "dandelion_01" || name == "weed_01" ? 0.80f : 0.55f;
+            for (int i = 0; i < v.Length; i++)
+            {
+                float f = Mathf.Clamp01(v[i].y / top);
+                cols[i] = new Color(0.55f + 0.45f * f, 0.55f + 0.45f * f, 0.55f + 0.45f * f, f * f);
+                var radial = new Vector3(v[i].x, 0.15f, v[i].z).normalized;
+                nrm[i] = Vector3.Lerp(radial, Vector3.up, up).normalized;
+            }
+            m.vertices = v; m.uv = src.uv; m.normals = nrm; m.colors = cols; m.triangles = src.triangles;
             m.RecalculateBounds();
             return m;
         }
