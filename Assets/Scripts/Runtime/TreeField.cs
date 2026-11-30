@@ -25,6 +25,9 @@ namespace Wilds
         public const float SaplingFade = 6f;                   // saplings and bushes fade out over the last 6 m of their range
     }
 
+    // Runs after the camera rig (default order 0) in LateUpdate: the LOD lists, the proxies and the frustum test all use the
+    // camera position of THIS frame, the same one the shader's dither bands see - never last frame's.
+    [DefaultExecutionOrder(1000)]
     public class TreeField : MonoBehaviour
     {
         [Serializable]
@@ -47,6 +50,7 @@ namespace Wilds
         public float lod1Radius = LodBands.FarEnd;
         public float farRadius = 450f;
         public float chunkSize = 64f;
+        public float proxyHysteresis = 6f;            // a proxy is made at nearRadius and only released past nearRadius + this
 
         Matrix4x4[] matrices;
         bool[] felled;
@@ -85,13 +89,16 @@ namespace Wilds
             chunkBounds = new Bounds[cw, ch];
             for (int x = 0; x < cw; x++) for (int z = 0; z < ch; z++) chunks[x, z] = new List<int>();
             var hasBounds = new bool[cw, ch];
+            var kb = new Bounds[kinds.Length];
+            for (int k = 0; k < kinds.Length; k++) kb[k] = KindBounds(kinds[k]);
             for (int i = 0; i < n; i++)
             {
                 var p = data.positions[i];
                 int cx = (int)((p.x - origin.x) / chunkSize), cz = (int)((p.z - origin.y) / chunkSize);
                 chunks[cx, cz].Add(i);
-                // a tree is up to ~28 m tall and ~18 m wide (open beech crowns, leaning pines)
-                var b = new Bounds(p + Vector3.up * 15f * data.scale[i], new Vector3(20, 32, 20) * data.scale[i]);
+                // the whole crown of this tree (real mesh bounds x its scale), plus a 2 m margin
+                var k0 = data.kind[i] < kb.Length ? kb[data.kind[i]] : new Bounds(Vector3.up * 15f, new Vector3(20, 32, 20));
+                var b = new Bounds(p + k0.center * data.scale[i], k0.size * data.scale[i] + Vector3.one * 4f);
                 if (hasBounds[cx, cz]) chunkBounds[cx, cz].Encapsulate(b); else { chunkBounds[cx, cz] = b; hasBounds[cx, cz] = true; }
             }
             pools = new Stack<GameObject>[kinds.Length];
@@ -99,6 +106,26 @@ namespace Wilds
             l2 = new List<Matrix4x4>[kinds.Length];
             for (int k = 0; k < kinds.Length; k++) { pools[k] = new Stack<GameObject>(); l1[k] = new List<Matrix4x4>(512); l2[k] = new List<Matrix4x4>(1024); }
             if (viewCamera == null) viewCamera = Camera.main;
+            // a near object without a mesh renders nothing while its LOD1 is already faded out: a hole in the forest
+            foreach (var k in kinds)
+            {
+                if (k.nearPrefab == null) continue;
+                var mf = k.nearPrefab.GetComponentInChildren<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) Debug.LogError("Wilds: TreeField near prefab " + k.nearPrefab.name + " has no mesh - trees of kind " + k.name + " will be invisible within " + LodBands.NearEnd + " m. Re-run Wilds/Phase 3B.");
+            }
+        }
+
+        /// <summary>The real extent of a kind (all of its LOD meshes), as a box around the root: crown width and height included.</summary>
+        static Bounds KindBounds(Kind k)
+        {
+            var b = new Bounds(Vector3.up * 10f, Vector3.one);
+            bool any = false;
+            void Add(Mesh m) { if (m == null) return; if (any) b.Encapsulate(m.bounds); else { b = m.bounds; any = true; } }
+            Add(k.lod1); Add(k.lod2);
+            if (k.nearPrefab != null) { var mf = k.nearPrefab.GetComponentInChildren<MeshFilter>(); if (mf != null) Add(mf.sharedMesh); }
+            // trees are yawed: use the widest horizontal reach on both axes
+            float r = Mathf.Max(Mathf.Max(Mathf.Abs(b.min.x), Mathf.Abs(b.max.x)), Mathf.Max(Mathf.Abs(b.min.z), Mathf.Abs(b.max.z)));
+            return new Bounds(new Vector3(0, b.center.y, 0), new Vector3(2f * r, b.size.y, 2f * r));
         }
 
         void LateUpdate()
@@ -113,7 +140,7 @@ namespace Wilds
             if (player == null && viewCamera == null) return;
             // proxies follow the camera, the same point the LOD bands are measured from, so no tree is ever half-faded without its object
             Vector3 pp = viewCamera != null ? viewCamera.transform.position : player.position;
-            float keep = (nearRadius + 4f) * (nearRadius + 4f), want = nearRadius * nearRadius;
+            float keep = (nearRadius + proxyHysteresis) * (nearRadius + proxyHysteresis), want = nearRadius * nearRadius;
 
             release.Clear();
             foreach (var kv in proxies)

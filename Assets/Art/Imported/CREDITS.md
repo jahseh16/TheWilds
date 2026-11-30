@@ -26,7 +26,7 @@ pasto y hojas combinan el color con su mapa de opacidad.
 | Uso | Archivos | Origen | Autor/es |
 |---|---|---|---|
 | Capa hojarasca oscura | `Terrain/forest_leaves_04_*` | [Poly Haven - Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel |
-| Capa barro húmedo | `Terrain/mud_forest_*` | [Poly Haven - Mud Forest](https://polyhaven.com/a/mud_forest) | eye-candy.xyz |
+| Capa musgo y hierba corta sobre tierra húmeda (reemplazó a la capa de barro "Mud Forest", ya eliminada) | `Terrain/ground037_*` (color regradado a verde bosque más oscuro) | [ambientCG - Ground 037](https://ambientcg.com/a/Ground037) | ambientCG |
 | Capa roca con musgo | `Terrain/aerial_rocks_02_*` | [Poly Haven - Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) | Rob Tuytel |
 | Capa arena de bosque/orilla | `Terrain/forrest_sand_01_*` | [Poly Haven - Forrest Sand 01](https://polyhaven.com/a/forrest_sand_01) | Rob Tuytel |
 | Tronco caído fino | `Debris/dead_tree_trunk*` | [Poly Haven - Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk) | Rob Tuytel |

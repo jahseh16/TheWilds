@@ -13,10 +13,12 @@ namespace Wilds.EditorTools
     /// <summary>
     /// Phase 3A - a realistic forest floor, applied to the existing scene WITHOUT touching the heightmap (a hash of
     /// TerrainData.GetHeights is compared before and after):
-    ///  - 4 Terrain Layers from downloaded CC0 PBR sets (Poly Haven): dark leaf litter (the muddy tone of the original ground),
-    ///    wet forest mud, mossy rock, forest sand. Mask maps are packed from the real AO / displacement / roughness maps, and the
+    ///  - 4 Terrain Layers from downloaded CC0 PBR sets: dark leaf litter (the muddy tone of the original ground), forest moss
+    ///    and short grass on damp earth (ambientCG Ground037; it replaced the wet-mud layer: Height-based Blend allows 4 layers),
+    ///    mossy rock, forest sand. Mask maps are packed from the real AO / displacement / roughness maps, and the
     ///    Terrain Lit material uses Height-based Blend so the layers meet along the pebbles and leaves, not in soft gradients.
-    ///  - the alphamaps are repainted (litter everywhere, mud on trails, water edges and hollows, rock on steep and convex ground,
+    ///  - the alphamaps are repainted (litter under the trees, moss and grass in clearings, on forest edges and banks - from the
+    ///    real tree canopy - trails of sandy earth and litter, rock on steep and convex ground,
     ///    sand on beaches and lake banks);
     ///  - the ground cover is re-scattered in natural clusters (layered noise masks, separate per plant): olive and dry grass only
     ///    in clearings, on banks and along trails, ferns and broadleaf bushes under the trees, flat patches of real fallen leaves;
@@ -31,9 +33,10 @@ namespace Wilds.EditorTools
         const string Mats = "Assets/Art/Materials";
         const string ScenePath = "Assets/Scenes/Main.unity";
         const int MaxInstances = 95000;
+        const int GrassBudget = 64000;         // grass tufts (olive, olive 2, dry) get at least this, plus whatever the other plants leave
 
         // terrain layer order (alphamap channels)
-        const int Litter = 0, Mud = 1, Rock = 2, Sand = 3;
+        const int Litter = 0, Moss = 1, Rock = 2, Sand = 3;
 
         [MenuItem("Wilds/Phase 3A - Forest floor (keeps heightmap)")]
         public static void Apply()
@@ -171,12 +174,12 @@ namespace Wilds.EditorTools
 
         static TerrainLayer[] MakeLayers()
         {
-            // tile sizes from the scanned real sizes (leaves 1.5 m, mud 2.35 m, aerial rocks 50 m, sand 2 m), enlarged a little so the
-            // repetition is less obvious; the smoothness range comes from each set's roughness (wet mud shines a little)
+            // tile sizes from the scanned real sizes (leaves 1.5 m, moss/grass 2 m, aerial rocks 50 m, sand 2 m), enlarged a little so
+            // the repetition is less obvious; the smoothness range comes from each set's roughness
             return new[]
             {
                 Layer("Floor_Litter", "forest_leaves_04", 3.0f, 0.00f, 0.32f),
-                Layer("Floor_Mud", "mud_forest", 3.0f, 0.05f, 0.50f),
+                Layer("Floor_Moss", "ground037", 3.2f, 0.00f, 0.26f),
                 Layer("Floor_MossyRock", "aerial_rocks_02", 14f, 0.00f, 0.30f),
                 Layer("Floor_Sand", "forrest_sand_01", 2.5f, 0.00f, 0.22f),
             };
@@ -223,11 +226,43 @@ namespace Wilds.EditorTools
             return s / 6f - h;
         }
 
+        /// <summary>
+        /// Canopy density from the real trees (3 m grid, each tree weighs within ~7.5 m; saplings and bushes count less).
+        /// Returns a bilinear lookup. Without trees in the scene it is 0 everywhere.
+        /// </summary>
+        static Func<float, float, float> CanopyLookup()
+        {
+            var trees = Object.FindFirstObjectByType<TreeField>();
+            const float cc = 3f; int cn = Mathf.CeilToInt(IslandTerrain.Size / cc) + 1;
+            var canopy = new float[cn, cn];
+            if (trees != null && trees.data != null && trees.data.positions != null)
+                for (int i = 0; i < trees.data.positions.Length; i++)
+                {
+                    var p = trees.data.positions[i];
+                    var tk = trees.data.kind[i] < trees.kinds.Length ? trees.kinds[trees.data.kind[i]] : null;
+                    float w = tk != null && tk.nearPrefab != null ? 1f : 0.35f;
+                    int gx = (int)(p.x / cc), gz = (int)(p.z / cc);
+                    for (int ox = -3; ox <= 3; ox++) for (int oz = -3; oz <= 3; oz++)
+                    {
+                        int x = gx + ox, z = gz + oz; if (x < 0 || z < 0 || x >= cn || z >= cn) continue;
+                        float dd = Mathf.Sqrt(ox * ox + oz * oz) * cc; if (dd > 7.5f) continue;
+                        canopy[x, z] += w * (1f - dd / 7.5f);
+                    }
+                }
+            return (x, z) =>
+            {
+                float fx = x / cc, fz = z / cc; int x0 = Mathf.Clamp((int)fx, 0, cn - 2), z0 = Mathf.Clamp((int)fz, 0, cn - 2); float tx = fx - x0, tz = fz - z0;
+                float a0 = Mathf.Lerp(canopy[x0, z0], canopy[x0 + 1, z0], tx), a1 = Mathf.Lerp(canopy[x0, z0 + 1], canopy[x0 + 1, z0 + 1], tx);
+                return Mathf.Lerp(a0, a1, tz);
+            };
+        }
+
         // Only the alphamaps (which texture goes where) are written; heights are read, never set.
         static void Paint(Terrain t)
         {
             var d = t.terrainData; int n = d.alphamapResolution; float size = IslandTerrain.Size;
             var a = new float[n, n, 4];
+            var canopyAt = CanopyLookup();
             float cos38 = Mathf.Cos(38f * Mathf.Deg2Rad), cos24 = Mathf.Cos(24f * Mathf.Deg2Rad);
             float lake = IslandTerrain.LakeLevel;
             for (int zi = 0; zi < n; zi++)
@@ -244,18 +279,25 @@ namespace Wilds.EditorTools
                     float sand = (1f - Smooth(2.4f, 4.2f, h + bend)) * (1f - rock);
                     float lakeD = IslandTerrain.LakeD(x, z);
                     if (lakeD < 1.35f) sand = Mathf.Max(sand, (1f - Smooth(lake + 0.05f, lake + 0.30f, h + bend * 0.25f)) * (1f - rock) * (0.55f + 0.45f * N(x * 0.2f, z * 0.2f)));
-                    // mud: trails, a band just above the water, hollows, and loose wet patches in the forest
+                    // trails: packed sandy earth with litter on it (the sand layer is a brown forest sand)
                     float td = IslandTerrain.TrailDistance(x, z, out _, out float tw, out _);
                     float trail = 1f - Smooth(tw * 0.55f, tw + 1.4f, td + bend * 1.2f);
-                    float bank = lakeD < 1.9f ? (1f - Smooth(lake + 0.5f, lake + 1.4f, h + bend * 0.5f)) : 0f;
-                    float beachEdge = Smooth(3.4f, 4.4f, h + bend) * (1f - Smooth(4.6f, 6.5f, h + bend));
+                    sand = Mathf.Max(sand, trail * 0.62f * (1f - rock));
+                    // moss and short grass: wherever the canopy opens (clearings, forest edges, the meadow), on damp banks and in
+                    // hollows, as loose patches under the trees; broken up by two noise scales so it mixes with the litter
+                    float open = 1f - Smooth(0.2f, 1.1f, canopyAt(x, z));          // a single crown overhead already shades the moss out
+                    float bank = lakeD < 1.9f ? (1f - Smooth(lake + 0.5f, lake + 1.6f, h + bend * 0.5f)) : 0f;
+                    float beachEdge = Smooth(3.6f, 4.6f, h + bend) * (1f - Smooth(5f, 7f, h + bend));
                     float hollow = Smooth(0.18f, 0.7f, concave);
-                    float patch = Smooth(0.60f, 0.80f, N(x * 0.031f + 11f, z * 0.031f + 5f) * 0.7f + N(x * 0.11f + 3f, z * 0.11f + 19f) * 0.3f);
-                    float mud = Mathf.Max(Mathf.Max(trail, bank * 0.9f), Mathf.Max(beachEdge * 0.55f, Mathf.Max(hollow * 0.8f, patch * 0.65f)));
-                    mud *= (1f - rock) * (1f - sand);
-                    float litter = Mathf.Max(0f, 1f - rock - sand - mud);
-                    float sum = litter + mud + rock + sand + 1e-5f;
-                    a[zi, xi, Litter] = litter / sum; a[zi, xi, Mud] = mud / sum; a[zi, xi, Rock] = rock / sum; a[zi, xi, Sand] = sand / sum;
+                    float mix = N(x * 0.045f + 11f, z * 0.045f + 5f) * 0.65f + N(x * 0.16f + 3f, z * 0.16f + 19f) * 0.35f;
+                    float patch = Smooth(0.58f, 0.78f, mix);
+                    float moss = open * Mathf.Lerp(0.45f, 1f, Smooth(0.30f, 0.62f, mix));
+                    moss = Mathf.Max(moss, Mathf.Max(bank * 0.85f, Mathf.Max(beachEdge * 0.45f, Mathf.Max(hollow * 0.5f, patch * 0.45f))));
+                    moss *= (1f - Smooth(110f, 150f, h + bend * 10f));                     // thins out up the mountain
+                    moss *= (1f - rock) * (1f - sand) * (1f - trail * 0.9f);
+                    float litter = Mathf.Max(0f, 1f - rock - sand - moss);
+                    float sum = litter + moss + rock + sand + 1e-5f;
+                    a[zi, xi, Litter] = litter / sum; a[zi, xi, Moss] = moss / sum; a[zi, xi, Rock] = rock / sum; a[zi, xi, Sand] = sand / sum;
                 }
             d.SetAlphamaps(0, 0, a);
             EditorUtility.SetDirty(d);
@@ -394,7 +436,7 @@ namespace Wilds.EditorTools
             return res;
         }
 
-        struct Env { public float h, ny, litter, mud, rock, sand, under, open, shore, trailEdge, onTrail; }
+        struct Env { public float h, ny, litter, moss, rock, sand, under, open, shore, trailEdge, onTrail; }
 
         static int PlaceCover(Terrain t, List<Kind> kinds, CoverFieldData data)
         {
@@ -413,37 +455,17 @@ namespace Wilds.EditorTools
             var trees = Object.FindFirstObjectByType<TreeField>();
             var treeCells = new HashSet<long>();
             long Key(int x, int z) { return ((long)x << 32) ^ (uint)z; }
-            // canopy: how many trees stand within ~7 m (3 m grid); "under the trees" comes from the real forest, not a noise mask
-            const float cc = 3f; int cn = Mathf.CeilToInt(IslandTerrain.Size / cc) + 1;
-            var canopy = new float[cn, cn];
             if (trees != null && trees.data != null)
-                for (int i = 0; i < trees.data.positions.Length; i++)
-                {
-                    var p = trees.data.positions[i];
-                    treeCells.Add(Key(Mathf.FloorToInt(p.x / 1.5f), Mathf.FloorToInt(p.z / 1.5f)));
-                    var tk = trees.data.kind[i] < trees.kinds.Length ? trees.kinds[trees.data.kind[i]] : null;
-                    float w = tk != null && tk.nearPrefab != null ? 1f : 0.35f;       // saplings and bushes shade less than trees
-                    int gx = (int)(p.x / cc), gz = (int)(p.z / cc);
-                    for (int ox = -3; ox <= 3; ox++) for (int oz = -3; oz <= 3; oz++)
-                    {
-                        int x = gx + ox, z = gz + oz; if (x < 0 || z < 0 || x >= cn || z >= cn) continue;
-                        float dd = Mathf.Sqrt(ox * ox + oz * oz) * cc; if (dd > 7.5f) continue;
-                        canopy[x, z] += w * (1f - dd / 7.5f);
-                    }
-                }
-            float Canopy(float x, float z)
-            {
-                float fx = x / cc, fz = z / cc; int x0 = Mathf.Clamp((int)fx, 0, cn - 2), z0 = Mathf.Clamp((int)fz, 0, cn - 2); float tx = fx - x0, tz = fz - z0;
-                float a0 = Mathf.Lerp(canopy[x0, z0], canopy[x0 + 1, z0], tx), a1 = Mathf.Lerp(canopy[x0, z0 + 1], canopy[x0 + 1, z0 + 1], tx);
-                return Mathf.Lerp(a0, a1, tz);
-            }
+                foreach (var p in trees.data.positions) treeCells.Add(Key(Mathf.FloorToInt(p.x / 1.5f), Mathf.FloorToInt(p.z / 1.5f)));
+            // canopy: "under the trees" comes from the real forest, not a noise mask
+            var Canopy = CanopyLookup();
 
             Env Sample(float x, float z)
             {
                 var e = new Env();
                 e.h = IslandTerrain.WorldHeight(t, x, z); e.ny = IslandTerrain.NormalY(t, x, z);
                 int ax = Mathf.Clamp((int)(x / IslandTerrain.Size * (ar - 1)), 0, ar - 1), az = Mathf.Clamp((int)(z / IslandTerrain.Size * (ar - 1)), 0, ar - 1);
-                e.litter = al[az, ax, Litter]; e.mud = al[az, ax, Mud]; e.rock = al[az, ax, Rock]; e.sand = al[az, ax, Sand];
+                e.litter = al[az, ax, Litter]; e.moss = al[az, ax, Moss]; e.rock = al[az, ax, Rock]; e.sand = al[az, ax, Sand];
                 e.under = Smooth(0.4f, 2.2f, Canopy(x, z)); e.open = 1f - e.under;
                 float lakeD = IslandTerrain.LakeD(x, z);
                 float lakeShore = lakeD < 2.2f ? Smooth(lake - 0.05f, lake + 0.35f, e.h) * (1f - Smooth(lake + 1.5f, lake + 3.5f, e.h)) : 0f;
@@ -488,13 +510,14 @@ namespace Wilds.EditorTools
                         if (IslandTerrain.LakeD(cx, cz) < 1.05f && e.h < lake + 0.1f) continue;          // under the lake
                         if (treeCells.Contains(Key(Mathf.FloorToInt(cx / 1.5f), Mathf.FloorToInt(cz / 1.5f)))) continue;
                         bool plantable = e.onTrail < 0.5f && e.h > 2.8f;
-                        float soil = e.litter + e.mud * 0.6f;
+                        float soil = e.litter + e.moss;
                         if (plantable)
                         {
                             // grass: only in clearings, on banks and along trail edges, in irregular clumps (two noise masks)
-                            float grass = Mathf.Max(e.open * soil, Mathf.Max(e.shore * 0.9f, e.trailEdge * 0.65f)) * (1f - e.rock);
-                            float gClump = Clump(cx, cz, 0.065f, 3.1f, 0.36f, 0.56f);
-                            if (Roll(1.0f * grass * gClump)) Add(rnd.NextDouble() < 0.6 ? kOlive : kOlive2, cx, cz, 1 + rnd.Next(2) + (gClump > 0.85f ? 2 : 0));   // denser in the heart of a clump
+                            // grass: clearings and forest edges (thickest where the moss/grass layer is), banks and trail edges
+                            float grass = Mathf.Max(e.open * soil * (0.55f + 0.75f * e.moss), Mathf.Max(e.shore * 0.9f, e.trailEdge * 0.55f)) * (1f - e.rock);
+                            float gClump = Clump(cx, cz, 0.065f, 3.1f, 0.30f, 0.52f);
+                            if (Roll(1.25f * grass * gClump)) Add(rnd.NextDouble() < 0.6 ? kOlive : kOlive2, cx, cz, 1 + rnd.Next(2) + (gClump > 0.8f ? 2 : 0) + (e.moss > 0.6f && e.open > 0.7f ? 1 : 0));
                             float dry = Mathf.Max(e.open * 0.75f, Mathf.Max(e.sand * 0.7f, e.shore * 0.6f)) * (1f - e.rock);
                             if (Roll(0.85f * dry * Clump(cx, cz, 0.08f, 7.7f, 0.46f, 0.64f))) Add(kDry, cx, cz, 1 + rnd.Next(3));
                             // ferns under the canopy, in their own clumps
@@ -508,16 +531,31 @@ namespace Wilds.EditorTools
                         // fallen leaves: under the trees, on mud and trails (also on the trail itself), never on sand or bare rock
                         if (e.ny > 0.90f && e.h > 2.8f)
                         {
-                            float leaves = Mathf.Clamp01(e.under * 0.9f + e.mud * 0.5f + e.trailEdge * 0.5f + e.onTrail * 0.35f) * (1f - e.sand) * (1f - e.rock * 0.8f);
+                            float leaves = Mathf.Clamp01(e.under * 0.9f + e.trailEdge * 0.5f + e.onTrail * 0.35f) * (1f - e.moss * 0.6f) * (1f - e.sand * 0.6f) * (1f - e.rock * 0.8f);
                             if (Roll(0.48f * leaves)) Add(rnd.NextDouble() < 0.5 ? kOak : kMixed, cx, cz, 1);
                         }
                     }
                 return count;
             }
-            int estimate = Run(1f, false);
-            float factor = Mathf.Min(1f, MaxInstances / (float)Mathf.Max(1, estimate));
-            pos.Clear(); yaw.Clear(); scl.Clear(); kind.Clear(); rot.Clear();
-            Run(factor, true);
+            // scatter at full density, then thin each group evenly to its share of the budget (an even thinning keeps the clumps;
+            // scaling the roll probabilities instead clips in the densest clumps and overshoots): grass gets most of it, in the
+            // clearings, the rest goes to ferns, bushes and leaf litter under the trees
+            int estimate = Run(1f, true);
+            bool IsGrass(int k) { return k == kOlive || k == kOlive2 || k == kDry; }
+            int nGrass = 0; foreach (var k in kind) if (IsGrass(k)) nGrass++;
+            int nOther = kind.Count - nGrass;
+            float keepOther = Mathf.Min(1f, (MaxInstances - Mathf.Min(nGrass, GrassBudget)) / (float)Mathf.Max(1, nOther));
+            int grassShare = Mathf.Max(GrassBudget, MaxInstances - Mathf.RoundToInt(nOther * keepOther));   // grass takes what the rest leaves
+            float keepGrass = Mathf.Min(1f, grassShare / (float)Mathf.Max(1, nGrass));
+            var thin = new System.Random(91);
+            var fp = new List<Vector3>(); var fy = new List<float>(); var fs = new List<float>(); var fk = new List<byte>(); var fr = new List<Quaternion>();
+            for (int i = 0; i < kind.Count; i++)
+            {
+                if (thin.NextDouble() >= (IsGrass(kind[i]) ? keepGrass : keepOther)) continue;
+                fp.Add(pos[i]); fy.Add(yaw[i]); fs.Add(scl[i]); fk.Add(kind[i]); fr.Add(rot[i]);
+            }
+            pos = fp; yaw = fy; scl = fs; kind = fk; rot = fr;
+            float factor = (float)pos.Count / Mathf.Max(1, estimate);
             data.positions = pos.ToArray(); data.yaw = yaw.ToArray(); data.scale = scl.ToArray(); data.kind = kind.ToArray(); data.rotation = rot.ToArray();
             t.terrainData.detailPrototypes = new DetailPrototype[0];
             var per = new int[kinds.Count]; foreach (var k in kind) per[k]++;

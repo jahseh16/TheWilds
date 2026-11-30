@@ -199,8 +199,8 @@ namespace Wilds.EditorTools
             DynamicGI.UpdateEnvironment();
             ConfigureMobile();
             Phase2Setup.Apply();      // atmosphere, day/night clock, quality presets (terrain is not touched by it)
-            Phase3A.Apply();          // realistic forest floor: CC0 PBR layers, height blend, clustered cover, logs and stumps
-            Phase3B.Apply();          // branching trees in groves; re-scatters the cover and logs around them (terrain read only)
+            Phase3B.Apply();          // branching trees in groves (CC0 bark and leaves)
+            Phase3A.Apply();          // forest floor painted from the real canopy: CC0 PBR layers, height blend, cover, logs and stumps
             // every material drawn with GPU instancing must keep the flag on disk
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Mats }))
             {

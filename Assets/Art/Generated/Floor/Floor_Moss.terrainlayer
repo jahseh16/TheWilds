@@ -6,11 +6,11 @@ TerrainLayer:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Floor_Mud
-  m_DiffuseTexture: {fileID: 2800000, guid: e220c1c7dcdb9f9b8ab1f1cc3c3b763b, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 38faca87638622b89a94e48f0a29d9fb, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: 3fad6ff251d159b549f836f6010d411e, type: 3}
-  m_TileSize: {x: 3, y: 3}
+  m_Name: Floor_Moss
+  m_DiffuseTexture: {fileID: 2800000, guid: b48bb3fe19c7c4547ae21068aceeb04a, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 2ab3f7555105e90909bd5711e7631fd5, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: 0e3e0c69d5dae40b5abd7bf372f1134c, type: 3}
+  m_TileSize: {x: 3.2, y: 3.2}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
@@ -18,6 +18,6 @@ TerrainLayer:
   m_NormalScale: 1
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_DiffuseRemapMax: {x: 1, y: 1, z: 1, w: 1}
-  m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0.05}
-  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 0.5}
+  m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
+  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 0.26}
   m_SmoothnessSource: 1

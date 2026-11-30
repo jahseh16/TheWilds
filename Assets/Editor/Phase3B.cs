@@ -68,10 +68,13 @@ namespace Wilds.EditorTools
 
             // every import BEFORE anything in the scene changes
             Phase3A.SetupImports();
-            AssetDatabase.DeleteAsset(Gen);
-            Directory.CreateDirectory(Gen); Directory.CreateDirectory(PrefabDir);
+            // meshes are overwritten IN PLACE (same GUID): deleting and re-creating them left the loaded near-tree prefabs
+            // pointing at the deleted meshes, so the trees within 32 m rendered nothing (only their colliders were there)
+            if (!AssetDatabase.IsValidFolder(Gen)) AssetDatabase.CreateFolder("Assets/Art/Generated", "Trees");
+            if (!AssetDatabase.IsValidFolder(PrefabDir)) AssetDatabase.CreateFolder("Assets/Prefabs", "Trees");
             var kinds = MakeKinds(out int[] tris);
             AssetDatabase.SaveAssets();
+            ValidateNearPrefabs(kinds);
 
             IslandTerrain.PrepareAnalytic();
             var data = AssetDatabase.LoadAssetAtPath<TreeFieldData>(DataPath);
@@ -128,8 +131,30 @@ namespace Wilds.EditorTools
         static Mesh Save(Mesh m)
         {
             string p = Gen + "/" + m.name + ".asset";
-            AssetDatabase.CreateAsset(m, p);
-            return AssetDatabase.LoadAssetAtPath<Mesh>(p);
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(p);
+            if (existing == null) { AssetDatabase.CreateAsset(m, p); return AssetDatabase.LoadAssetAtPath<Mesh>(p); }
+            existing.Clear();
+            EditorUtility.CopySerialized(m, existing);       // same asset, same GUID: every prefab and scene reference stays valid
+            existing.name = m.name;
+            Object.DestroyImmediate(m);
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+
+        /// <summary>Re-imports every near-tree prefab and fails loudly if one of them lost its mesh or materials.</summary>
+        static void ValidateNearPrefabs(TreeField.Kind[] kinds)
+        {
+            foreach (var k in kinds)
+            {
+                if (k.nearPrefab == null) continue;
+                string path = AssetDatabase.GetAssetPath(k.nearPrefab);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                var mf = pf.GetComponentInChildren<MeshFilter>(); var mr = pf.GetComponentInChildren<MeshRenderer>();
+                if (mf == null || mf.sharedMesh == null || mr == null || System.Array.Exists(mr.sharedMaterials, m => m == null))
+                    throw new System.Exception("Wilds: near-tree prefab " + path + " has no mesh or material after import");
+                k.nearPrefab = pf;
+            }
         }
 
         static TreeField.Kind[] MakeKinds(out int[] tris)

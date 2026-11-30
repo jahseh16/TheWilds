@@ -9,6 +9,7 @@ namespace Wilds
     /// tufts. Instances are bucketed in 32 m chunks; only chunks within each kind's radius and inside the view frustum are
     /// considered. The vegetation shader shrinks every tuft to nothing over its last metres, so nothing pops.
     /// </summary>
+    [DefaultExecutionOrder(1000)]        // after the camera rig: culls and fades with this frame's camera
     public class CoverField : MonoBehaviour
     {
         [Serializable]
