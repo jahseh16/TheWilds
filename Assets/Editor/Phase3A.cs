@@ -83,6 +83,43 @@ namespace Wilds.EditorTools
             EditorSceneManager.SaveScene(scene);
         }
 
+        /// <summary>
+        /// Re-scatters the ground cover and the logs/stumps around the CURRENT trees (Phase 3B moves the trees). The terrain
+        /// (heightmap and alphamaps) is only read.
+        /// </summary>
+        public static (int cover, int debris) Rescatter(Terrain terrain)
+        {
+            var cover = MakeCoverKinds();
+            var debris = MakeDebris();
+            AssetDatabase.SaveAssets();
+            IslandTerrain.PrepareAnalytic();
+            var data = AssetDatabase.LoadAssetAtPath<CoverFieldData>("Assets/Art/Generated/CoverField.asset");
+            if (data == null) { data = ScriptableObject.CreateInstance<CoverFieldData>(); AssetDatabase.CreateAsset(data, "Assets/Art/Generated/CoverField.asset"); }
+            int placed = PlaceCover(terrain, cover, data);
+            EditorUtility.SetDirty(data);
+            var field = Object.FindFirstObjectByType<CoverField>();
+            if (field != null)
+            {
+                var kinds = new List<CoverField.Kind>();
+                foreach (var k in cover) kinds.Add(new CoverField.Kind { name = k.name, mesh = k.mesh, material = k.material, radius = k.radius });
+                field.kinds = kinds.ToArray(); field.data = data;
+                EditorUtility.SetDirty(field);
+            }
+            int logs = PlaceDebris(terrain, debris);
+            AssetDatabase.SaveAssets();
+            return (placed, logs);
+        }
+
+        /// <summary>MD5 of the raw alphamap floats (the painted terrain layers).</summary>
+        public static string AlphaHash(TerrainData td)
+        {
+            int r = td.alphamapResolution;
+            var a = td.GetAlphamaps(0, 0, r, r);
+            var bytes = new byte[a.Length * 4];
+            Buffer.BlockCopy(a, 0, bytes, 0, bytes.Length);
+            using (var md5 = MD5.Create()) return BitConverter.ToString(md5.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+
         /// <summary>MD5 of the raw heightmap floats.</summary>
         public static string HeightHash(TerrainData td)
         {
@@ -95,7 +132,7 @@ namespace Wilds.EditorTools
 
         // ---------------- imports ----------------
 
-        static void SetupImports()
+        internal static void SetupImports()
         {
             AssetDatabase.Refresh();
             foreach (var p in Directory.GetFiles(CC0, "*.*", SearchOption.AllDirectories))
@@ -384,7 +421,8 @@ namespace Wilds.EditorTools
                 {
                     var p = trees.data.positions[i];
                     treeCells.Add(Key(Mathf.FloorToInt(p.x / 1.5f), Mathf.FloorToInt(p.z / 1.5f)));
-                    float w = trees.data.kind[i] <= 2 ? 1f : 0.35f;                 // saplings shade less than pines
+                    var tk = trees.data.kind[i] < trees.kinds.Length ? trees.kinds[trees.data.kind[i]] : null;
+                    float w = tk != null && tk.nearPrefab != null ? 1f : 0.35f;       // saplings and bushes shade less than trees
                     int gx = (int)(p.x / cc), gz = (int)(p.z / cc);
                     for (int ox = -3; ox <= 3; ox++) for (int oz = -3; oz <= 3; oz++)
                     {

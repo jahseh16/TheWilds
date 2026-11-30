@@ -37,29 +37,7 @@ namespace Wilds.EditorTools
             SetupImports();
 
             // ---------- textures & materials ----------
-            var needleTex = PineGenerator.NeedleTexture(Gen + "/PineNeedles.png");
-            var sapTex = FloraGenerator.SaplingAtlas(Gen + "/SaplingAtlas.png");
             var floraTex = FloraGenerator.FloraAtlas(Gen + "/FloraAtlas.png");
-            // one material per LOD: the dither cross-fade bands differ (LOD0 fades out, LOD1 fades in then out, LOD2 fades in)
-            var barkTex = Tex("Trees/pine_bark_diff.jpg");
-            var bark = new Material[3]; var needles = new Material[3];
-            for (int l = 0; l < 3; l++)
-            {
-                bark[l] = VegMat("PineBark_L" + l, barkTex, 0f, CullMode.Back, 0.10f);
-                bark[l].SetColor("_BaseColor", new Color(1f, 0.86f, 0.78f));          // warmer, reddish bark (ref)
-                bark[l].SetFloat("_FlipBackNormals", 1f);
-                needles[l] = VegMat("PineNeedles_L" + l, needleTex, 0.5f, CullMode.Off, 0.12f);
-                needles[l].SetFloat("_FlipBackNormals", 0f);                           // baked volume normals: never flipped
-                needles[l].SetFloat("_TransStrength", 2.2f); needles[l].SetFloat("_TransPower", 2.4f);
-                needles[l].SetColor("_TransColor", new Color(0.72f, 0.92f, 0.30f));
-                var inBand = l > 0 ? new Vector4(LodBand(l, true).x, LodBand(l, true).y, 0, 0) : Vector4.zero;
-                var outBand = l < 2 ? new Vector4(LodBand(l, false).x, LodBand(l, false).y, 0, 0) : Vector4.zero;
-                foreach (var m in new[] { bark[l], needles[l] }) { m.SetVector("_LodIn", inBand); m.SetVector("_LodOut", outBand); EditorUtility.SetDirty(m); }
-            }
-            var sapLeaves = VegMat("SaplingLeaves", sapTex, 0.5f, CullMode.Off, 0.10f);
-            sapLeaves.SetFloat("_TransStrength", 0.9f); sapLeaves.SetColor("_TransColor", new Color(0.75f, 0.92f, 0.30f));
-            var sapBark = VegMat("SaplingBark", barkTex, 0f, CullMode.Back, 0.10f);
-            foreach (var m in new[] { sapLeaves, sapBark }) { m.SetVector("_LodOut", new Vector4(60f - Wilds.LodBands.SaplingFade, 60f, 0, 0)); EditorUtility.SetDirty(m); }
             var flora = VegMat("Flora", floraTex, 0.5f, CullMode.Off, 0.08f);
             flora.SetFloat("_TransStrength", 0.6f);
             var mLog = LitMat("Log", LogC); var mSand = LitMat("Foundation", Sand); var mCoal = LitMat("Coal", Coal);
@@ -106,33 +84,6 @@ namespace Wilds.EditorTools
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.1f, 0); bc.size = new Vector3(3f, 0.4f, 3f);
                 return g;
             });
-
-            // pines: three variants x three real-3D LODs; saplings: four variants
-            var kinds = new List<Wilds.TreeField.Kind>();
-            for (int v = 0; v < PineGenerator.Specs.Length; v++)
-            {
-                var lod0 = SaveMesh(PineGenerator.Build(v, 0, "Pine" + v + "_LOD0"));
-                var lod1 = SaveMesh(PineGenerator.Build(v, 1, "Pine" + v + "_LOD1"));
-                var lod2 = SaveMesh(PineGenerator.Build(v, 2, "Pine" + v + "_LOD2"));
-                var spec = PineGenerator.Specs[v];
-                int vv = v;
-                var near = SavePrefab("PineNear" + v, () =>
-                {
-                    var g = new GameObject("Pine" + vv);
-                    var model = new GameObject("Model"); model.transform.SetParent(g.transform, false);
-                    model.AddComponent<MeshFilter>().sharedMesh = lod0;
-                    var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { bark[0], needles[0] }; mr.shadowCastingMode = ShadowCastingMode.On;
-                    var cc = g.AddComponent<CapsuleCollider>(); cc.center = new Vector3(0, 3f, 0); cc.radius = spec.baseRadius * 1.1f; cc.height = 6f;
-                    var rn = g.AddComponent<Wilds.ResourceNode>(); rn.drop = Wilds.ItemType.Log; rn.hitsToBreak = 6; rn.dropCount = 4; rn.dropPrefab = logDrop;
-                    return g;
-                });
-                kinds.Add(new Wilds.TreeField.Kind { name = "Pine" + v, lod1 = lod1, lod1Materials = new[] { bark[1], needles[1] }, lod2 = lod2, lod2Materials = new[] { bark[2], needles[2] }, nearPrefab = near });
-            }
-            for (int v = 0; v < 4; v++)
-            {
-                var m = SaveMesh(FloraGenerator.Sapling(v, "Sapling_" + FloraGenerator.SaplingNames[v]));
-                kinds.Add(new Wilds.TreeField.Kind { name = FloraGenerator.SaplingNames[v], lod1 = m, lod1Materials = new[] { sapBark, sapLeaves }, maxDistance = 60f });
-            }
 
             // ground cover: the 11 imported plant cards and the 5 procedural plants
             var cover = new List<IslandTerrain.CoverKind>();
@@ -194,9 +145,9 @@ namespace Wilds.EditorTools
             RenderSettings.ambientSkyColor = new Color(0.56f, 0.66f, 0.78f); RenderSettings.ambientEquatorColor = new Color(0.50f, 0.56f, 0.55f); RenderSettings.ambientGroundColor = new Color(0.30f, 0.29f, 0.24f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = Horizon; RenderSettings.fogDensity = 0.0021f;
 
-            // trees
+            // trees: an empty field here, filled by Phase 3B (branching trees with CC0 bark and leaves)
             var data = ScriptableObject.CreateInstance<Wilds.TreeFieldData>();
-            PlaceTrees(terrain, data);
+            data.positions = new Vector3[0]; data.yaw = new float[0]; data.scale = new float[0]; data.kind = new byte[0];
             AssetDatabase.CreateAsset(data, Gen + "/TreeField.asset");
 
             // player with the survivor avatar
@@ -234,7 +185,7 @@ namespace Wilds.EditorTools
 
             var fieldGo = new GameObject("Forest");
             var field = fieldGo.AddComponent<Wilds.TreeField>();
-            field.data = data; field.kinds = kinds.ToArray(); field.player = player.transform; field.viewCamera = cam;
+            field.data = data; field.kinds = new Wilds.TreeField.Kind[0]; field.player = player.transform; field.viewCamera = cam;
 
             sea.GetComponent<Wilds.OceanFollow>().target = cam.transform;
             cam.nearClipPlane = 0.2f; cam.farClipPlane = 650f; cam.clearFlags = CameraClearFlags.Skybox;
@@ -249,6 +200,7 @@ namespace Wilds.EditorTools
             ConfigureMobile();
             Phase2Setup.Apply();      // atmosphere, day/night clock, quality presets (terrain is not touched by it)
             Phase3A.Apply();          // realistic forest floor: CC0 PBR layers, height blend, clustered cover, logs and stumps
+            Phase3B.Apply();          // branching trees in groves; re-scatters the cover and logs around them (terrain read only)
             // every material drawn with GPU instancing must keep the flag on disk
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Mats }))
             {
@@ -258,67 +210,6 @@ namespace Wilds.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log("Wilds: island built (" + data.positions.Length + " trees, " + coverData.positions.Length + " ground-cover tufts) at " + path);
         }
-
-        // ---------- trees ----------
-
-        static void PlaceTrees(Terrain t, Wilds.TreeFieldData data)
-        {
-            var rnd = new System.Random(2024);
-            var pos = new List<Vector3>(); var yaw = new List<float>(); var scale = new List<float>(); var kind = new List<byte>();
-            var taken = new HashSet<long>();
-            long Key(float x, float z) { return ((long)Mathf.FloorToInt(x / 3f) << 32) ^ (uint)Mathf.FloorToInt(z / 3f); }
-            bool Free(float x, float z, int ring = 1)
-            {
-                for (int ox = -ring; ox <= ring; ox++) for (int oz = -ring; oz <= ring; oz++) if (taken.Contains(Key(x + ox * 3f, z + oz * 3f))) return false;
-                return true;
-            }
-            bool Ok(float x, float z, float minH, float maxH, float minNy)
-            {
-                float h = IslandTerrain.WorldHeight(t, x, z);
-                if (h < minH || h > maxH || IslandTerrain.NormalY(t, x, z) < minNy) return false;
-                if (IslandTerrain.LakeD(x, z) < 1.8f) return false;
-                if (IslandTerrain.TrailDistance(x, z, out _, out _, out _) < 3.5f) return false;
-                return Vector2.Distance(new Vector2(x, z), IslandTerrain.Spawn) >= 26f;
-            }
-            void Add(float x, float z, byte k, float s)
-            {
-                pos.Add(new Vector3(x, IslandTerrain.WorldHeight(t, x, z) - 0.05f, z)); yaw.Add((float)rnd.NextDouble() * 360f); scale.Add(s); kind.Add(k);
-                taken.Add(Key(x, z));
-            }
-            float R() => (float)rnd.NextDouble();
-
-            // a few pines close to the meadow, so the first logs are near
-            for (int i = 0, guard = 0; i < 12 && guard < 400; guard++)
-            {
-                float a = R() * 6.283f, d = 27f + R() * 12f;
-                float x = IslandTerrain.Spawn.x + Mathf.Cos(a) * d, z = IslandTerrain.Spawn.y + Mathf.Sin(a) * d;
-                if (!Ok(x, z, 5f, 165f, 0.82f) || !Free(x, z)) continue;
-                Add(x, z, (byte)(R() < 0.5f ? 0 : 1), 0.92f + 0.08f * R()); i++;
-            }
-            // pine stands: jittered 7 m grid weighted by the forest mask
-            for (float gx = 3; gx < IslandTerrain.Size; gx += 6f)
-                for (float gz = 3; gz < IslandTerrain.Size; gz += 6f)
-                {
-                    float x = gx + R() * 5f, z = gz + R() * 5f;
-                    if (R() > Smooth(0.12f, 0.40f, IslandTerrain.ForestMask(x, z))) continue;
-                    if (!Ok(x, z, 5f, 165f, 0.82f) || !Free(x, z)) continue;
-                    float r = R();
-                    Add(x, z, (byte)(r < 0.33f ? 0 : r < 0.72f ? 1 : 2), 0.92f + 0.08f * R());
-                }
-            // saplings under and between the pines
-            for (float gx = 2; gx < IslandTerrain.Size; gx += 9f)
-                for (float gz = 2; gz < IslandTerrain.Size; gz += 9f)
-                {
-                    float x = gx + R() * 8f, z = gz + R() * 8f;
-                    float f = IslandTerrain.ForestMask(x, z);
-                    if (R() > 0.20f + 0.40f * Smooth(0.2f, 0.5f, f)) continue;
-                    if (!Ok(x, z, 4.5f, 150f, 0.85f) || !Free(x, z, 0)) continue;
-                    Add(x, z, (byte)(3 + rnd.Next(4)), 0.88f + 0.24f * R());
-                }
-            data.positions = pos.ToArray(); data.yaw = yaw.ToArray(); data.scale = scale.ToArray(); data.kind = kind.ToArray();
-        }
-
-        static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
 
         // ---------- helpers ----------
 
@@ -343,13 +234,6 @@ namespace Wilds.EditorTools
                 ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
                 ti.SaveAndReimport();
             }
-        }
-
-        /// <summary>The (start, end) distance of the band where LOD l fades in (in = true) or out (in = false).</summary>
-        static Vector2 LodBand(int l, bool fadeIn)
-        {
-            if (fadeIn) return l == 1 ? new Vector2(Wilds.LodBands.NearStart, Wilds.LodBands.NearEnd) : new Vector2(Wilds.LodBands.FarStart, Wilds.LodBands.FarEnd);
-            return l == 0 ? new Vector2(Wilds.LodBands.NearStart, Wilds.LodBands.NearEnd) : new Vector2(Wilds.LodBands.FarStart, Wilds.LodBands.FarEnd);
         }
 
         static Texture2D Tex(string rel) { return AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/" + rel); }

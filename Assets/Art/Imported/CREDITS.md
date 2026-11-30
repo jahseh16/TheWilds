@@ -11,8 +11,9 @@ ORIGEN SIN REGISTRAR (el proyecto anterior no guarda de dónde salieron; parecen
 Importados por decisión expresa del autor; conviene confirmar su licencia antes de publicar el juego:
 - Foliage/{grass_01,grass_02,grass_03,dandelion_01,fern_01,shrub_01,weed_01}.{obj,png}
 
-Generado por código en este proyecto (sin assets de terceros): pinos, árboles jóvenes, sotobosque y flores procedurales,
-texturas de agujas y hojas, terreno de la isla, agua y cielo.
+Generado por código en este proyecto (sin assets de terceros): sotobosque y flores procedurales de la primera versión,
+terreno de la isla, agua y cielo. (Los pinos y árboles jóvenes procedurales con texturas pintadas por código se retiraron en la
+Fase 3B.)
 
 ## Fase 3A - suelo realista (descargado el 2026-11-30, todo CC0 1.0)
 
@@ -39,3 +40,22 @@ pasto y hojas combinan el color con su mapa de opacidad.
 
 Los troncos y tocones escaneados (40 000-155 000 triángulos) se reducen dentro de Unity con `MeshLodUtility` a ~1 200-1 800
 triángulos conservando sus UV; las plantas procedurales (Hosta, Longleaf, Fireweed, Lavender, WhiteFlower) ya no se usan en el suelo.
+
+## Fase 3B - árboles (descargado el 2026-11-30, todo CC0 1.0)
+
+Las mallas de los árboles las genera `Assets/Editor/TreeGenerator.cs` (esqueleto ramificado: tronco, ramas, raíces, contrafuertes);
+todas las texturas que llevan son fotos/escaneos CC0. Derivados hechos por nosotros: el difuso de corteza lleva multiplicado su propio
+AO; los atlas de racimos (`Foliage/Tree_*.png`, 2x2 celdas) se armaron recortando hojas y ramitas reales de los sets de abajo y
+montándolas sobre ramitas (como los atlas de SpeedTree), con relleno de color en los texeles transparentes para los mipmaps.
+Los árboles escaneados de Poly Haven (1,7-7,8 millones de polígonos, hojas como geometría) no se usan como malla: al reducirlos a
+3-4 k triángulos se pierden las hojas; de ellos solo se usan sus texturas.
+
+| Uso | Archivos | Origen | Autor/es |
+|---|---|---|---|
+| Corteza de haya (gris, musgo) | `Trees/beech_bark_*` | [ambientCG - Bark 011](https://ambientcg.com/a/Bark011) | ambientCG |
+| Corteza de pino (pardo rojiza) | `Trees/pine_bark2_*` | [ambientCG - Bark 014](https://ambientcg.com/a/Bark014) | ambientCG |
+| Corteza de arbustos | `Trees/bush_bark_*` | [ambientCG - Bark 002](https://ambientcg.com/a/Bark002) | ambientCG |
+| Corteza de abeto | `Trees/spruce_bark_*` | [Poly Haven - Fir Tree 01](https://polyhaven.com/a/fir_tree_01) (textura de corteza) | Rob Tuytel (foto), Rico Cilliers (modelado) |
+| Ramitas de abeto/pino (ramas, penachos, masas) | `Foliage/Tree_ConiferTwigs.png` | [Poly Haven - Fir Tree 01](https://polyhaven.com/a/fir_tree_01) (atlas de ramitas) | Rob Tuytel, Rico Cilliers |
+| Hojas de haya | `Foliage/Tree_BeechLeaves.png` | [ambientCG - Leaf Set 014](https://ambientcg.com/a/LeafSet014), [Leaf Set 024](https://ambientcg.com/a/LeafSet024) | ambientCG |
+| Hojas de arce, roble y otra frondosa (arbustos y árboles jóvenes) | `Foliage/Tree_BushLeaves.png` | [ambientCG - Leaf Set 010](https://ambientcg.com/a/LeafSet010), [Leaf Set 016](https://ambientcg.com/a/LeafSet016), [Leaf Set 022](https://ambientcg.com/a/LeafSet022) | ambientCG |

@@ -1,6 +1,7 @@
 Shader "Wilds/Vegetation"
 {
-    // Pines, saplings and ground cover. Vertex colour: r = baked ambient occlusion, a = wind sway weight.
+    // Trees, saplings and ground cover. Vertex colour: r = baked ambient occlusion, g = per-cluster tint variation (used when
+    // _TintVar > 0), a = wind sway weight. Optional bark normal map (_NORMALMAP, needs mesh tangents).
     // Alpha-clipped, double sided, GPU-instancing ready, main-light shadows, fog. Cheap Lambert lighting for mobile.
     Properties
     {
@@ -18,6 +19,12 @@ Shader "Wilds/Vegetation"
         _TransColor("Translucency colour", Color) = (0.78, 0.95, 0.35, 1)
         _LodIn("LOD dither fade-in band (start m, end m)", Vector) = (0, 0, 0, 0)
         _LodOut("LOD dither fade-out band (start m, end m)", Vector) = (0, 0, 0, 0)
+        [Toggle(_NORMALMAP)] _UseNormalMap("Use normal map", Float) = 0
+        [NoScaleOffset] _BumpMap("Normal map", 2D) = "bump" {}
+        _BumpScale("Normal strength", Float) = 1
+        _TintVar("Tint variation (vertex G)", Range(0, 1)) = 0
+        _TintDark("Tint variation: dark/cool end", Color) = (0.80, 0.90, 0.78, 1)
+        _TintLight("Tint variation: light/warm end", Color) = (1.12, 1.08, 0.80, 1)
     }
     SubShader
     {
@@ -27,6 +34,7 @@ Shader "Wilds/Vegetation"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "WildsFire.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BumpMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
@@ -42,6 +50,10 @@ Shader "Wilds/Vegetation"
             half4 _TransColor;
             float4 _LodIn;
             float4 _LodOut;
+            half _BumpScale;
+            half _TintVar;
+            half4 _TintDark;
+            half4 _TintLight;
         CBUFFER_END
 
         // ground cover shrinks towards its root before it reaches the end of its draw radius: no popping
@@ -87,12 +99,14 @@ Shader "Wilds/Vegetation"
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma shader_feature_local _NORMALMAP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
                 half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -103,8 +117,11 @@ Shader "Wilds/Vegetation"
                 float2 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 half3 normalWS : TEXCOORD2;
-                half2 aoFog : TEXCOORD3;
+                half3 aoFog : TEXCOORD3;          // ao, fog, tint variation
                 float lodDist : TEXCOORD4;
+            #if defined(_NORMALMAP)
+                half4 tangentWS : TEXCOORD5;
+            #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -121,7 +138,10 @@ Shader "Wilds/Vegetation"
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.aoFog = half2(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z));
+                o.aoFog = half3(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z), i.color.g);
+            #if defined(_NORMALMAP)
+                o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w * GetOddNegativeScale());
+            #endif
                 return o;
             }
 
@@ -131,7 +151,13 @@ Shader "Wilds/Vegetation"
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
                 clip(tex.a - _Cutoff);
                 clip(LodKeep(i.lodDist, i.positionCS.xy));
+                tex.rgb *= lerp(half3(1, 1, 1), lerp(_TintDark.rgb, _TintLight.rgb, i.aoFog.z), _TintVar);   // no two leaf clusters the same green
                 half3 n = normalize(i.normalWS) * ((front || _FlipBackNormals < 0.5h) ? 1.0h : -1.0h);
+            #if defined(_NORMALMAP)
+                half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), _BumpScale);
+                half3 t = normalize(i.tangentWS.xyz); half3 b = cross(n, t) * i.tangentWS.w;
+                n = normalize(nTS.x * t + nTS.y * b + nTS.z * n);
+            #endif
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 // wrapped diffuse: foliage cards light softly through, never flat black on the shadow side
                 half ndl = saturate(dot(n, l.direction) * 0.6h + 0.4h);

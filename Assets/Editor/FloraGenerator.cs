@@ -1,20 +1,19 @@
+using System.IO;
+using UnityEditor;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Wilds.EditorTools
 {
     /// <summary>
-    /// Procedural young trees (saplings: cedar, maple, fig, azalea; 1.2-3 m) and forest-floor plants (hosta, longleaf,
-    /// fireweed, lavender, white flower). Every leaf/spray is an arched strip rooted on its stem (nothing floats), folded in
-    /// a shallow V, painted with a cell of a procedural atlas. Saplings: submesh 0 stem (bark), 1 foliage. Plants: 1 submesh.
+    /// Procedural forest-floor plants of the first build (hosta, longleaf, fireweed, lavender, white flower; Phase 3A replaces
+    /// them with CC0 plants). Every leaf is an arched strip rooted on its stem, folded in a shallow V. One submesh.
+    /// (The saplings moved to TreeGenerator in Phase 3B, with real CC0 leaves.)
     /// </summary>
     public static class FloraGenerator
     {
-        public const int Cedar = 0, Maple = 1, Fig = 2, Azalea = 3;
-        public static readonly string[] SaplingNames = { "Cedar", "Maple", "Fig", "Azalea" };
         public static readonly string[] PlantNames = { "Hosta", "Longleaf", "Fireweed", "Lavender", "WhiteFlower" };
 
-        static Rect SapCell(int i) { return new Rect((i % 2) * 0.5f, (i / 2) * 0.5f, 0.5f, 0.5f); }
         static Rect FloraCell(int i) { return new Rect((i % 4) * 0.25f, (i / 4) * 0.25f, 0.25f, 0.25f); }
 
         // ---------- geometry ----------
@@ -78,61 +77,6 @@ namespace Wilds.EditorTools
             return Vector3.Lerp(pts[i], pts[i + 1], x - i);
         }
 
-        public static Mesh Sapling(int variant, string name)
-        {
-            var g = new MeshGeo(2);
-            var rnd = new Rng(100 + variant);
-            switch (variant)
-            {
-                case Cedar:
-                {
-                    var stem = new[] { Vector3.zero, new Vector3(0.02f, 1.1f, 0.01f), new Vector3(0.03f, 2.2f, 0.02f) };
-                    Stem(g, stem, 0.04f, 0.008f);
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float y = 0.45f + i * 0.28f, len = 0.75f * (1f - i / 7f) + 0.15f;
-                        for (int j = 0; j < 5; j++)
-                            Frond(g, 1, Along(stem, y / 2.2f), i * 0.7f + j * 1.2566f + rnd.Range(-0.2f, 0.2f), len, -0.12f, 0.35f, 0.26f * len / 0.75f + 0.1f,
-                                  SapCell(Cedar), 2.2f, 0.12f, 0.4f + 0.1f * i, 1f, 2, 0.15f, false);
-                    }
-                    for (int j = 0; j < 3; j++) Frond(g, 1, stem[2] - Vector3.up * 0.1f, j * 2.09f, 0.35f, 1.2f, 0.3f, 0.14f, SapCell(Cedar), 2.2f, 0.15f, 0.8f, 1f, 2, 0.1f, false);
-                    break;
-                }
-                case Maple:
-                {
-                    var stem = new[] { Vector3.zero, new Vector3(0.05f, 0.8f, 0), new Vector3(0.12f, 1.6f, 0.04f), new Vector3(0.10f, 2.5f, 0.06f) };
-                    Stem(g, stem, 0.035f, 0.01f);
-                    int k = 0;
-                    for (float y = 0.9f; y < 2.35f; y += 0.27f, k++)
-                        Frond(g, 1, Along(stem, y / 2.5f), (k % 2 == 0 ? 0f : Mathf.PI) + k * 0.45f, 0.55f, 0.35f, 0.75f, 0.38f, SapCell(Maple), 2.5f, 0.14f, 0.5f, 1f, 3, 0.2f, false);
-                    for (int j = 0; j < 4; j++) Frond(g, 1, stem[3], j * 1.57f + 0.3f, 0.42f, 1.0f, 0.6f, 0.34f, SapCell(Maple), 2.5f, 0.16f, 0.8f, 1f, 3, 0.2f, false);
-                    break;
-                }
-                case Fig:
-                {
-                    for (int sIdx = 0; sIdx < 3; sIdx++)
-                    {
-                        float az = sIdx * 2.094f + 0.3f, lean = 0.35f;
-                        var dir = new Vector3(Mathf.Cos(az) * Mathf.Sin(lean), Mathf.Cos(lean), Mathf.Sin(az) * Mathf.Sin(lean));
-                        var stem = new[] { Vector3.zero, dir * 0.8f + Vector3.up * 0.05f, dir * 1.6f };
-                        Stem(g, stem, 0.03f, 0.01f, 4);
-                        for (int j = 0; j < 4; j++)
-                            Frond(g, 1, Along(stem, 0.6f + 0.13f * j), az + j * 1.6f, 0.5f, 0.5f, 0.9f, 0.46f, SapCell(Fig), 1.6f, 0.13f, 0.55f, 1f, 3, 0.25f, false);
-                    }
-                    break;
-                }
-                default:
-                {
-                    var stem = new[] { Vector3.zero, new Vector3(0.08f, 0.4f, 0), new Vector3(-0.04f, 0.85f, 0.05f), new Vector3(0.05f, 1.4f, 0.02f) };
-                    Stem(g, stem, 0.025f, 0.008f, 4);
-                    for (int j = 0; j < 9; j++)
-                        Frond(g, 1, Along(stem, 0.3f + 0.08f * j), j * 2.4f, 0.32f, 0.4f, 0.6f, 0.28f, SapCell(Azalea), 1.4f, 0.12f, 0.55f, 1f, 2, 0.15f, false);
-                    break;
-                }
-            }
-            return g.ToMesh(name);
-        }
-
         public static Mesh Plant(int variant, string name)
         {
             var g = new MeshGeo(1);
@@ -191,56 +135,6 @@ namespace Wilds.EditorTools
 
         static Color Vary(Rng r, Color a, Color b) { return Color.Lerp(a, b, r.Next()); }
 
-        public static Texture2D SaplingAtlas(string path)
-        {
-            const int S = 512, C = 256;
-            var cv = new Canvas(S, new Color(0.16f, 0.26f, 0.10f, 0f));
-            var r = new Rng(9);
-            // cell 0: cedar needle spray
-            for (float x = 4; x < C - 6; x += 1.5f)
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float u = x / C, len = 60f * (1f - 0.5f * u) * r.Range(0.75f, 1f), a = Mathf.Deg2Rad * r.Range(35f, 60f);
-                    cv.Line(x, C * 0.5f, x + Mathf.Cos(a) * len, C * 0.5f + side * Mathf.Sin(a) * len, Vary(r, new Color(0.16f, 0.32f, 0.14f), new Color(0.30f, 0.46f, 0.20f)), 1.2f);
-                }
-            cv.Line(0, C * 0.5f, C - 8, C * 0.5f, new Color(0.35f, 0.24f, 0.14f), 3);
-            // cell 1: maple twig with five-lobed leaves
-            cv.Line(C + 2, C * 0.5f, 2 * C - 10, C * 0.5f, new Color(0.38f, 0.25f, 0.15f), 3);
-            for (int i = 0; i < 6; i++)
-            {
-                float x = C + 30 + i * 37, side = i % 2 == 0 ? 1 : -1, cy = C * 0.5f + side * 50;
-                var col = Vary(r, new Color(0.25f, 0.45f, 0.15f), new Color(0.50f, 0.52f, 0.16f));
-                cv.Line(x - 10, C * 0.5f, x, cy, new Color(0.35f, 0.28f, 0.15f), 2);
-                for (int l = 0; l < 5; l++) { float a = -1.2f + l * 0.6f + (side < 0 ? Mathf.PI : 0); cv.Ellipse(x + Mathf.Cos(a) * 16, cy + Mathf.Sin(a) * 16 * side, 18, 9, a, col); }
-                cv.Disc(x, cy, 10, col);
-            }
-            // cell 2: fig - broad oval leaves
-            cv.Line(2, C + C * 0.5f, C - 10, C + C * 0.5f, new Color(0.36f, 0.26f, 0.16f), 3);
-            for (int i = 0; i < 5; i++)
-            {
-                float x = 34 + i * 44, side = i % 2 == 0 ? 1 : -1, cy = C + C * 0.5f + side * 52;
-                var col = Vary(r, new Color(0.14f, 0.34f, 0.12f), new Color(0.22f, 0.42f, 0.16f));
-                float a = side * 1.1f;
-                cv.Ellipse(x, cy, 56, 30, a, col);
-                cv.Line(x - Mathf.Cos(a) * 50, cy - Mathf.Sin(a) * 50, x + Mathf.Cos(a) * 50, cy + Mathf.Sin(a) * 50, col * 1.35f, 1.5f);
-            }
-            // cell 3: azalea - small leaves and pink-magenta flower clusters
-            float bx = C, by = C;
-            cv.Line(bx + 2, by + C * 0.5f, bx + C - 10, by + C * 0.5f, new Color(0.34f, 0.24f, 0.14f), 2.5f);
-            for (int i = 0; i < 10; i++)
-            {
-                float x = bx + 18 + i * 22, side = i % 2 == 0 ? 1 : -1;
-                cv.Ellipse(x, by + C * 0.5f + side * 30, 22, 11, side * 0.9f, Vary(r, new Color(0.18f, 0.38f, 0.14f), new Color(0.28f, 0.46f, 0.18f)));
-            }
-            for (int f = 0; f < 4; f++)
-            {
-                float cx = bx + 60 + f * 50, cy = by + C * 0.5f + (f % 2 == 0 ? 60 : -60);
-                for (int p = 0; p < 6; p++) { float a = p * 1.047f; cv.Ellipse(cx + Mathf.Cos(a) * 14, cy + Mathf.Sin(a) * 14, 14, 9, a, Vary(r, new Color(0.88f, 0.30f, 0.62f), new Color(0.95f, 0.50f, 0.75f)), 0.15f); }
-                cv.Disc(cx, cy, 6, new Color(0.95f, 0.85f, 0.40f));
-            }
-            return PineGenerator.SaveTexture(path, S, cv.px);
-        }
-
         public static Texture2D FloraAtlas(string path)
         {
             const int S = 512, C = 128;
@@ -278,7 +172,22 @@ namespace Wilds.EditorTools
                 for (int p = 0; p < 5; p++) { float a = p * 1.2566f; cv.Ellipse(C - 26 + Mathf.Cos(a) * 12, oy + C * 0.5f + Mathf.Sin(a) * 12, 12, 7, a, new Color(0.96f, 0.96f, 0.92f), 0.1f); }
                 cv.Disc(C - 26, oy + C * 0.5f, 6, new Color(0.98f, 0.82f, 0.25f));
             }
-            return PineGenerator.SaveTexture(path, S, cv.px);
+            return SaveTexture(path, S, cv.px);
+        }
+
+        public static Texture2D SaveTexture(string path, int size, Color[] px)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.SetPixels(px); tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            ti.alphaIsTransparency = true; ti.mipmapEnabled = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f;
+            ti.wrapMode = TextureWrapMode.Clamp; ti.maxTextureSize = size;
+            ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = size, format = TextureImporterFormat.ASTC_6x6 });
+            ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
     }
 }

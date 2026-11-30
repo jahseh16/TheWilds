@@ -21,6 +21,13 @@ namespace Wilds.EditorTools
             return v.Count - 1;
         }
 
+        /// <summary>Vertex with a separate tint-variation value in the colour's green channel (Wilds/Vegetation _TintVar).</summary>
+        public int Vtx(Vector3 p, Vector3 nrm, Vector2 u, float ao, float sway, float tint)
+        {
+            v.Add(p); n.Add(nrm.normalized); uv.Add(u); c.Add(new Color(ao, tint, ao, sway));
+            return v.Count - 1;
+        }
+
         public void Tri(int sub, int a, int b, int d) { tris[sub].Add(a); tris[sub].Add(b); tris[sub].Add(d); }
 
         public int Triangles { get { int t = 0; foreach (var l in tris) t += l.Count / 3; return t; } }

@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Wilds
 {
     /// <summary>
-    /// Draws thousands of pines and saplings with GPU instancing, in three real-3D levels of detail:
-    /// near the player each pine is a pooled GameObject (full LOD0 mesh, collider, ResourceNode: it can be felled);
-    /// to lod1Radius the ~350-triangle mesh; to farRadius the low 3D crown. Chunks outside the view frustum are skipped.
+    /// Draws thousands of trees, saplings and bushes with GPU instancing, in three real-3D levels of detail:
+    /// near the player each tree is a pooled GameObject (full LOD0 mesh, collider, ResourceNode: it can be felled);
+    /// to lod1Radius the ~800-triangle mesh; to farRadius the ~80-triangle crown masses. Chunks outside the view frustum are skipped.
     /// </summary>
     /// <summary>
     /// Distance bands (metres from the camera to the tree's root) where two LODs are drawn at once and dither-cross-fade
@@ -15,9 +15,14 @@ namespace Wilds
     /// </summary>
     public static class LodBands
     {
-        public const float NearStart = 26f, NearEnd = 34f;     // LOD0 (real object) -> LOD1
-        public const float FarStart = 80f, FarEnd = 100f;      // LOD1 -> LOD2
-        public const float SaplingFade = 10f;                  // saplings fade out over the last 10 m of their range
+        // LOD0 (real object) -> LOD1, an OVERLAPPING dither: LOD1 fades in from NearStart to NearMid while LOD0 is still whole,
+        // then LOD0 fades out from NearMid to NearEnd over a whole LOD1. One LOD is always complete, so a tree is never half
+        // see-through (a complementary dither of two different alpha-card sets is).
+        public const float NearStart = 31f, NearMid = 32.5f, NearEnd = 34f;
+        // LOD1 -> LOD2: a hard switch. Two alpha-tested foliage LODs dithered against each other read as see-through ghosts,
+        // and Unity's mobile guidance is to avoid LOD cross-fade on low-end GPUs anyway.
+        public const float FarStart = 96f, FarEnd = 96f;
+        public const float SaplingFade = 6f;                   // saplings and bushes fade out over the last 6 m of their range
     }
 
     public class TreeField : MonoBehaviour
@@ -63,10 +68,10 @@ namespace Wilds
 
         void Awake()
         {
-            int n = data.positions.Length;
+            int n = data != null && data.positions != null ? data.positions.Length : 0;
             matrices = new Matrix4x4[n];
             felled = new bool[n];
-            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
+            Vector2 min = n > 0 ? new Vector2(float.MaxValue, float.MaxValue) : Vector2.zero, max = n > 0 ? -min : Vector2.zero;
             for (int i = 0; i < n; i++)
             {
                 var p = data.positions[i];
@@ -85,8 +90,8 @@ namespace Wilds
                 var p = data.positions[i];
                 int cx = (int)((p.x - origin.x) / chunkSize), cz = (int)((p.z - origin.y) / chunkSize);
                 chunks[cx, cz].Add(i);
-                // a tree is up to ~26 m tall and ~11 m wide
-                var b = new Bounds(p + Vector3.up * 13f * data.scale[i], new Vector3(11, 26, 11) * data.scale[i]);
+                // a tree is up to ~28 m tall and ~18 m wide (open beech crowns, leaning pines)
+                var b = new Bounds(p + Vector3.up * 15f * data.scale[i], new Vector3(20, 32, 20) * data.scale[i]);
                 if (hasBounds[cx, cz]) chunkBounds[cx, cz].Encapsulate(b); else { chunkBounds[cx, cz] = b; hasBounds[cx, cz] = true; }
             }
             pools = new Stack<GameObject>[kinds.Length];

@@ -27,21 +27,30 @@ Material:
         m_Texture: {fileID: 2800000, guid: a8344c37b511e71d385941ca600f0387, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AOStrength: 1
+    - _BumpScale: 1
     - _Cull: 0
     - _Cutoff: 0.42
     - _FadeEnd: 46
     - _FadeStart: 36
     - _FlipBackNormals: 0
+    - _TintVar: 0
     - _TransPower: 3
     - _TransStrength: 0.8
+    - _UseNormalMap: 0
     - _Wind: 0.1
     m_Colors:
     - _BaseColor: {r: 0.86, g: 1, b: 0.76, a: 1}
     - _LodIn: {r: 0, g: 0, b: 0, a: 0}
     - _LodOut: {r: 0, g: 0, b: 0, a: 0}
+    - _TintDark: {r: 0.8, g: 0.9, b: 0.78, a: 1}
+    - _TintLight: {r: 1.12, g: 1.08, b: 0.8, a: 1}
     - _TransColor: {r: 0.78, g: 0.95, b: 0.34999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
