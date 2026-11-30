@@ -122,6 +122,11 @@ Shader "Wilds/Water"
                 half fresnel = min(0.02 + 0.98 * pow(1.0 - nv, 5.0), 0.62);
                 half luma = dot(_SkyColor.rgb, half3(0.30, 0.59, 0.11));
                 half3 skyRefl = lerp(lerp(luma.xxx, _SkyColor.rgb, 0.65), unity_FogColor.rgb, 0.3) * 0.78;
+                // towards the horizon the sea turns into a pure mirror of the horizon/fog colour: no darker band between the near
+                // water and the fogged far water, at any time of day (the fog colour is the sky's horizon colour)
+                half farK = smoothstep(25.0, 240.0, dist);
+                fresnel = lerp(fresnel, 0.96, farK);
+                skyRefl = lerp(skyRefl, unity_FogColor.rgb, farK);
                 half3 col = lerp(body, skyRefl, fresnel);
 
                 half3 H = normalize(l.direction + V);
@@ -155,6 +160,9 @@ Shader "Wilds/Water"
                 half fog = ComputeFogFactor(TransformWorldToHClip(i.positionWS).z);
                 half fogVis = ComputeFogIntensity(fog);   // 1 = no fog
                 col = MixFog(col, fog);
+                // the camera's far plane clips the sea at ~650 m, where exponential fog still leaves a few % of the water colour:
+                // finish the blend to the exact fog colour before that, so the sea ends in the sky with no visible edge
+                col = lerp(col, unity_FogColor.rgb, smoothstep(330.0, 540.0, dist));
                 alpha = lerp(1.0, alpha, fogVis);
                 return half4(col, alpha);
             }

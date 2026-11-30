@@ -26,11 +26,15 @@ Material:
     m_Ints: []
     m_Floats:
     - _HorizonSharp: 2.2
+    - _NightAmount: 0
     m_Colors:
-    - _Ground: {r: 0.574, g: 0.6478, b: 0.6888, a: 0.82}
-    - _Horizon: {r: 0.7, g: 0.79, b: 0.84, a: 1}
-    - _SunColor: {r: 1, g: 0.93, b: 0.78, a: 1}
-    - _SunDir: {r: 0.42625037, g: 0.6691307, b: -0.60874856, a: 0}
-    - _Zenith: {r: 0.3, g: 0.52, b: 0.8, a: 1}
+    - _GlowColor: {r: 0, g: 0, b: 0, a: 0}
+    - _Ground: {r: 0.6610086, g: 0.7705043, b: 0.78801143, a: 1}
+    - _Horizon: {r: 0.6610086, g: 0.7705043, b: 0.78801143, a: 1}
+    - _MoonColor: {r: 0.8, g: 0.86, b: 1, a: 1}
+    - _MoonDir: {r: -0.45006296, g: -0.6824923, b: 0.5758885, a: 0}
+    - _SunColor: {r: 1, g: 0.9546218, b: 0.87924355, a: 1}
+    - _SunDir: {r: 0.45006296, g: 0.6824923, b: -0.5758885, a: 0}
+    - _Zenith: {r: 0.28700286, g: 0.50700283, b: 0.8, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -95,7 +95,8 @@ namespace Wilds.EditorTools
                 Prim(PrimitiveType.Sphere, g.transform, new Vector3(0, 0.45f, 0), new Vector3(0.35f, 0.6f, 0.35f), mFire);
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.25f, 0); bc.size = new Vector3(1.1f, 0.5f, 1.1f);
                 var lgo = new GameObject("FireLight"); lgo.transform.SetParent(g.transform, false); lgo.transform.localPosition = new Vector3(0, 0.8f, 0);
-                var li = lgo.AddComponent<Light>(); li.type = LightType.Point; li.color = new Color(1f, 0.6f, 0.25f); li.intensity = 2.5f; li.range = 9f; li.shadows = LightShadows.None;
+                var li = lgo.AddComponent<Light>(); li.type = LightType.Point; li.color = new Color(1f, 0.55f, 0.22f); li.intensity = 3.2f; li.range = 14f; li.shadows = LightShadows.None;
+                lgo.AddComponent<Wilds.FireFlicker>();
                 return g;
             });
             var foundation = SavePrefab("Foundation", () =>
@@ -246,6 +247,7 @@ namespace Wilds.EditorTools
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
             DynamicGI.UpdateEnvironment();
             ConfigureMobile();
+            Phase2Setup.Apply();      // atmosphere, day/night clock, quality presets (terrain is not touched by it)
             // every material drawn with GPU instancing must keep the flag on disk
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Mats }))
             {

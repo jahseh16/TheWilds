@@ -16,6 +16,7 @@ Shader "Wilds/VertexColorLit"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "WildsFire.hlsl"
             CBUFFER_START(UnityPerMaterial) half4 _Tint; CBUFFER_END
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; half fog : TEXCOORD2; };
@@ -29,6 +30,7 @@ Shader "Wilds/VertexColorLit"
                 half3 n = normalize(i.normalWS);
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 light = l.color * saturate(dot(n, l.direction)) * l.shadowAttenuation + SampleSH(n);
+                light += WildsFire(i.positionWS, n);                       // campfire
                 return half4(MixFog(i.color.rgb * light, i.fog), 1);
             }
             ENDHLSL

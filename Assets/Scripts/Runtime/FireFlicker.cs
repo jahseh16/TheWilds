@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Wilds
+{
+    /// <summary>
+    /// A campfire light: warm, flickering (two octaves of noise on intensity, range and colour; the light never moves and casts
+    /// no shadow, so there is nothing to flicker in the shadow map). The nearest lit fire is also published to the Wilds shaders
+    /// (_WildsFirePos / _WildsFireColor) because instanced trees and grass do not receive URP additional lights.
+    /// </summary>
+    [RequireComponent(typeof(Light))]
+    public class FireFlicker : MonoBehaviour
+    {
+        public float flickerAmount = 0.30f;
+        public float shaderGain = 0.50f;        // how strongly the Wilds shaders light their surfaces with this fire
+
+        static readonly List<FireFlicker> all = new List<FireFlicker>();
+        static readonly int FirePos = Shader.PropertyToID("_WildsFirePos"), FireColor = Shader.PropertyToID("_WildsFireColor");
+
+        Light lamp;
+        float baseIntensity, baseRange, seed;
+        Color baseColor;
+        Color current;
+
+        void Awake()
+        {
+            lamp = GetComponent<Light>();
+            baseIntensity = lamp.intensity; baseRange = lamp.range; baseColor = lamp.color; current = baseColor;
+            seed = Random.value * 100f;
+        }
+
+        void OnEnable() { all.Add(this); }
+        void OnDisable() { all.Remove(this); }
+
+        void Update()
+        {
+            float t = Time.time;
+            float n = Mathf.PerlinNoise(seed + t * 7.5f, 0.31f) * 0.6f + Mathf.PerlinNoise(seed * 1.7f + t * 21f, 1.73f) * 0.4f;   // 0..1
+            float k = 1f - flickerAmount + flickerAmount * 2f * n;
+            lamp.intensity = baseIntensity * k;
+            lamp.range = baseRange * (0.94f + 0.12f * n);
+            current = Color.Lerp(new Color(1f, 0.36f, 0.10f), baseColor, Mathf.Clamp01(0.35f + n));      // cooler-red dips, yellow peaks
+            lamp.color = current;
+        }
+
+        /// <summary>Publishes the fire nearest to <paramref name="from"/> to every Wilds shader (black when there is none).</summary>
+        public static void PushGlobals(Vector3 from)
+        {
+            FireFlicker best = null; float bd = float.MaxValue;
+            foreach (var f in all)
+            {
+                if (f == null || !f.isActiveAndEnabled) continue;
+                float d = (f.transform.position - from).sqrMagnitude;
+                if (d < bd) { bd = d; best = f; }
+            }
+            if (best == null) { Shader.SetGlobalVector(FirePos, new Vector4(0, -1000, 0, 1)); Shader.SetGlobalColor(FireColor, Color.black); return; }
+            var p = best.transform.position; float r = Mathf.Max(0.1f, best.lamp.range);
+            Shader.SetGlobalVector(FirePos, new Vector4(p.x, p.y, p.z, 1f / (r * r)));
+            var c = best.current * best.lamp.intensity * best.shaderGain;
+            Shader.SetGlobalColor(FireColor, new Color(c.r, c.g, c.b, 1f));
+        }
+    }
+}

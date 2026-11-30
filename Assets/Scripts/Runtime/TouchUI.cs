@@ -16,7 +16,10 @@ namespace Wilds
         public GameLoop loop;
 
         Font font;
-        Text inventoryText, goalText, messageText;
+        Text inventoryText, goalText, messageText, horaText, calidadText;
+        TimeOfDay tod;
+        QualityPresets quality;
+        float labelTimer;
         GameObject actionGroup, buildMenu, previewGroup, winPanel;
         Coroutine msgRoutine;
         Sprite circle;
@@ -51,7 +54,25 @@ namespace Wilds
             loop.StateChanged -= OnState;
         }
 
-        void Start() { RefreshInventory(); }
+        void Start()
+        {
+            RefreshInventory();
+            tod = FindFirstObjectByType<TimeOfDay>(); quality = FindFirstObjectByType<QualityPresets>();
+            RefreshLabels();
+        }
+
+        void Update()
+        {
+            labelTimer -= Time.unscaledDeltaTime;
+            if (labelTimer > 0f) return;
+            labelTimer = 0.3f; RefreshLabels();
+        }
+
+        void RefreshLabels()
+        {
+            if (horaText != null && tod != null) horaText.text = "HORA: " + tod.MomentName;
+            if (calidadText != null && quality != null) calidadText.text = "CALIDAD: " + quality.LevelName;
+        }
 
         void RefreshInventory() { inventoryText.text = "Troncos: " + inventory.Logs; }
 
@@ -118,6 +139,12 @@ namespace Wilds
             Button(ag, "Saltar", "SALTAR", new Vector2(1, 0), new Vector2(-440, 330), new Vector2(190, 190), new Color(0.35f, 0.50f, 0.78f, 0.85f), 28, () => input.RequestJump());
             Button(ag, "Recoger", "RECOGER", new Vector2(1, 0), new Vector2(-440, 120), new Vector2(190, 190), new Color(0.35f, 0.62f, 0.35f, 0.85f), 28, () => input.RequestPickup());
             Button(ag, "Construir", "CONSTRUIR", new Vector2(1, 1), new Vector2(-150, -70), new Vector2(260, 90), new Color(0.30f, 0.45f, 0.70f, 0.85f), 30, () => buildMenu.SetActive(!buildMenu.activeSelf));
+
+            // atmosphere and quality (top row, left of CONSTRUIR): HORA jumps to the next of the 5 moments, CALIDAD cycles Baja/Media/Alta
+            horaText = Button(root, "Hora", "HORA", new Vector2(1, 1), new Vector2(-470, -70), new Vector2(300, 90), new Color(0.55f, 0.38f, 0.62f, 0.85f), 26,
+                              () => { if (tod != null) { tod.NextMoment(); ShowMessage(tod.MomentName); RefreshLabels(); } });
+            calidadText = Button(root, "Calidad", "CALIDAD", new Vector2(1, 1), new Vector2(-800, -70), new Vector2(300, 90), new Color(0.32f, 0.50f, 0.50f, 0.85f), 26,
+                                 () => { if (quality != null) { quality.Cycle(); ShowMessage("Calidad " + quality.LevelName.ToLowerInvariant()); RefreshLabels(); } });
 
             // build menu
             buildMenu = new GameObject("BuildMenu", typeof(RectTransform), typeof(Image));
@@ -186,7 +213,7 @@ namespace Wilds
             return t;
         }
 
-        void Button(RectTransform parent, string name, string label, Vector2 anchor, Vector2 pos, Vector2 size, Color c, int fontSize, UnityEngine.Events.UnityAction onClick)
+        Text Button(RectTransform parent, string name, string label, Vector2 anchor, Vector2 pos, Vector2 size, Color c, int fontSize, UnityEngine.Events.UnityAction onClick)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(UnityEngine.UI.Button));
             var r = (RectTransform)go.transform; r.SetParent(parent, false);
@@ -199,6 +226,7 @@ namespace Wilds
             var t = tgo.GetComponent<Text>();
             t.font = font; t.text = label; t.fontSize = fontSize; t.alignment = TextAnchor.MiddleCenter;
             t.color = Color.white; t.fontStyle = FontStyle.Bold; t.raycastTarget = false;
+            return t;
         }
 
         static Sprite MakeCircle()

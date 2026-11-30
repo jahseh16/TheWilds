@@ -15,9 +15,9 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.7, g: 0.79, b: 0.84, a: 1}
+  m_FogColor: {r: 0.6610086, g: 0.7705043, b: 0.78801143, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.0021
+  m_FogDensity: 0.002959943
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.56, g: 0.66, b: 0.78, a: 1}
@@ -216,6 +216,7 @@ MonoBehaviour:
     radius: 65
   viewCamera: {fileID: 1264015877}
   chunkSize: 32
+  radiusScale: 1
 --- !u!4 &302432111
 Transform:
   m_ObjectHideFlags: 0
@@ -431,8 +432,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
-  m_Color: {r: 1, g: 0.95, b: 0.84, a: 1}
-  m_Intensity: 1.2
+  m_Color: {r: 1, g: 0.9394957, b: 0.8389914, a: 1}
+  m_Intensity: 1.2324929
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -494,7 +495,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1251268618}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.34178162, y: -0.28073305, z: 0.10776333, w: 0.8903715}
+  m_LocalRotation: {x: 0.34682253, y: -0.30293545, z: 0.11944766, w: 0.87958884}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -742,6 +743,75 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 300, y: 13.814957, z: 245}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1582535300
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1582535303}
+  - component: {fileID: 1582535302}
+  - component: {fileID: 1582535301}
+  m_Layer: 0
+  m_Name: Atmosphere
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1582535301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582535300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a1aea861dd7676208c82c747e7eaeba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.QualityPresets
+  assets:
+  - {fileID: 11400000, guid: f32924c41e4f337b08a0af5129db5d1e, type: 2}
+  - {fileID: 11400000, guid: 281642d0d3c28c45a820cf22dc4bb4d5, type: 2}
+  - {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
+--- !u!114 &1582535302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582535300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a8c456ba43b9532da998a0708d918c8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.TimeOfDay
+  sun: {fileID: 1251268620}
+  skyMaterial: {fileID: 2100000, guid: fc4b81c73248f5e0680654430a7aeb81, type: 2}
+  water:
+  - {fileID: 1989879859}
+  - {fileID: 1456136470}
+  time: 0.4
+  dayLengthSeconds: 1200
+  running: 1
+--- !u!4 &1582535303
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582535300}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1273,3 +1343,4 @@ SceneRoots:
   - {fileID: 1042532945}
   - {fileID: 302432111}
   - {fileID: 2103394194}
+  - {fileID: 1582535303}

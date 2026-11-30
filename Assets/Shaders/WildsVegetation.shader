@@ -25,6 +25,7 @@ Shader "Wilds/Vegetation"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "WildsFire.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -47,7 +48,8 @@ Shader "Wilds/Vegetation"
         float3 DistanceFade(float3 ws, float3 origin)
         {
             if (_FadeEnd <= 0) return ws;
-            float k = 1.0 - smoothstep(_FadeStart, _FadeEnd, distance(origin, GetCameraPositionWS()));
+            float sc = _WildsFadeScale > 0.0 ? _WildsFadeScale : 1.0;
+            float k = 1.0 - smoothstep(_FadeStart * sc, _FadeEnd * sc, distance(origin, GetCameraPositionWS()));
             return origin + (ws - origin) * k;
         }
 
@@ -145,6 +147,7 @@ Shader "Wilds/Vegetation"
                     half3 transCol = lerp(tex.rgb, _TransColor.rgb * tex.rgb * 2.2h, 0.45h);      // light through a leaf is paler and more yellow-green than the leaf itself
                     col += transCol * l.color * (back * lit * _TransStrength * ao * ao);
                 }
+                col += tex.rgb * WildsFire(i.positionWS, n) * lerp(1.0h, ao, 0.6h);     // campfire
                 col = MixFog(col, i.aoFog.y);
                 return half4(col, 1);
             }

@@ -18,6 +18,7 @@ namespace Wilds
         public Kind[] kinds;
         public Camera viewCamera;
         public float chunkSize = 32f;
+        public float radiusScale = 1f;      // quality preset: shrinks every plant's draw radius (the shader fade follows _WildsFadeScale)
 
         Matrix4x4[] matrices;
         int[][] chunkItems;
@@ -84,7 +85,7 @@ namespace Wilds
                     foreach (var i in items)
                     {
                         int k = data.kind[i];
-                        float r = kinds[k].radius;
+                        float r = kinds[k].radius * radiusScale;
                         if ((data.positions[i] - c).sqrMagnitude < r * r) lists[k].Add(matrices[i]);
                     }
                 }
