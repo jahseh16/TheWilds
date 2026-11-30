@@ -9,5 +9,6 @@ namespace Wilds
         public float[] yaw = new float[0];
         public float[] scale = new float[0];
         public byte[] kind = new byte[0];
+        public Quaternion[] rotation = new Quaternion[0];   // optional full rotation (leaf litter lies on the slope); empty = yaw only
     }
 }

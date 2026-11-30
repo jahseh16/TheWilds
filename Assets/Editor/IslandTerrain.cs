@@ -231,6 +231,17 @@ namespace Wilds.EditorTools
 
         // ---------------- terrain ----------------
 
+        /// <summary>Recomputes the analytic layout (meadow level, lake level, trails) without touching any terrain data.</summary>
+        public static void PrepareAnalytic()
+        {
+            SpawnHeight = 0f; LakeLevel = 0f;
+            SpawnHeight = NaturalHeightNoFeatures(Spawn.x, Spawn.y);
+            LakeLevel = Mathf.Max(5f, NaturalHeightNoFeatures(Lake.x, Lake.y) - 1.6f);
+            LayoutTrails();
+        }
+
+        public static float Noise(float x, float z) { return P(x, z); }
+
         public static Terrain Create()
         {
             Directory.CreateDirectory(Gen);

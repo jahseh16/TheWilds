@@ -25,12 +25,16 @@ namespace Wilds
         static readonly float[] CoverScale = { 0.55f, 0.80f, 1.00f };      // ground cover draw radius and fade, x
         static readonly float[] TreeFar = { 300f, 380f, 450f };            // far tree radius, m
         static readonly int[] TargetFps = { 30, 60, 60 };
+        static readonly float[] CoverDensity = { 0.55f, 0.80f, 1.00f };     // share of the ground-cover tufts drawn
+        static readonly float[] LodBias = { 0.7f, 1.0f, 1.4f };             // LODGroups (logs, stumps): cull distance scale
+        static readonly int[] TextureLimit = { 1, 0, 0 };                   // Low: half-resolution textures (memory, bandwidth)
 
         RenderPipelineAsset original;
+        float originalLodBias; int originalTextureLimit;
 
         void Awake()
         {
-            original = QualitySettings.renderPipeline;
+            original = QualitySettings.renderPipeline; originalLodBias = QualitySettings.lodBias; originalTextureLimit = QualitySettings.globalTextureMipmapLimit;
             Level = PlayerPrefs.HasKey(Key) ? Mathf.Clamp(PlayerPrefs.GetInt(Key), 0, 2) : AutoDetect();
             Apply();
         }
@@ -38,7 +42,7 @@ namespace Wilds
         void OnDestroy()
         {
             // in the Editor, QualitySettings edits made in Play mode would otherwise stay in ProjectSettings
-            if (Application.isEditor) QualitySettings.renderPipeline = original;
+            if (Application.isEditor) { QualitySettings.renderPipeline = original; QualitySettings.lodBias = originalLodBias; QualitySettings.globalTextureMipmapLimit = originalTextureLimit; }
         }
 
         public void Cycle() { Set((Level + 1) % 3); }
@@ -55,7 +59,9 @@ namespace Wilds
             if (assets != null && Level < assets.Length && assets[Level] != null) QualitySettings.renderPipeline = assets[Level];
             Application.targetFrameRate = TargetFps[Level];
             Shader.SetGlobalFloat("_WildsFadeScale", CoverScale[Level]);
-            var cover = FindFirstObjectByType<CoverField>(); if (cover != null) cover.radiusScale = CoverScale[Level];
+            var cover = FindFirstObjectByType<CoverField>(); if (cover != null) { cover.radiusScale = CoverScale[Level]; cover.densityKeep = CoverDensity[Level]; }
+            QualitySettings.lodBias = LodBias[Level];
+            QualitySettings.globalTextureMipmapLimit = TextureLimit[Level];
             var trees = FindFirstObjectByType<TreeField>(); if (trees != null) trees.farRadius = TreeFar[Level];
             Changed?.Invoke(Level);
         }

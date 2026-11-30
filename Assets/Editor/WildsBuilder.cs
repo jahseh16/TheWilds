@@ -248,6 +248,7 @@ namespace Wilds.EditorTools
             DynamicGI.UpdateEnvironment();
             ConfigureMobile();
             Phase2Setup.Apply();      // atmosphere, day/night clock, quality presets (terrain is not touched by it)
+            Phase3A.Apply();          // realistic forest floor: CC0 PBR layers, height blend, clustered cover, logs and stumps
             // every material drawn with GPU instancing must keep the flag on disk
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Mats }))
             {
@@ -422,7 +423,7 @@ namespace Wilds.EditorTools
         }
 
         /// <summary>Copy of an imported plant card with AO (dark at the root) and wind weight (tips sway) in the vertex colour.</summary>
-        static Mesh CardWithColors(string name)
+        internal static Mesh CardWithColors(string name)
         {
             var src = AssetDatabase.LoadAssetAtPath<Mesh>(Imp + "/Foliage/" + name + ".obj");
             var m = new Mesh { name = "Card_" + name };
