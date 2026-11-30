@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -5,65 +6,75 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using UnityEngine.SceneManagement;
 
 namespace Wilds.EditorTools
 {
-    /// <summary>Generates the mobile-optimised first playable scene, prefabs and materials. Menu: Wilds/Build First Playable.</summary>
+    /// <summary>Builds the Phase A island scene, every generated mesh, texture, material and prefab. Menu: Wilds/Build Island.</summary>
     public static class WildsBuilder
     {
         const string Art = "Assets/Art";
         const string Mats = "Assets/Art/Materials";
         const string Prefabs = "Assets/Prefabs";
+        const string Gen = "Assets/Art/Generated";
+        const string Imp = "Assets/Art/Imported";
 
-        // Art bible: low-poly stylised forest, flat matte colours, muted greens and warm browns, orange fire as the only bright accent.
-        static readonly Color Grass = new Color(0.36f, 0.50f, 0.25f);
-        static readonly Color Trunk = new Color(0.40f, 0.28f, 0.18f);
-        static readonly Color Leaf = new Color(0.18f, 0.40f, 0.22f);
         static readonly Color LogC = new Color(0.55f, 0.37f, 0.22f);
         static readonly Color Sand = new Color(0.76f, 0.66f, 0.47f);
         static readonly Color Coal = new Color(0.20f, 0.19f, 0.18f);
-        static readonly Color Skin = new Color(0.85f, 0.65f, 0.45f);
-        static readonly Color Cloth = new Color(0.25f, 0.38f, 0.60f);
+        static readonly Color Horizon = new Color(0.70f, 0.79f, 0.84f);
+        static readonly Color Zenith = new Color(0.30f, 0.52f, 0.80f);
 
-        [MenuItem("Wilds/Build First Playable")]
+        static readonly string[] Cards = { "grass_01", "grass_02", "grass_03", "dandelion_01", "fern_01", "fern_02", "fern_03", "nettle_01", "brush_01", "shrub_01", "weed_01" };
+
+        [MenuItem("Wilds/Build Island")]
         public static void Build()
         {
-            Directory.CreateDirectory(Mats); Directory.CreateDirectory(Prefabs); Directory.CreateDirectory("Assets/Scenes");
-
-            SetupImports();
-            foreach (var old in new[] { Prefabs + "/RockNode.prefab", Prefabs + "/StoneDrop.prefab", Prefabs + "/Tree.prefab", Mats + "/Rock.mat", Mats + "/Grass.mat", Art + "/GrassLayer.terrainlayer", Art + "/GrassTex.png", Art + "/TerrainData.asset" })
+            AssetDatabase.DeleteAsset(Gen);                        // everything in Generated is rebuilt from code
+            foreach (var old in new[] { Prefabs + "/Pine.prefab", Mats + "/LakeWater.mat", Mats + "/Trunk.mat", Mats + "/Skin.mat", Mats + "/Cloth.mat" })
                 AssetDatabase.DeleteAsset(old);
+            foreach (var guid in AssetDatabase.FindAssets("Foliage_", new[] { Prefabs, Mats })) AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+            Directory.CreateDirectory(Gen); Directory.CreateDirectory(Mats); Directory.CreateDirectory(Prefabs);
+            SetupImports();
 
-            var mTrunk = Mat("Trunk", Trunk); var mLog = Mat("Log", LogC); var mSand = Mat("Foundation", Sand);
-            var mCoal = Mat("Coal", Coal); var mSkin = Mat("Skin", Skin); var mCloth = Mat("Cloth", Cloth);
-            var mFire = Mat("Fire", new Color(1f, 0.55f, 0.15f), true);
+            // ---------- textures & materials ----------
+            var needleTex = PineGenerator.NeedleTexture(Gen + "/PineNeedles.png");
+            var sapTex = FloraGenerator.SaplingAtlas(Gen + "/SaplingAtlas.png");
+            var floraTex = FloraGenerator.FloraAtlas(Gen + "/FloraAtlas.png");
+            var bark = VegMat("PineBark", Tex("Trees/pine_bark_diff.jpg"), 0f, CullMode.Back, 0.10f);
+            var needles = VegMat("PineNeedles", needleTex, 0.5f, CullMode.Off, 0.12f);
+            var sapLeaves = VegMat("SaplingLeaves", sapTex, 0.5f, CullMode.Off, 0.10f);
+            var flora = VegMat("Flora", floraTex, 0.5f, CullMode.Off, 0.08f);
+            var mLog = LitMat("Log", LogC); var mSand = LitMat("Foundation", Sand); var mCoal = LitMat("Coal", Coal);
+            var mFire = LitMat("Fire", new Color(1f, 0.55f, 0.15f), true);
             var ghostOk = Ghost("GhostOK", new Color(0.2f, 1f, 0.3f, 0.5f));
             var ghostBad = Ghost("GhostBad", new Color(1f, 0.2f, 0.2f, 0.5f));
+            var seaMat = ShaderMat("Sea", "Wilds/Water");
+            var lakeMat = ShaderMat("LakeWater", "Wilds/Water");
+            var skyMat = ShaderMat("Sky", "Wilds/GradientSky");
+            var avatarMat = ShaderMat("Survivor", "Wilds/VertexColorLit");
 
             // ---------- prefabs ----------
             var logDrop = SavePrefab("LogDrop", () =>
             {
                 var g = new GameObject("LogDrop");
-                var m = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.15f, 0), new Vector3(0.3f, 0.45f, 0.3f), mLog, true);
+                var m = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.15f, 0), new Vector3(0.3f, 0.45f, 0.3f), mLog);
                 m.localRotation = Quaternion.Euler(0, 0, 90);
                 var sc = g.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 0.5f; sc.center = new Vector3(0, 0.3f, 0);
-                var it = g.AddComponent<Wilds.ItemPickup>(); it.type = Wilds.ItemType.Log;
+                g.AddComponent<Wilds.ItemPickup>().type = Wilds.ItemType.Log;
                 return g;
             });
-            var pine = MakePine(logDrop);
             var campfire = SavePrefab("Campfire", () =>
             {
                 var g = new GameObject("Campfire");
                 for (int i = 0; i < 6; i++)            // ring of short logs (no stones anywhere in the game)
                 {
                     float a = i * Mathf.PI * 2f / 6f;
-                    var lg = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(Mathf.Cos(a) * 0.5f, 0.12f, Mathf.Sin(a) * 0.5f), new Vector3(0.16f, 0.22f, 0.16f), mLog, true);
+                    var lg = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(Mathf.Cos(a) * 0.5f, 0.12f, Mathf.Sin(a) * 0.5f), new Vector3(0.16f, 0.22f, 0.16f), mLog);
                     lg.localRotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg, 90);
                 }
-                var l1 = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.2f, 0), new Vector3(0.14f, 0.4f, 0.14f), mCoal, true); l1.localRotation = Quaternion.Euler(0, 0, 70);
-                var l2 = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.2f, 0), new Vector3(0.14f, 0.4f, 0.14f), mCoal, true); l2.localRotation = Quaternion.Euler(70, 0, 0);
-                Prim(PrimitiveType.Sphere, g.transform, new Vector3(0, 0.45f, 0), new Vector3(0.35f, 0.6f, 0.35f), mFire, true);
+                var l1 = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.2f, 0), new Vector3(0.14f, 0.4f, 0.14f), mCoal); l1.localRotation = Quaternion.Euler(0, 0, 70);
+                var l2 = Prim(PrimitiveType.Cylinder, g.transform, new Vector3(0, 0.2f, 0), new Vector3(0.14f, 0.4f, 0.14f), mCoal); l2.localRotation = Quaternion.Euler(70, 0, 0);
+                Prim(PrimitiveType.Sphere, g.transform, new Vector3(0, 0.45f, 0), new Vector3(0.35f, 0.6f, 0.35f), mFire);
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.25f, 0); bc.size = new Vector3(1.1f, 0.5f, 1.1f);
                 var lgo = new GameObject("FireLight"); lgo.transform.SetParent(g.transform, false); lgo.transform.localPosition = new Vector3(0, 0.8f, 0);
                 var li = lgo.AddComponent<Light>(); li.type = LightType.Point; li.color = new Color(1f, 0.6f, 0.25f); li.intensity = 2.5f; li.range = 9f; li.shadows = LightShadows.None;
@@ -72,52 +83,118 @@ namespace Wilds.EditorTools
             var foundation = SavePrefab("Foundation", () =>
             {
                 var g = new GameObject("Foundation");
-                Prim(PrimitiveType.Cube, g.transform, new Vector3(0, 0.1f, 0), new Vector3(3f, 0.4f, 3f), mSand, false);
+                var b = Prim(PrimitiveType.Cube, g.transform, new Vector3(0, 0.1f, 0), new Vector3(3f, 0.4f, 3f), mSand);
                 var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.1f, 0); bc.size = new Vector3(3f, 0.4f, 3f);
                 return g;
             });
-            var foliage = new[] { "fern_02", "fern_03", "nettle_01", "brush_01" };
-            var foliagePrefabs = new GameObject[foliage.Length];
-            for (int i = 0; i < foliage.Length; i++) foliagePrefabs[i] = MakeFoliage(foliage[i]);
-            var waterMat = new Material(Shader.Find("Wilds/LightWater")) { name = "LakeWater" };
-            AssetDatabase.DeleteAsset(Mats + "/LakeWater.mat");
-            AssetDatabase.CreateAsset(waterMat, Mats + "/LakeWater.mat");
+
+            // pines: three variants x three real-3D LODs; saplings: four variants
+            var kinds = new List<Wilds.TreeField.Kind>();
+            for (int v = 0; v < PineGenerator.Specs.Length; v++)
+            {
+                var lod0 = SaveMesh(PineGenerator.Build(v, 0, "Pine" + v + "_LOD0"));
+                var lod1 = SaveMesh(PineGenerator.Build(v, 1, "Pine" + v + "_LOD1"));
+                var lod2 = SaveMesh(PineGenerator.Build(v, 2, "Pine" + v + "_LOD2"));
+                var spec = PineGenerator.Specs[v];
+                int vv = v;
+                var near = SavePrefab("PineNear" + v, () =>
+                {
+                    var g = new GameObject("Pine" + vv);
+                    var model = new GameObject("Model"); model.transform.SetParent(g.transform, false);
+                    model.AddComponent<MeshFilter>().sharedMesh = lod0;
+                    var mr = model.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { bark, needles }; mr.shadowCastingMode = ShadowCastingMode.On;
+                    var cc = g.AddComponent<CapsuleCollider>(); cc.center = new Vector3(0, 3f, 0); cc.radius = spec.baseRadius * 1.1f; cc.height = 6f;
+                    var rn = g.AddComponent<Wilds.ResourceNode>(); rn.drop = Wilds.ItemType.Log; rn.hitsToBreak = 6; rn.dropCount = 4; rn.dropPrefab = logDrop;
+                    return g;
+                });
+                kinds.Add(new Wilds.TreeField.Kind { name = "Pine" + v, lod1 = lod1, lod1Materials = new[] { bark, needles }, lod2 = lod2, lod2Materials = new[] { bark, needles }, nearPrefab = near });
+            }
+            for (int v = 0; v < 4; v++)
+            {
+                var m = SaveMesh(FloraGenerator.Sapling(v, "Sapling_" + FloraGenerator.SaplingNames[v]));
+                kinds.Add(new Wilds.TreeField.Kind { name = FloraGenerator.SaplingNames[v], lod1 = m, lod1Materials = new[] { bark, sapLeaves }, maxDistance = 60f });
+            }
+
+            // ground cover: the 11 imported plant cards and the 5 procedural plants
+            var cover = new List<IslandTerrain.CoverKind>();
+            // name: (open meadow?, chance per 1.4 m cell, max tufts per cell, draw radius m)
+            var coverRules = new Dictionary<string, (bool meadow, float chance, int max, float radius)>
+            {
+                { "grass_01", (true, 0.75f, 4, 32f) }, { "grass_02", (true, 0.65f, 3, 32f) }, { "grass_03", (true, 0.50f, 3, 32f) }, { "dandelion_01", (true, 0.12f, 1, 36f) },
+                { "fern_01", (false, 0.22f, 1, 45f) }, { "fern_02", (false, 0.20f, 1, 45f) }, { "fern_03", (false, 0.16f, 1, 45f) }, { "nettle_01", (false, 0.08f, 1, 45f) },
+                { "brush_01", (false, 0.06f, 1, 45f) }, { "shrub_01", (false, 0.07f, 1, 45f) }, { "weed_01", (false, 0.10f, 1, 36f) },
+                { "Hosta", (false, 0.07f, 1, 45f) }, { "Longleaf", (false, 0.08f, 1, 45f) }, { "Fireweed", (true, 0.06f, 1, 40f) }, { "Lavender", (true, 0.07f, 1, 40f) }, { "WhiteFlower", (true, 0.10f, 1, 36f) },
+            };
+            // the imported cards come at very different sizes: bring each to a natural height
+            var cardScale = new Dictionary<string, float> { { "grass_01", 2.4f }, { "grass_02", 1.4f }, { "grass_03", 1.2f }, { "dandelion_01", 2.0f }, { "weed_01", 2.0f }, { "shrub_01", 0.6f } };
+            foreach (var name in Cards)
+            {
+                var r = coverRules[name];
+                bool grass = name.StartsWith("grass");
+                var mat = VegMat("Cover_" + name, Tex("Foliage/" + name + ".png"), grass ? 0.35f : 0.5f, CullMode.Off, grass ? 0.09f : 0.06f);
+                mat.SetColor("_BaseColor", grass ? new Color(0.72f, 0.95f, 0.62f) : Color.white);
+                mat.SetFloat("_FadeStart", r.radius * 0.8f); mat.SetFloat("_FadeEnd", r.radius);
+                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(CardWithColors(name)), material = mat, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = r.radius,
+                                                        scaleMul = cardScale.TryGetValue(name, out var sc) ? sc : 1f });
+            }
+            flora.SetFloat("_FadeStart", 32f); flora.SetFloat("_FadeEnd", 40f);
+            for (int p = 0; p < FloraGenerator.PlantNames.Length; p++)
+            {
+                var name = FloraGenerator.PlantNames[p];
+                var r = coverRules[name];
+                cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(FloraGenerator.Plant(p, "Plant_" + name)), material = flora, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = 40f });
+            }
+
+            var survivor = AvatarImporter.Import(Imp + "/Avatar/survivor.bytes", Gen + "/Avatar", avatarMat);
+
+            AssetDatabase.SaveAssets();    // baking the terrain/water maps re-imports assets: persist every material first
 
             // ---------- scene ----------
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var cam = Camera.main; var sun = Object.FindFirstObjectByType<Light>();
 
-            // terrain
-            var terrain = WildsTerrain.Create(null);
-            WildsTerrain.Foliage(terrain, foliagePrefabs, new[] { 0.30f, 0.22f, 0.10f, 0.08f });
-            WildsTerrain.Water(terrain, waterMat);
-            var rootWorld = new GameObject("World").transform;
+            var terrain = IslandTerrain.Create();
+            // the water maps are baked first: importing them reloads the terrain asset from disk
+            var sea = IslandTerrain.Sea(terrain, seaMat);
+            IslandTerrain.LakeWater(terrain, lakeMat);
+            var coverData = ScriptableObject.CreateInstance<Wilds.CoverFieldData>();
+            IslandTerrain.PlaceCover(terrain, cover.ToArray(), coverData);
+            AssetDatabase.CreateAsset(coverData, Gen + "/CoverField.asset");
+            EditorUtility.SetDirty(terrain.terrainData);
+            AssetDatabase.SaveAssetIfDirty(terrain.terrainData);
+            foreach (var m in new[] { seaMat, lakeMat }) { m.SetColor("_SkyColor", new Color(0.45f, 0.65f, 0.85f)); EditorUtility.SetDirty(m); }
 
-            // lighting: one hard-shadow directional light, flat ambient, linear fog hides the far clip
-            sun.transform.rotation = Quaternion.Euler(48, -30, 0);
-            sun.color = new Color(1f, 0.95f, 0.82f); sun.intensity = 1.15f; sun.shadows = LightShadows.Hard;
-            RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.50f, 0.58f, 0.62f);
-            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = new Color(0.66f, 0.76f, 0.80f);
-            RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 95;
+            // light, sky and fog: the sky's horizon IS the fog colour, so the sea and the far island fade into it
+            sun.transform.rotation = Quaternion.Euler(42, -35, 0);
+            sun.color = new Color(1f, 0.95f, 0.84f); sun.intensity = 1.2f; sun.shadows = LightShadows.Hard;
+            skyMat.SetColor("_Zenith", Zenith); skyMat.SetColor("_Horizon", Horizon); skyMat.SetColor("_Ground", Horizon * 0.82f);
+            skyMat.SetVector("_SunDir", -sun.transform.forward); EditorUtility.SetDirty(skyMat);
+            RenderSettings.skybox = skyMat; RenderSettings.sun = sun;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.56f, 0.66f, 0.78f); RenderSettings.ambientEquatorColor = new Color(0.50f, 0.56f, 0.55f); RenderSettings.ambientGroundColor = new Color(0.30f, 0.29f, 0.24f);
+            RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogColor = Horizon; RenderSettings.fogDensity = 0.0021f;
 
-            Scatter(terrain, rootWorld, pine);
+            // trees
+            var data = ScriptableObject.CreateInstance<Wilds.TreeFieldData>();
+            PlaceTrees(terrain, data);
+            AssetDatabase.CreateAsset(data, Gen + "/TreeField.asset");
 
-            // player
+            // player with the survivor avatar
+            var spawn = IslandTerrain.Spawn;
             var player = new GameObject("Player");
-            float sy = terrain.SampleHeight(new Vector3(100, 0, 100)) + terrain.transform.position.y;  // flat dry meadow
-            player.transform.position = new Vector3(100, sy + 0.2f, 100);
-            var cc = player.AddComponent<CharacterController>(); cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0); cc.stepOffset = 0.35f;
-            Prim(PrimitiveType.Capsule, player.transform, new Vector3(0, 0.9f, 0), new Vector3(0.7f, 0.9f, 0.7f), mCloth, true);
-            Prim(PrimitiveType.Sphere, player.transform, new Vector3(0, 1.62f, 0), new Vector3(0.38f, 0.38f, 0.38f), mSkin, true);
-            Prim(PrimitiveType.Cube, player.transform, new Vector3(0, 1.0f, 0.38f), new Vector3(0.22f, 0.22f, 0.22f), mSkin, true);
+            player.transform.position = new Vector3(spawn.x, IslandTerrain.WorldHeight(terrain, spawn.x, spawn.y) + 0.1f, spawn.y);
+            player.transform.rotation = Quaternion.Euler(0, 20, 0);
+            var cc = player.AddComponent<CharacterController>(); cc.height = 1.8f; cc.radius = 0.35f; cc.center = new Vector3(0, 0.9f, 0); cc.stepOffset = 0.35f; cc.slopeLimit = 45f;
+            var avatar = (GameObject)PrefabUtility.InstantiatePrefab(survivor, player.transform);
+            avatar.transform.localPosition = Vector3.zero;
 
-            // game systems
             var game = new GameObject("Game");
             var input = game.AddComponent<Wilds.InputBridge>();
             var inv = game.AddComponent<Wilds.Inventory>();
-            var rig = cam.gameObject.AddComponent<Wilds.CameraRig>(); rig.target = player.transform; rig.input = input;
+            var rig = cam.gameObject.AddComponent<Wilds.CameraRig>(); rig.target = player.transform; rig.input = input; rig.distance = 4.8f; rig.height = 1.7f; rig.Yaw = 20f; rig.Pitch = 16f;
             var pc = player.AddComponent<Wilds.PlayerController>(); pc.input = input; pc.rig = rig;
             var act = player.AddComponent<Wilds.PlayerActions>(); act.input = input; act.inventory = inv;
+            var animr = player.AddComponent<Wilds.AvatarAnimator>(); animr.anim = avatar.GetComponentInChildren<Animation>(); animr.controller = pc; animr.actions = act;
             var bs = game.AddComponent<Wilds.BuildSystem>();
             bs.player = player.transform; bs.rig = rig; bs.inventory = inv; bs.ghostOk = ghostOk; bs.ghostBad = ghostBad;
             bs.defs = new[]
@@ -126,33 +203,151 @@ namespace Wilds.EditorTools
                 new Wilds.BuildDef { label = "Cimiento", prefab = foundation, logs = 4, stones = 0, halfExtents = new Vector3(1.5f, 0.15f, 1.5f), grid = 3f },
             };
             var loop = game.AddComponent<Wilds.GameLoop>(); loop.build = bs;
-            var uiGo = new GameObject("UI");
-            var ui = uiGo.AddComponent<Wilds.TouchUI>();
+            var ui = new GameObject("UI").AddComponent<Wilds.TouchUI>();
             ui.input = input; ui.actions = act; ui.inventory = inv; ui.build = bs; ui.loop = loop;
 
-            // camera: cheap and clean, no post-processing
-            cam.farClipPlane = 110; cam.clearFlags = CameraClearFlags.Skybox;
+            var coverField = new GameObject("GroundCover").AddComponent<Wilds.CoverField>();
+            coverField.data = coverData; coverField.viewCamera = cam;
+            var coverKinds = new List<Wilds.CoverField.Kind>();
+            foreach (var k in cover) coverKinds.Add(new Wilds.CoverField.Kind { name = k.mesh.name, mesh = k.mesh, material = k.material, radius = k.radius });
+            coverField.kinds = coverKinds.ToArray();
+
+            var fieldGo = new GameObject("Forest");
+            var field = fieldGo.AddComponent<Wilds.TreeField>();
+            field.data = data; field.kinds = kinds.ToArray(); field.player = player.transform; field.viewCamera = cam;
+
+            sea.GetComponent<Wilds.OceanFollow>().target = cam.transform;
+            cam.nearClipPlane = 0.2f; cam.farClipPlane = 650f; cam.clearFlags = CameraClearFlags.Skybox;
             var cd = cam.GetComponent<UniversalAdditionalCameraData>() ?? cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
             cd.renderPostProcessing = false; cd.antialiasing = AntialiasingMode.None; cd.renderShadows = true;
             cam.transform.position = player.transform.position + new Vector3(0, 3, -5);
-            rig.Yaw = 0;
 
             const string path = "Assets/Scenes/Main.unity";
             EditorSceneManager.SaveScene(scene, path);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
-
+            DynamicGI.UpdateEnvironment();
             ConfigureMobile();
+            // every material drawn with GPU instancing must keep the flag on disk
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Mats }))
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (m.shader != null && (m.shader.name == "Wilds/Vegetation" || m.shader.name == "Universal Render Pipeline/Lit")) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
+            }
             AssetDatabase.SaveAssets();
-            Debug.Log("Wilds: first playable built at " + path);
+            Debug.Log("Wilds: island built (" + data.positions.Length + " trees, " + coverData.positions.Length + " ground-cover tufts) at " + path);
         }
+
+        // ---------- trees ----------
+
+        static void PlaceTrees(Terrain t, Wilds.TreeFieldData data)
+        {
+            var rnd = new System.Random(2024);
+            var pos = new List<Vector3>(); var yaw = new List<float>(); var scale = new List<float>(); var kind = new List<byte>();
+            var taken = new HashSet<long>();
+            long Key(float x, float z) { return ((long)Mathf.FloorToInt(x / 3f) << 32) ^ (uint)Mathf.FloorToInt(z / 3f); }
+            bool Free(float x, float z, int ring = 1)
+            {
+                for (int ox = -ring; ox <= ring; ox++) for (int oz = -ring; oz <= ring; oz++) if (taken.Contains(Key(x + ox * 3f, z + oz * 3f))) return false;
+                return true;
+            }
+            bool Ok(float x, float z, float minH, float maxH, float minNy)
+            {
+                float h = IslandTerrain.WorldHeight(t, x, z);
+                if (h < minH || h > maxH || IslandTerrain.NormalY(t, x, z) < minNy) return false;
+                if (IslandTerrain.LakeD(x, z) < 1.8f) return false;
+                if (IslandTerrain.TrailDistance(x, z, out _, out _, out _) < 3.5f) return false;
+                return Vector2.Distance(new Vector2(x, z), IslandTerrain.Spawn) >= 26f;
+            }
+            void Add(float x, float z, byte k, float s)
+            {
+                pos.Add(new Vector3(x, IslandTerrain.WorldHeight(t, x, z) - 0.05f, z)); yaw.Add((float)rnd.NextDouble() * 360f); scale.Add(s); kind.Add(k);
+                taken.Add(Key(x, z));
+            }
+            float R() => (float)rnd.NextDouble();
+
+            // a few pines close to the meadow, so the first logs are near
+            for (int i = 0, guard = 0; i < 12 && guard < 400; guard++)
+            {
+                float a = R() * 6.283f, d = 27f + R() * 12f;
+                float x = IslandTerrain.Spawn.x + Mathf.Cos(a) * d, z = IslandTerrain.Spawn.y + Mathf.Sin(a) * d;
+                if (!Ok(x, z, 5f, 165f, 0.82f) || !Free(x, z)) continue;
+                Add(x, z, (byte)(R() < 0.5f ? 0 : 1), 0.92f + 0.08f * R()); i++;
+            }
+            // pine stands: jittered 7 m grid weighted by the forest mask
+            for (float gx = 3; gx < IslandTerrain.Size; gx += 6f)
+                for (float gz = 3; gz < IslandTerrain.Size; gz += 6f)
+                {
+                    float x = gx + R() * 5f, z = gz + R() * 5f;
+                    if (R() > Smooth(0.16f, 0.45f, IslandTerrain.ForestMask(x, z)) * 0.95f) continue;
+                    if (!Ok(x, z, 5f, 165f, 0.82f) || !Free(x, z)) continue;
+                    float r = R();
+                    Add(x, z, (byte)(r < 0.33f ? 0 : r < 0.72f ? 1 : 2), 0.92f + 0.08f * R());
+                }
+            // saplings under and between the pines
+            for (float gx = 2; gx < IslandTerrain.Size; gx += 9f)
+                for (float gz = 2; gz < IslandTerrain.Size; gz += 9f)
+                {
+                    float x = gx + R() * 8f, z = gz + R() * 8f;
+                    float f = IslandTerrain.ForestMask(x, z);
+                    if (R() > 0.15f + 0.35f * Smooth(0.2f, 0.5f, f)) continue;
+                    if (!Ok(x, z, 4.5f, 150f, 0.85f) || !Free(x, z, 0)) continue;
+                    Add(x, z, (byte)(3 + rnd.Next(4)), 0.88f + 0.24f * R());
+                }
+            data.positions = pos.ToArray(); data.yaw = yaw.ToArray(); data.scale = scale.ToArray(); data.kind = kind.ToArray();
+        }
+
+        static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
 
         // ---------- helpers ----------
 
-        static Material Mat(string name, Color c, bool emissive = false)
+        static void SetupImports()
+        {
+            AssetDatabase.Refresh();
+            foreach (var p in Directory.GetFiles(Imp, "*.*", SearchOption.AllDirectories))
+            {
+                string path = p.Replace('\\', '/');
+                if (path.EndsWith(".obj"))
+                {
+                    var mi = (ModelImporter)AssetImporter.GetAtPath(path);
+                    mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importNormals = ModelImporterNormals.Calculate; mi.isReadable = true;
+                    mi.SaveAndReimport();
+                    continue;
+                }
+                if (!path.EndsWith(".jpg") && !path.EndsWith(".png")) continue;
+                var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+                ti.textureType = path.Contains("_nor.") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.maxTextureSize = 512; ti.mipmapEnabled = true;
+                if (path.Contains("/Foliage/")) { ti.alphaIsTransparency = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f; ti.wrapMode = TextureWrapMode.Clamp; }
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
+                ti.SaveAndReimport();
+            }
+        }
+
+        static Texture2D Tex(string rel) { return AssetDatabase.LoadAssetAtPath<Texture2D>(Imp + "/" + rel); }
+
+        static Material VegMat(string name, Texture tex, float cutoff, CullMode cull, float wind)
+        {
+            var m = ShaderMat(name, "Wilds/Vegetation");
+            m.SetTexture("_BaseMap", tex); m.SetFloat("_Cutoff", cutoff); m.SetFloat("_Cull", (float)cull); m.SetFloat("_Wind", wind);
+            m.renderQueue = cutoff > 0 ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Geometry;
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material ShaderMat(string name, string shader)
         {
             string p = Mats + "/" + name + ".mat";
+            var s = Shader.Find(shader);
+            if (s == null) throw new System.Exception("Shader not found: " + shader);
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, p); }
+            if (m == null) { m = new Material(s); AssetDatabase.CreateAsset(m, p); } else m.shader = s;
+            return m;
+        }
+
+        static Material LitMat(string name, Color c, bool emissive = false)
+        {
+            var m = ShaderMat(name, "Universal Render Pipeline/Lit");
             m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0f); m.SetFloat("_Metallic", 0f);
             m.SetFloat("_SpecularHighlights", 0f); m.SetFloat("_EnvironmentReflections", 0f);
             m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
@@ -164,7 +359,7 @@ namespace Wilds.EditorTools
 
         static Material Ghost(string name, Color c)
         {
-            var m = Mat(name, c);
+            var m = LitMat(name, c);
             m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_ZWrite", 0);
             m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.SetOverrideTag("RenderType", "Transparent");
@@ -173,138 +368,42 @@ namespace Wilds.EditorTools
             return m;
         }
 
-        static Transform Prim(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Material mat, bool stripCollider)
+        static Transform Prim(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Material mat)
         {
             var g = GameObject.CreatePrimitive(t);
             g.transform.SetParent(parent, false);
             g.transform.localPosition = pos; g.transform.localScale = scale;
             g.GetComponent<Renderer>().sharedMaterial = mat;
-            g.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
-            if (stripCollider) Object.DestroyImmediate(g.GetComponent<Collider>());
+            Object.DestroyImmediate(g.GetComponent<Collider>());
             return g.transform;
         }
 
-        static GameObject SavePrefab(string name, System.Func<GameObject> make)
+        static GameObject SavePrefab(string name, System.Func<GameObject> make, string folder = Prefabs)
         {
             var go = make();
-            var p = PrefabUtility.SaveAsPrefabAsset(go, Prefabs + "/" + name + ".prefab");
+            var p = PrefabUtility.SaveAsPrefabAsset(go, folder + "/" + name + ".prefab");
             Object.DestroyImmediate(go);
             return p;
         }
 
-        static void SetupImports()
+        static Mesh SaveMesh(Mesh m)
         {
-            AssetDatabase.Refresh();
-            foreach (var p in Directory.GetFiles(Art + "/Imported", "*.*", SearchOption.AllDirectories))
-            {
-                string path = p.Replace('\\', '/');
-                bool jpg = path.EndsWith(".jpg"), png = path.EndsWith(".png");
-                if (path.EndsWith(".obj"))
-                {
-                    var mi = (ModelImporter)AssetImporter.GetAtPath(path);
-                    mi.materialImportMode = ModelImporterMaterialImportMode.None;
-                    mi.importNormals = ModelImporterNormals.Calculate;
-                    mi.SaveAndReimport();
-                }
-                if (!jpg && !png) continue;
-                var ti = (TextureImporter)AssetImporter.GetAtPath(path);
-                bool normal = path.Contains("_nor.");
-                ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                ti.maxTextureSize = 512; ti.mipmapEnabled = true;
-                if (path.Contains("/Foliage/")) { ti.alphaIsTransparency = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f; ti.wrapMode = TextureWrapMode.Clamp; }
-                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 512, format = TextureImporterFormat.ASTC_6x6 });
-                ti.SaveAndReimport();
-            }
+            string p = Gen + "/" + m.name + ".asset";
+            AssetDatabase.CreateAsset(m, p);
+            return AssetDatabase.LoadAssetAtPath<Mesh>(p);
         }
 
-        static GameObject MakePine(GameObject logDrop)
+        /// <summary>Copy of an imported plant card with AO (dark at the root) and wind weight (tips sway) in the vertex colour.</summary>
+        static Mesh CardWithColors(string name)
         {
-            const string gen = "Assets/Art/Generated";
-            Directory.CreateDirectory(gen);
-            var needle = PineGenerator.NeedleTexture(gen + "/Needles.png");
-            var bark = Mat("PineBark", Color.white);
-            bark.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/Imported/Trees/pine_bark_diff.jpg"));
-            bark.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/Imported/Trees/pine_bark_nor.jpg"));
-            bark.EnableKeyword("_NORMALMAP");
-            var leaf = Mat("PineNeedles", Color.white);
-            leaf.SetTexture("_BaseMap", needle);
-            string[] meshNames = { "PineTrunk0", "PineCrown0", "PineTrunk1", "PineCrown1" };
-            var meshes = new[]
-            {
-                PineGenerator.Trunk(10, 3, 5.2f, 0.30f, 0.09f, meshNames[0]), PineGenerator.Crown(false, meshNames[1]),
-                PineGenerator.Trunk(5, 1, 5.2f, 0.30f, 0.09f, meshNames[2]), PineGenerator.Crown(true, meshNames[3])
-            };
-            for (int i = 0; i < meshes.Length; i++) { AssetDatabase.DeleteAsset(gen + "/" + meshNames[i] + ".asset"); AssetDatabase.CreateAsset(meshes[i], gen + "/" + meshNames[i] + ".asset"); }
-
-            return SavePrefab("Pine", () =>
-            {
-                var g = new GameObject("Pine");
-                var lods = new Renderer[2][];
-                for (int l = 0; l < 2; l++)
-                {
-                    var holder = new GameObject("LOD" + l); holder.transform.SetParent(g.transform, false);
-                    var tr = new GameObject("Trunk"); tr.transform.SetParent(holder.transform, false);
-                    tr.AddComponent<MeshFilter>().sharedMesh = meshes[l * 2]; var r1 = tr.AddComponent<MeshRenderer>(); r1.sharedMaterial = bark;
-                    var cr = new GameObject("Crown"); cr.transform.SetParent(holder.transform, false);
-                    cr.AddComponent<MeshFilter>().sharedMesh = meshes[l * 2 + 1]; var r2 = cr.AddComponent<MeshRenderer>(); r2.sharedMaterial = leaf;
-                    r1.shadowCastingMode = r2.shadowCastingMode = l == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                    lods[l] = new Renderer[] { r1, r2 };
-                }
-                var lg = g.AddComponent<LODGroup>();
-                lg.SetLODs(new[] { new LOD(0.22f, lods[0]), new LOD(0.04f, lods[1]) });
-                lg.RecalculateBounds();
-                var cc = g.AddComponent<CapsuleCollider>(); cc.center = new Vector3(0, 1.5f, 0); cc.radius = 0.35f; cc.height = 3f;
-                var rn = g.AddComponent<Wilds.ResourceNode>(); rn.drop = Wilds.ItemType.Log; rn.hitsToBreak = 4; rn.dropCount = 3; rn.dropPrefab = logDrop;
-                return g;
-            });
-        }
-
-        static GameObject MakeFoliage(string name)
-        {
-            var mat = Mat("Foliage_" + name, Color.white);
-            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/Imported/Foliage/" + name + ".png"));
-            mat.SetFloat("_AlphaClip", 1); mat.SetFloat("_Cutoff", 0.5f); mat.SetFloat("_Cull", 0);
-            mat.EnableKeyword("_ALPHATEST_ON"); mat.renderQueue = (int)RenderQueue.AlphaTest;
-            mat.SetOverrideTag("RenderType", "TransparentCutout");
-            mat.SetShaderPassEnabled("ShadowCaster", false);
-            EditorUtility.SetDirty(mat);
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Art + "/Imported/Foliage/" + name + ".obj");
-            return SavePrefab("Foliage_" + name, () =>
-            {
-                var g = new GameObject("Foliage_" + name);
-                g.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off;
-                return g;
-            });
-        }
-
-        static void Scatter(Terrain terrain, Transform parent, GameObject pine)
-        {
-            var rnd = new System.Random(1234);
-            var placed = new System.Collections.Generic.List<Vector2>();
-            var g = new GameObject("Trees").transform; g.SetParent(parent, false);
-            var td = terrain.terrainData;
-            int count = 130, guard = 0;
-            for (int i = 0; i < count && guard < count * 60; guard++)
-            {
-                float x = (float)rnd.NextDouble() * (WildsTerrain.Size - 10) + 5, z = (float)rnd.NextDouble() * (WildsTerrain.Size - 10) + 5;
-                var p2 = new Vector2(x, z);
-                float ds = Vector2.Distance(p2, WildsTerrain.Spawn);
-                if (ds < 11f && !(i < 8 && ds > 7f)) continue;                       // keep the meadow clear, but a few trees close by
-                if (WildsTerrain.LakeD(x, z) < 1.7f) continue;                        // no trees in the water or on the beach
-                if (WildsTerrain.TrailDistance(x, z) < 2.5f) continue;
-                float y = terrain.SampleHeight(new Vector3(x, 0, z));
-                if (y < 3.9f || td.GetInterpolatedNormal(x / WildsTerrain.Size, z / WildsTerrain.Size).y < 0.86f) continue;
-                bool ok = true;
-                foreach (var q in placed) if ((q - p2).sqrMagnitude < 16f) { ok = false; break; }
-                if (!ok) continue;
-                placed.Add(p2);
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(pine, g);
-                float s = 0.9f + (float)rnd.NextDouble() * 0.6f;
-                go.transform.SetPositionAndRotation(new Vector3(x, y - 0.05f, z), Quaternion.Euler(0, (float)rnd.NextDouble() * 360f, 0));
-                go.transform.localScale = Vector3.one * s;
-                i++;
-            }
+            var src = AssetDatabase.LoadAssetAtPath<Mesh>(Imp + "/Foliage/" + name + ".obj");
+            var m = new Mesh { name = "Card_" + name };
+            var v = src.vertices; float top = Mathf.Max(0.05f, src.bounds.max.y);
+            var cols = new Color[v.Length];
+            for (int i = 0; i < v.Length; i++) { float f = Mathf.Clamp01(v[i].y / top); cols[i] = new Color(0.55f + 0.45f * f, 0.55f + 0.45f * f, 0.55f + 0.45f * f, f * f); }
+            m.vertices = v; m.uv = src.uv; m.normals = src.normals; m.colors = cols; m.triangles = src.triangles;
+            m.RecalculateBounds();
+            return m;
         }
 
         static void ConfigureMobile()

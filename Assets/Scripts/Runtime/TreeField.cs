@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Wilds
+{
+    /// <summary>
+    /// Draws thousands of pines and saplings with GPU instancing, in three real-3D levels of detail:
+    /// near the player each pine is a pooled GameObject (full LOD0 mesh, collider, ResourceNode: it can be felled);
+    /// to lod1Radius the ~350-triangle mesh; to farRadius the low 3D crown. Chunks outside the view frustum are skipped.
+    /// </summary>
+    public class TreeField : MonoBehaviour
+    {
+        [Serializable]
+        public class Kind
+        {
+            public string name;
+            public Mesh lod1;                 // medium mesh (or the only mesh of a sapling)
+            public Material[] lod1Materials;  // one per submesh
+            public Mesh lod2;                 // far mesh (null = not drawn beyond lod1Radius / maxDistance)
+            public Material[] lod2Materials;  // one per submesh
+            public GameObject nearPrefab;     // pooled, choppable stand-in (null = never proxied)
+            public float maxDistance = 0;     // >0 overrides the medium radius for this kind (saplings)
+        }
+
+        public TreeFieldData data;
+        public Kind[] kinds;
+        public Transform player;
+        public Camera viewCamera;
+        public float nearRadius = 32f;
+        public float lod1Radius = 90f;
+        public float farRadius = 450f;
+        public float chunkSize = 64f;
+
+        Matrix4x4[] matrices;
+        bool[] felled;
+        readonly Dictionary<int, GameObject> proxies = new Dictionary<int, GameObject>();
+        Stack<GameObject>[] pools;
+        List<int>[,] chunks;
+        Bounds[,] chunkBounds;
+        int cw, ch;
+        Vector2 origin;
+        List<Matrix4x4>[] l1, l2;
+        readonly Plane[] planes = new Plane[6];
+        readonly List<int> release = new List<int>();
+        static readonly Bounds WorldBounds = new Bounds(new Vector3(350, 100, 350), new Vector3(2000, 600, 2000));
+
+        public int VisibleMedium { get; private set; }
+        public int VisibleFar { get; private set; }
+        public int ProxyCount => proxies.Count;
+        public int FelledCount { get; private set; }
+
+        void Awake()
+        {
+            int n = data.positions.Length;
+            matrices = new Matrix4x4[n];
+            felled = new bool[n];
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
+            for (int i = 0; i < n; i++)
+            {
+                var p = data.positions[i];
+                matrices[i] = Matrix4x4.TRS(p, Quaternion.Euler(0, data.yaw[i], 0), Vector3.one * data.scale[i]);
+                min = Vector2.Min(min, new Vector2(p.x, p.z)); max = Vector2.Max(max, new Vector2(p.x, p.z));
+            }
+            origin = min;
+            cw = Mathf.Max(1, Mathf.CeilToInt((max.x - min.x) / chunkSize) + 1);
+            ch = Mathf.Max(1, Mathf.CeilToInt((max.y - min.y) / chunkSize) + 1);
+            chunks = new List<int>[cw, ch];
+            chunkBounds = new Bounds[cw, ch];
+            for (int x = 0; x < cw; x++) for (int z = 0; z < ch; z++) chunks[x, z] = new List<int>();
+            var hasBounds = new bool[cw, ch];
+            for (int i = 0; i < n; i++)
+            {
+                var p = data.positions[i];
+                int cx = (int)((p.x - origin.x) / chunkSize), cz = (int)((p.z - origin.y) / chunkSize);
+                chunks[cx, cz].Add(i);
+                // a tree is up to ~26 m tall and ~11 m wide
+                var b = new Bounds(p + Vector3.up * 13f * data.scale[i], new Vector3(11, 26, 11) * data.scale[i]);
+                if (hasBounds[cx, cz]) chunkBounds[cx, cz].Encapsulate(b); else { chunkBounds[cx, cz] = b; hasBounds[cx, cz] = true; }
+            }
+            pools = new Stack<GameObject>[kinds.Length];
+            l1 = new List<Matrix4x4>[kinds.Length];
+            l2 = new List<Matrix4x4>[kinds.Length];
+            for (int k = 0; k < kinds.Length; k++) { pools[k] = new Stack<GameObject>(); l1[k] = new List<Matrix4x4>(512); l2[k] = new List<Matrix4x4>(1024); }
+            if (viewCamera == null) viewCamera = Camera.main;
+        }
+
+        void LateUpdate()
+        {
+            UpdateProxies();
+            BuildLists();
+            Draw();
+        }
+
+        void UpdateProxies()
+        {
+            if (player == null) return;
+            Vector3 pp = player.position;
+            float keep = (nearRadius + 4f) * (nearRadius + 4f), want = nearRadius * nearRadius;
+
+            release.Clear();
+            foreach (var kv in proxies)
+            {
+                if (kv.Value == null) { felled[kv.Key] = true; FelledCount++; release.Add(kv.Key); continue; } // chopped down
+                if ((data.positions[kv.Key] - pp).sqrMagnitude > keep)
+                {
+                    kv.Value.SetActive(false);
+                    pools[data.kind[kv.Key]].Push(kv.Value);
+                    release.Add(kv.Key);
+                }
+            }
+            foreach (var i in release) proxies.Remove(i);
+
+            ForChunksAround(pp, nearRadius, i =>
+            {
+                var k = kinds[data.kind[i]];
+                if (k.nearPrefab == null || felled[i] || proxies.ContainsKey(i)) return;
+                if ((data.positions[i] - pp).sqrMagnitude > want) return;
+                var pool = pools[data.kind[i]];
+                GameObject go = pool.Count > 0 ? pool.Pop() : null;
+                if (go == null) { go = Instantiate(k.nearPrefab, transform); go.SetActive(false); }
+                go.transform.SetPositionAndRotation(data.positions[i], Quaternion.Euler(0, data.yaw[i], 0));
+                go.transform.localScale = Vector3.one * data.scale[i];
+                go.SetActive(true);
+                proxies[i] = go;
+            });
+        }
+
+        void ForChunksAround(Vector3 p, float r, Action<int> f)
+        {
+            int x0 = Mathf.Clamp((int)((p.x - r - origin.x) / chunkSize), 0, cw - 1), x1 = Mathf.Clamp((int)((p.x + r - origin.x) / chunkSize), 0, cw - 1);
+            int z0 = Mathf.Clamp((int)((p.z - r - origin.y) / chunkSize), 0, ch - 1), z1 = Mathf.Clamp((int)((p.z + r - origin.y) / chunkSize), 0, ch - 1);
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) foreach (var i in chunks[x, z]) f(i);
+        }
+
+        void BuildLists()
+        {
+            for (int k = 0; k < kinds.Length; k++) { l1[k].Clear(); l2[k].Clear(); }
+            if (viewCamera == null) return;
+            Vector3 c = viewCamera.transform.position;
+            GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
+            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius;
+            for (int x = 0; x < cw; x++)
+                for (int z = 0; z < ch; z++)
+                {
+                    var list = chunks[x, z];
+                    if (list.Count == 0) continue;
+                    var b = chunkBounds[x, z];
+                    if (b.SqrDistance(c) > far2 || !GeometryUtility.TestPlanesAABB(planes, b)) continue;
+                    foreach (var i in list)
+                    {
+                        if (felled[i] || proxies.ContainsKey(i)) continue;
+                        int kind = data.kind[i];
+                        var k = kinds[kind];
+                        float d2 = (data.positions[i] - c).sqrMagnitude;
+                        float m2 = k.maxDistance > 0 ? k.maxDistance * k.maxDistance : mid2;
+                        if (d2 < m2) l1[kind].Add(matrices[i]);
+                        else if (k.lod2 != null && d2 < far2) l2[kind].Add(matrices[i]);
+                    }
+                }
+        }
+
+        void Draw()
+        {
+            int mid = 0, far = 0;
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                var kind = kinds[k];
+                if (kind.lod1 != null && l1[k].Count > 0)
+                    for (int s = 0; s < kind.lod1.subMeshCount && s < kind.lod1Materials.Length; s++)
+                        DrawBatched(kind.lod1, s, kind.lod1Materials[s], l1[k]);
+                if (kind.lod2 != null && l2[k].Count > 0)
+                    for (int s = 0; s < kind.lod2.subMeshCount && s < kind.lod2Materials.Length; s++)
+                        DrawBatched(kind.lod2, s, kind.lod2Materials[s], l2[k]);
+                mid += l1[k].Count; far += l2[k].Count;
+            }
+            VisibleMedium = mid; VisibleFar = far;
+        }
+
+        static void DrawBatched(Mesh mesh, int submesh, Material mat, List<Matrix4x4> list)
+        {
+            var rp = new RenderParams(mat) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true };
+            for (int start = 0; start < list.Count; start += 1023)
+                Graphics.RenderMeshInstanced(rp, mesh, submesh, list, Mathf.Min(1023, list.Count - start), start);
+        }
+    }
+}

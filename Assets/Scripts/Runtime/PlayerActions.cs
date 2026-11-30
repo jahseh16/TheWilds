@@ -10,6 +10,7 @@ namespace Wilds
         public Inventory inventory;
         public float hitCooldown = 0.45f;
         public event Action<string> Message;
+        public event Action Swung;
         float nextHit;
 
         void Update()
@@ -20,6 +21,7 @@ namespace Wilds
 
         void DoHit()
         {
+            Swung?.Invoke();
             Vector3 c = transform.position + transform.forward * 1.1f + Vector3.up;
             var cols = Physics.OverlapSphere(c, 1.6f, ~0, QueryTriggerInteraction.Ignore);
             ResourceNode best = null; float bd = float.MaxValue;

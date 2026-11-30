@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace Wilds
 {
@@ -9,13 +10,27 @@ namespace Wilds
         public RectTransform knob;
         public float radius = 110f;
         RectTransform rt;
+        bool held;
 
         void Awake() { rt = (RectTransform)transform; }
 
-        public void OnPointerDown(PointerEventData e) { OnDrag(e); }
+        public void OnPointerDown(PointerEventData e) { held = true; OnDrag(e); }
+
+        // Safety net for a lost "pointer up" (focus change, OS gesture, editor quirks): if nothing is pressing the screen
+        // any more, the stick goes back to the centre.
+        void Update()
+        {
+            if (!held) return;
+            bool pressing = Mouse.current != null && Mouse.current.leftButton.isPressed;
+            var ts = Touchscreen.current;
+            if (!pressing && ts != null)
+                foreach (var t in ts.touches) if (t.press.isPressed) { pressing = true; break; }
+            if (!pressing) ResetStick();
+        }
 
         public void OnDrag(PointerEventData e)
         {
+            if (!held) return;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, e.position, e.pressEventCamera, out var local);
             Vector2 v = Vector2.ClampMagnitude(local, radius);
             knob.anchoredPosition = v;
@@ -26,6 +41,7 @@ namespace Wilds
 
         void ResetStick()
         {
+            held = false;
             if (knob != null) knob.anchoredPosition = Vector2.zero;
             if (input != null) input.UiMove = Vector2.zero;
         }

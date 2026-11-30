@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: rock
   m_DiffuseTexture: {fileID: 2800000, guid: d66ddee7d7a9ba727947e963d7badc8a, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 7be5388b8a34083c38fad76023a7e23c, type: 3}
-  m_MaskMapTexture: {fileID: 0}
+  m_MaskMapTexture: {fileID: 2800000, guid: c96d27ed99f7a0369a46073795669722, type: 3}
   m_TileSize: {x: 6, y: 6}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}

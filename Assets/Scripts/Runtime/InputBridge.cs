@@ -11,12 +11,15 @@ namespace Wilds
         public Vector2 LookDelta { get; private set; }
         public Vector2 UiMove;
         public Vector2 UiLook;
-        bool hit, pickup;
+        bool hit, pickup, jump;
+        public bool Run { get; private set; }
 
         public void RequestHit() { hit = true; }
         public void RequestPickup() { pickup = true; }
         public bool ConsumeHit() { bool v = hit; hit = false; return v; }
         public bool ConsumePickup() { bool v = pickup; pickup = false; return v; }
+        public void RequestJump() { jump = true; }
+        public bool ConsumeJump() { bool v = jump; jump = false; return v; }
 
         void Update()
         {
@@ -35,7 +38,10 @@ namespace Wilds
                 if (k != Vector2.zero) move = k.normalized;
                 if (kb.fKey.wasPressedThisFrame) hit = true;
                 if (kb.eKey.wasPressedThisFrame) pickup = true;
+                if (kb.spaceKey.wasPressedThisFrame) jump = true;
+                Run = kb.leftShiftKey.isPressed;
             }
+            else Run = false;
             var mouse = Mouse.current;
             if (mouse != null && mouse.rightButton.isPressed) look += mouse.delta.ReadValue() * 0.1f;
 

@@ -14,7 +14,11 @@ namespace Wilds
         bool dying;
         Vector3 baseScale;
 
-        void Awake() { hp = hitsToBreak; baseScale = transform.localScale; }
+        void OnEnable()
+        {
+            hp = hitsToBreak; dying = false; baseScale = transform.localScale;
+            foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = true;
+        }
 
         public void Hit()
         {

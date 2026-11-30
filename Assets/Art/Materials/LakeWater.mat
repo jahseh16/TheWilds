@@ -23,19 +23,23 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
-    - _ShoreMask:
-        m_Texture: {fileID: 2800000, guid: ecc609531d3faf6f6bb30c53ff119629, type: 3}
+    - _ShoreMap:
+        m_Texture: {fileID: 2800000, guid: 19f011bc0b963fa90b70db249d2710a2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _SpecPower: 80
-    - _WaveScale: 1
-    - _WaveSpeed: 0.7
+    - _Absorption: 0.62
+    - _Calm: 1
+    - _DepthRange: 16
+    - _Detail: 1
     m_Colors:
-    - _DeepColor: {r: 0.04, g: 0.21999997, b: 0.41999996, a: 0.92}
-    - _FoamColor: {r: 0.95, g: 0.97999996, b: 1, a: 1}
-    - _MaskRect: {r: 104, g: 94, b: 68, a: 68}
-    - _ShallowColor: {r: 0.27999997, g: 0.78, b: 0.74, a: 0.45}
+    - _DeepColor: {r: 0.012, g: 0.085, b: 0.165, a: 1}
+    - _FoamColor: {r: 0.86, g: 0.9, b: 0.91, a: 1}
+    - _LakeDeep: {r: 0.02, g: 0.035, b: 0.03, a: 1}
+    - _LakeShallow: {r: 0.14, g: 0.17, b: 0.11, a: 1}
+    - _ShallowColor: {r: 0.09, g: 0.5, b: 0.52, a: 1}
+    - _ShoreRect: {r: 260, g: 205, b: 0.0125, a: 0.0125}
+    - _SkyColor: {r: 0.45, g: 0.65, b: 0.85, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
