@@ -29,7 +29,8 @@ namespace Wilds
             float target = (mag > 0.8f || input.Run) ? runSpeed : walkSpeed;
             Vector3 vel = dir * target;
             if (cc.isGrounded && vy < 0f) vy = -2f;
-            if (cc.isGrounded && input.ConsumeJump()) vy = jumpSpeed;
+            bool wantJump = input.ConsumeJump();   // always consumed so a press in mid-air is not queued
+            if (cc.isGrounded && wantJump) vy = jumpSpeed;
             vy -= 20f * Time.deltaTime;
             var before = transform.position;
             cc.Move((vel + Vector3.up * vy) * Time.deltaTime);

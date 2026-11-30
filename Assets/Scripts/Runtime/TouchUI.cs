@@ -115,6 +115,7 @@ namespace Wilds
             var ag = (RectTransform)actionGroup.transform; ag.SetParent(root, false);
             Stretch(ag);
             Button(ag, "Golpear", "GOLPEAR", new Vector2(1, 0), new Vector2(-170, 190), new Vector2(240, 240), new Color(0.80f, 0.40f, 0.20f, 0.85f), 34, () => input.RequestHit());
+            Button(ag, "Saltar", "SALTAR", new Vector2(1, 0), new Vector2(-440, 330), new Vector2(190, 190), new Color(0.35f, 0.50f, 0.78f, 0.85f), 28, () => input.RequestJump());
             Button(ag, "Recoger", "RECOGER", new Vector2(1, 0), new Vector2(-440, 120), new Vector2(190, 190), new Color(0.35f, 0.62f, 0.35f, 0.85f), 28, () => input.RequestPickup());
             Button(ag, "Construir", "CONSTRUIR", new Vector2(1, 1), new Vector2(-150, -70), new Vector2(260, 90), new Color(0.30f, 0.45f, 0.70f, 0.85f), 30, () => buildMenu.SetActive(!buildMenu.activeSelf));
 
