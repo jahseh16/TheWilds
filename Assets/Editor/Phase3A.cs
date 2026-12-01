@@ -234,7 +234,10 @@ namespace Wilds.EditorTools
         {
             string path = Mats + "/TerrainForest.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")); AssetDatabase.CreateAsset(m, path); }
+            if (m == null) { m = new Material(Shader.Find("Wilds/Terrain Lit")); AssetDatabase.CreateAsset(m, path); }
+            // Wilds/Terrain Lit = URP Terrain Lit with the shared final look (height fog + ACES); same properties and samplers
+            var wildsTerrain = Shader.Find("Wilds/Terrain Lit");
+            if (wildsTerrain != null && m.shader != wildsTerrain) m.shader = wildsTerrain;
             m.SetFloat("_EnableHeightBlend", 1f); m.SetFloat("_HeightTransition", 0.35f); m.EnableKeyword("_TERRAIN_BLEND_HEIGHT");
             // the per-pixel normal must stay on: without it the instanced terrain got no ambient light (black in shade)
             m.SetFloat("_EnableInstancedPerPixelNormal", 1f); m.EnableKeyword("_TERRAIN_INSTANCED_PERPIXEL_NORMAL");
@@ -413,6 +416,83 @@ namespace Wilds.EditorTools
             for (int i = 0; i < bladeCount; i++) Blade(blades[(int)(rnd.Next() * blades.Count) % blades.Count], true, height * rnd.Range(0.6f, 1.05f), rnd.Range(0.045f, 0.07f), rnd.Range(0.10f, 0.55f));
             for (int i = 0; i < stalkCount && stalks != null && stalks.Count > 0; i++) Blade(stalks[(int)(rnd.Next() * stalks.Count) % stalks.Count], false, height * rnd.Range(0.95f, 1.35f), 0.10f, rnd.Range(0.05f, 0.30f));
             return g.ToMesh(name);
+        }
+
+        /// <summary>
+        /// Solid grass: the same tufts as GrassTuft (same seeds, counts, lean and curl), but each blade is a tapered solid
+        /// blade - full width at the root, narrower half way, a point at the tip - so its outline comes from the geometry and
+        /// not from an alpha test. The colour is the opaque centre of the same real CC0 blade scan (dark root, light tip). No
+        /// discard anywhere: the GPU rejects hidden blades before shading them. The tangent holds the blade's half-width side
+        /// vector (w = which edge) so the shader can widen far blades and keep them from shimmering below a pixel.
+        /// </summary>
+        static Mesh SolidGrassTuft(string name, List<Rect4> blades, List<Rect4> stalks, int bladeCount, int stalkCount, float height, int seed, float spread = 0.16f)
+        {
+            var g = new MeshGeo(1); var rnd = new Rng(seed);
+            void Blade(Rect4 r, bool alongU, float len, float width, float lean)
+            {
+                float yaw = rnd.Next() * 6.283f, rootR = spread * Mathf.Sqrt(rnd.Next());
+                var outDir = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
+                var side = new Vector3(-outDir.z, 0, outDir.x);
+                side = Quaternion.AngleAxis(rnd.Range(-35f, 35f), Vector3.up) * side;
+                var root = outDir * rootR;
+                float curl = rnd.Range(0.10f, 0.35f);
+                var nrm = Vector3.Lerp(outDir, Vector3.up, 0.8f);
+                // the visible blade is ~55 % of the card width; the colour is read from the middle 30 % (always opaque)
+                float w0 = width * 0.55f;
+                float[] rowF = { 0f, 0.55f, 1f }, rowW = { 1f, 0.62f, 0f };
+                int first = g.Count;
+                for (int k = 0; k < 3; k++)
+                {
+                    float f = rowF[k], hw = w0 * 0.5f * rowW[k];
+                    var c = root + outDir * (Mathf.Sin(lean) * len * f + curl * len * f * f) + Vector3.up * (Mathf.Cos(lean) * len * f - curl * 0.5f * len * f * f);
+                    int sides = k == 2 ? 1 : 2;
+                    for (int s = 0; s < sides; s++)
+                    {
+                        float across = sides == 1 ? 0.5f : (s == 0 ? 0.35f : 0.65f);
+                        var p = c + side * (sides == 1 ? 0f : (s == 0 ? -hw : hw));
+                        Vector2 uv = alongU ? new Vector2(Mathf.Lerp(r.u0, r.u1, Mathf.Min(f, 0.97f)), Mathf.Lerp(r.v0, r.v1, across))
+                                            : new Vector2(Mathf.Lerp(r.u0, r.u1, across), Mathf.Lerp(r.v0, r.v1, Mathf.Min(f, 0.97f)));
+                        var tan = new Vector4(side.x * hw, side.y * hw, side.z * hw, sides == 1 ? 0f : (s == 0 ? -1f : 1f));
+                        g.Vtx(p, nrm, uv, Mathf.Lerp(0.45f, 1f, f), f * f, tan);
+                    }
+                }
+                // rows: [first, first+1] root, [first+2, first+3] middle, [first+4] tip
+                g.Tri(0, first, first + 2, first + 1); g.Tri(0, first + 1, first + 2, first + 3);
+                g.Tri(0, first + 2, first + 4, first + 3);
+            }
+            for (int i = 0; i < bladeCount; i++) Blade(blades[(int)(rnd.Next() * blades.Count) % blades.Count], true, height * rnd.Range(0.6f, 1.05f), rnd.Range(0.045f, 0.07f), rnd.Range(0.10f, 0.55f));
+            for (int i = 0; i < stalkCount && stalks != null && stalks.Count > 0; i++) Blade(stalks[(int)(rnd.Next() * stalks.Count) % stalks.Count], false, height * rnd.Range(0.95f, 1.35f), 0.05f, rnd.Range(0.05f, 0.30f));
+            return g.ToMesh(name);
+        }
+
+        /// <summary>A grass material switched to solid blades: no alpha test, widened with distance.</summary>
+        static Material Solid(Material m)
+        {
+            m.SetFloat("_Cutoff", 0f); m.EnableKeyword("_WILDS_SOLID"); m.SetFloat("_GrassWiden", 0.025f);
+            m.renderQueue = (int)RenderQueue.Geometry;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>
+        /// Regenerates only the three grass tufts as solid blades (same assets, same scatter) and their materials. Optional:
+        /// not applied yet (not measured on the device, and up close the solid blades look flatter than the scanned cards).
+        /// </summary>
+        [MenuItem("Wilds/Solid grass blades (no alpha test)")]
+        public static void SolidGrass()
+        {
+            string gj = CC0 + "/Foliage/GrassAtlas_rects.json";
+            var olive = Rects(gj, "olive"); var dry = Rects(gj, "dry"); var stalk = Rects(gj, "stalk");
+            Save(SolidGrassTuft("Tuft_GrassOlive", olive, null, 30, 0, 0.55f, 11, 0.26f));
+            Save(SolidGrassTuft("Tuft_GrassOlive2", olive, dry, 22, 0, 0.42f, 23, 0.22f));
+            Save(SolidGrassTuft("Tuft_GrassDry", dry, stalk, 16, 6, 0.55f, 37, 0.22f));
+            foreach (var n in new[] { "Floor_Grass", "Floor_DryGrass" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(Mats + "/" + n + ".mat");
+                if (m != null) Solid(m);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("Wilds: grass tufts rebuilt as solid blades");
         }
 
         /// <summary>A patch of real fallen leaves (ambientCG leaf scans) lying flat, overlapping, a few tilted up.</summary>
@@ -625,17 +705,36 @@ namespace Wilds.EditorTools
             return res;
         }
 
+        // Opaque bark on Wilds/Vegetation (not URP Simple Lit): the logs and stumps get the same final look as the rest of the
+        // forest (height fog + ACES, WildsGrade.hlsl), the depth prepass and the campfire light. No wind, no alpha test.
         static Material DebrisMat(string name, Texture diff, Texture nor)
         {
             string p = Mats + "/" + name + ".mat";
+            var veg = Shader.Find("Wilds/Vegetation");
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Simple Lit")); AssetDatabase.CreateAsset(m, p); }
+            if (m == null) { m = new Material(veg); AssetDatabase.CreateAsset(m, p); }
+            if (m.shader != veg) m.shader = veg;
             m.SetTexture("_BaseMap", diff); m.SetColor("_BaseColor", Color.white);
-            m.SetTexture("_BumpMap", nor); m.EnableKeyword("_NORMALMAP");
-            m.SetFloat("_Smoothness", 0.12f); m.SetColor("_SpecColor", new Color(0.08f, 0.08f, 0.08f));
+            m.SetTexture("_BumpMap", nor); m.SetFloat("_UseNormalMap", 1f); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f);
+            m.SetFloat("_Cutoff", 0f); m.SetFloat("_Wind", 0f); m.SetFloat("_Cull", 2f); m.SetFloat("_FlipBackNormals", 1f);
+            m.SetFloat("_AOStrength", 0f); m.SetFloat("_TransStrength", 0f); m.SetFloat("_TintVar", 0f);
+            m.SetVector("_LodIn", Vector4.zero); m.SetVector("_LodOut", Vector4.zero); m.SetFloat("_FadeStart", 0f); m.SetFloat("_FadeEnd", 0f);
+            m.renderQueue = 2000;
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        /// <summary>Moves the existing log and stump materials onto Wilds/Vegetation, keeping their CC0 textures.</summary>
+        public static void DebrisToWildsShader()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("Debris_ t:Material", new[] { Mats }))
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (m == null) continue;
+                DebrisMat(m.name, m.GetTexture("_BaseMap"), m.GetTexture("_BumpMap"));
+            }
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>

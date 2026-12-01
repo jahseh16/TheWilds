@@ -16,7 +16,7 @@ Shader "Wilds/VertexColorLit"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "WildsFire.hlsl"
+            #include "WildsGrade.hlsl"
             CBUFFER_START(UnityPerMaterial) half4 _Tint; CBUFFER_END
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; half fog : TEXCOORD2; };
@@ -29,10 +29,24 @@ Shader "Wilds/VertexColorLit"
             {
                 half3 n = normalize(i.normalWS);
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half3 light = l.color * saturate(dot(n, l.direction)) * l.shadowAttenuation + SampleSH(n);
+                half3 light = l.color * saturate(dot(n, l.direction)) * l.shadowAttenuation + WildsAmbient(n);
                 light += WildsFire(i.positionWS, n);                       // campfire
-                return half4(MixFog(i.color.rgb * light, i.fog), 1);
+                return half4(WildsGrade(MixFog(i.color.rgb * light, i.fog), WildsHeightFog(i.positionWS)), 1);
             }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct A { float4 positionOS : POSITION; };
+            float4 vert(A i) : SV_POSITION { return TransformWorldToHClip(TransformObjectToWorld(i.positionOS.xyz)); }
+            half frag(float4 positionCS : SV_POSITION) : SV_Target { return positionCS.z; }
             ENDHLSL
         }
         Pass

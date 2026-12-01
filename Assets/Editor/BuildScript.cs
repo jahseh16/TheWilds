@@ -7,7 +7,7 @@ namespace Wilds.EditorTools
 {
     public static class BuildScript
     {
-        const string ApkPath = "Builds/TheWilds_v0.4.apk";
+        const string ApkPath = "Builds/TheWilds_v0.5.apk";
 
         // unity -batchmode -quit -executeMethod Wilds.EditorTools.BuildScript.BuildAndroid
         public static void BuildAndroid()

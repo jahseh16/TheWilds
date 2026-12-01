@@ -17,8 +17,9 @@ namespace Wilds
         // see-through (a complementary dither of two different alpha-card sets is).
         public const float NearStart = 31f, NearMid = 32.5f, NearEnd = 34f;
         // LOD1 -> LOD2: a hard switch. Two alpha-tested foliage LODs dithered against each other read as see-through ghosts,
-        // and Unity's mobile guidance is to avoid LOD cross-fade on low-end GPUs anyway.
-        public const float FarStart = 96f, FarEnd = 96f;
+        // and Unity's mobile guidance is to avoid LOD cross-fade on low-end GPUs anyway. Measured on an Adreno 610: the
+        // ~1000-triangle LOD1 out to 96 m was a quarter of the frame; at 55 m a tree is a few dozen pixels wide.
+        public const float FarStart = 55f, FarEnd = 55f;
         public const float SaplingFade = 6f;                   // saplings and bushes fade out over the last 6 m of their range
     }
 
@@ -28,10 +29,13 @@ namespace Wilds
     ///    filled before the first frame and objects are only re-activated, never instantiated while walking; at most a few are
     ///    switched on per frame (the nearest first; the urgent ones are never delayed);
     ///  - to lod1Radius the ~600-1000-triangle mesh, to farRadius the ~150-triangle crown masses.
-    /// The LOD classification of each 64 m chunk is cached and refreshed for one chunk in sliceFrames per frame (time slicing);
-    /// the frustum test runs every frame, so turning the camera never shows a late chunk. Nothing is allocated per frame.
+    /// The LOD classification of each 64 m chunk is cached and refreshed for one chunk in sliceFrames per frame (time slicing),
+    /// together with a terrain line-of-sight test (a chunk hidden behind a hill is not drawn). The frustum test runs every
+    /// frame and per tree (a bounding sphere against the six planes), so nothing behind the camera is drawn and turning the
+    /// camera never shows a late tree. Nothing is allocated per frame.
     /// Shadows: a near tree casts its shadow from a cheaper mesh (its LOD1, a child renderer in "shadows only" mode) and only
-    /// when that shadow can reach the view; trees from NearStart to the shadow distance cast shadows from their LOD2 masses.
+    /// when that shadow can reach the view; trees from NearStart to the end of LOD1 (within the shadow distance) cast shadows
+    /// from their LOD2 masses, again only when the shadow can reach the view. Far (LOD2) trees cast none.
     /// </summary>
     // Runs after the camera rig (default order 0) in LateUpdate: the LOD lists, the proxies and the frustum test all use the
     // camera position of THIS frame, the same one the shader's dither bands see - never last frame's.
@@ -62,7 +66,10 @@ namespace Wilds
         public int prewarmPerKind = 32;               // near objects created up front per kind (the pool still grows if needed)
         public int activationsPerFrame = 4;           // non-urgent proxies switched on per frame
         public int sliceFrames = 4;                   // the LOD classification of every chunk is refreshed every N frames
-        public bool mediumShadows = true;             // trees between NearStart and the shadow distance cast LOD2 shadows
+        public bool mediumShadows = true;             // trees between NearStart and the end of LOD1 cast LOD2-mesh shadows
+        public bool drawMedium = true, drawFar = true;   // measurement switches (PerfProbe): LOD1 / LOD2 on or off
+        public bool terrainOcclusion = true;          // chunks behind hills (terrain line of sight) are not drawn
+        public float occlusionFrom = 60f;             // only chunks farther than this are tested (near ones always draw)
 
         class Proxy { public GameObject go; public Renderer shadow; public int kind; }
 
@@ -75,8 +82,13 @@ namespace Wilds
         Bounds[] kindBounds;
         int cw, ch;
         Vector2 origin;
-        // per chunk, per kind: cached LOD lists (refreshed in time slices)
-        List<Matrix4x4>[,][] c1, c2, cs;
+        // per chunk, per kind: cached LOD lists of tree indices (refreshed in time slices)
+        List<int>[,][] c1, c2, cs;
+        bool[,] hidden;                               // chunk behind the terrain (refreshed with its slice)
+        Vector4[] spheres;                            // per tree: bounding sphere (xyz centre, w radius)
+        float[] heights;                              // per tree: crown top above the root (shadow length)
+        readonly Vector4[] fp = new Vector4[6];       // frustum planes as (normal, distance)
+        float[] terrainH; int terrainRes; Vector3 terrainPos, terrainSize;
         List<Matrix4x4>[] l1, l2, ls;
         readonly Plane[] planes = new Plane[6];
         readonly List<int> release = new List<int>();
@@ -92,6 +104,7 @@ namespace Wilds
         public int NearShadowsOn { get; private set; }
         public int ProxyCount => proxies.Count;
         public int FelledCount { get; private set; }
+        public bool IsFelled(int i) => felled != null && i >= 0 && i < felled.Length && felled[i];
 
         void Awake()
         {
@@ -110,17 +123,26 @@ namespace Wilds
             ch = Mathf.Max(1, Mathf.CeilToInt((max.y - min.y) / chunkSize) + 1);
             chunks = new List<int>[cw, ch];
             chunkBounds = new Bounds[cw, ch];
-            c1 = new List<Matrix4x4>[cw, ch][]; c2 = new List<Matrix4x4>[cw, ch][]; cs = new List<Matrix4x4>[cw, ch][];
+            c1 = new List<int>[cw, ch][]; c2 = new List<int>[cw, ch][]; cs = new List<int>[cw, ch][];
+            hidden = new bool[cw, ch];
             for (int x = 0; x < cw; x++)
                 for (int z = 0; z < ch; z++)
                 {
                     chunks[x, z] = new List<int>();
-                    c1[x, z] = new List<Matrix4x4>[kinds.Length]; c2[x, z] = new List<Matrix4x4>[kinds.Length]; cs[x, z] = new List<Matrix4x4>[kinds.Length];
-                    for (int k = 0; k < kinds.Length; k++) { c1[x, z][k] = new List<Matrix4x4>(); c2[x, z][k] = new List<Matrix4x4>(); cs[x, z][k] = new List<Matrix4x4>(); }
+                    c1[x, z] = new List<int>[kinds.Length]; c2[x, z] = new List<int>[kinds.Length]; cs[x, z] = new List<int>[kinds.Length];
+                    for (int k = 0; k < kinds.Length; k++) { c1[x, z][k] = new List<int>(); c2[x, z][k] = new List<int>(); cs[x, z][k] = new List<int>(); }
                 }
             var hasBounds = new bool[cw, ch];
             kindBounds = new Bounds[kinds.Length];
             for (int k = 0; k < kinds.Length; k++) kindBounds[k] = KindBounds(kinds[k]);
+            spheres = new Vector4[n]; heights = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                var tb = TreeBounds(i, 0.5f);
+                spheres[i] = new Vector4(tb.center.x, tb.center.y, tb.center.z, tb.extents.magnitude);
+                heights[i] = tb.max.y - data.positions[i].y;
+            }
+            CacheTerrain();
             for (int i = 0; i < n; i++)
             {
                 var p = data.positions[i];
@@ -144,6 +166,78 @@ namespace Wilds
                 // pre-warm: the near objects a walk needs exist before the first frame (no Instantiate while playing)
                 for (int j = 0; j < prewarmPerKind; j++) pools[k].Push(NewProxy(k));
             }
+        }
+
+        /// <summary>Copy of the terrain heights (read only: the heightmap is never written) for the line-of-sight test.</summary>
+        void CacheTerrain()
+        {
+            var t = Terrain.activeTerrain;
+            if (t == null || t.terrainData == null) return;
+            var td = t.terrainData;
+            terrainRes = td.heightmapResolution;
+            var h = td.GetHeights(0, 0, terrainRes, terrainRes);
+            terrainH = new float[terrainRes * terrainRes];
+            for (int z = 0; z < terrainRes; z++)
+                for (int x = 0; x < terrainRes; x++) terrainH[x + z * terrainRes] = h[z, x] * td.size.y;
+            terrainPos = t.transform.position; terrainSize = td.size;
+        }
+
+        float TerrainHeight(float wx, float wz)
+        {
+            float fx = (wx - terrainPos.x) / terrainSize.x * (terrainRes - 1), fz = (wz - terrainPos.z) / terrainSize.z * (terrainRes - 1);
+            int x = Mathf.Clamp((int)(fx + 0.5f), 0, terrainRes - 1), z = Mathf.Clamp((int)(fz + 0.5f), 0, terrainRes - 1);
+            return terrainH[x + z * terrainRes] + terrainPos.y;
+        }
+
+        /// <summary>True when the ground blocks every line from the eye to the top of the chunk (its centre and four corners).
+        /// Conservative: the lines aim at the top of the tallest crown and the ground must rise 1 m above a line to block it.</summary>
+        bool BehindTerrain(Vector3 eye, Bounds b)
+        {
+            if (terrainH == null) return false;
+            float top = b.max.y;
+            for (int t = 0; t < 5; t++)
+            {
+                Vector3 target = t == 0 ? new Vector3(b.center.x, top, b.center.z)
+                    : new Vector3((t & 1) == 0 ? b.min.x : b.max.x, top, (t & 2) == 0 ? b.min.z : b.max.z);
+                Vector3 d = target - eye;
+                float len = Mathf.Sqrt(d.x * d.x + d.z * d.z);
+                int steps = Mathf.Clamp((int)(len / 6f), 4, 80);
+                bool blocked = false;
+                for (int s = 1; s < steps; s++)
+                {
+                    float f = (float)s / steps;
+                    if (f * len < 3f) continue;                       // the ground under the camera
+                    Vector3 p = eye + d * f;
+                    if (TerrainHeight(p.x, p.z) > p.y + 1f) { blocked = true; break; }
+                }
+                if (!blocked) return false;
+            }
+            return true;
+        }
+
+        bool InView(int i)
+        {
+            var c = spheres[i];
+            for (int p = 0; p < 6; p++)
+            {
+                var pl = fp[p];
+                if (pl.x * c.x + pl.y * c.y + pl.z * c.z + pl.w < -c.w) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Can the tree or the shadow it throws (sun direction L, horizontal shadow reach per metre of height k) be seen?</summary>
+        bool ShadowInView(int i, Vector3 L, float k)
+        {
+            var c = spheres[i];
+            float len = heights[i] * k * 0.5f;
+            float cx = c.x + L.x * len, cz = c.z + L.z * len, r = c.w + len;
+            for (int p = 0; p < 6; p++)
+            {
+                var pl = fp[p];
+                if (pl.x * cx + pl.y * c.y + pl.z * cz + pl.w < -r) return false;
+            }
+            return true;
         }
 
         Proxy NewProxy(int k)
@@ -189,6 +283,7 @@ namespace Wilds
         {
             if (viewCamera == null || matrices == null) return;
             GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
+            for (int p = 0; p < 6; p++) fp[p] = new Vector4(planes[p].normal.x, planes[p].normal.y, planes[p].normal.z, planes[p].distance);
             UpdateProxies();
             RefreshSlices();
             BuildLists();
@@ -250,7 +345,7 @@ namespace Wilds
             // near shadows: only from trees whose shadow can fall inside the view
             var sun = RenderSettings.sun;
             Vector3 L = sun != null ? sun.transform.forward : Vector3.down;
-            bool sunUp = sun != null && sun.intensity > 0.01f;
+            bool sunUp = sun != null && sun.intensity > 0.01f && sun.shadows != LightShadows.None;
             int on = 0;
             foreach (var kv in proxies)
             {
@@ -280,10 +375,11 @@ namespace Wilds
         void RefreshSlices()
         {
             Vector3 c = viewCamera.transform.position;
-            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius, far0 = LodBands.FarStart * LodBands.FarStart;
+            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius, far0 = lod1Radius * lod1Radius;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            float sd = urp != null ? urp.shadowDistance : 60f;
+            float sd = Mathf.Min(urp != null ? urp.shadowDistance : 60f, lod1Radius);     // far (LOD2) trees cast no shadow
             float sh2 = mediumShadows ? sd * sd : 0f, near2 = LodBands.NearStart * LodBands.NearStart;
+            float occ2 = occlusionFrom * occlusionFrom;
             int slice = Mathf.Max(1, sliceFrames);
             for (int x = 0; x < cw; x++)
                 for (int z = 0; z < ch; z++)
@@ -292,7 +388,9 @@ namespace Wilds
                     var a1 = c1[x, z]; var a2 = c2[x, z]; var a3 = cs[x, z];
                     for (int k = 0; k < kinds.Length; k++) { a1[k].Clear(); a2[k].Clear(); a3[k].Clear(); }
                     var list = chunks[x, z];
+                    hidden[x, z] = false;
                     if (list.Count == 0 || chunkBounds[x, z].SqrDistance(c) > far2) continue;
+                    hidden[x, z] = terrainOcclusion && chunkBounds[x, z].SqrDistance(c) > occ2 && BehindTerrain(c, chunkBounds[x, z]);
                     for (int j = 0; j < list.Count; j++)
                     {
                         int i = list[j];
@@ -303,11 +401,11 @@ namespace Wilds
                         // medium LOD: from where the real object starts to fade out (even while its proxy is still alive) ...
                         float m2 = k.maxDistance > 0 ? k.maxDistance * k.maxDistance : mid2;
                         float in2 = k.nearPrefab != null ? near2 : 0f;
-                        if (d2 >= in2 && d2 < m2) a1[kind].Add(matrices[i]);
+                        if (d2 >= in2 && d2 < m2) a1[kind].Add(i);
                         // ... far LOD: from the start of the far band
-                        if (k.lod2 != null && d2 >= far0 && d2 < far2) a2[kind].Add(matrices[i]);
+                        if (k.lod2 != null && d2 >= far0 && d2 < far2) a2[kind].Add(i);
                         // medium-distance shadows (the near objects cast their own)
-                        if (k.nearPrefab != null && k.lod2 != null && d2 >= near2 && d2 < sh2) a3[kind].Add(matrices[i]);
+                        if (k.nearPrefab != null && k.lod2 != null && d2 >= near2 && d2 < sh2) a3[kind].Add(i);
                     }
                 }
         }
@@ -317,23 +415,36 @@ namespace Wilds
             for (int k = 0; k < kinds.Length; k++) { l1[k].Clear(); l2[k].Clear(); ls[k].Clear(); }
             var sun = RenderSettings.sun;
             Vector3 L = sun != null ? sun.transform.forward : Vector3.down;
-            bool shadows = mediumShadows && sun != null && sun.intensity > 0.01f;
+            bool shadows = mediumShadows && sun != null && sun.intensity > 0.01f && sun.shadows != LightShadows.None;
+            float reach = L.y < -0.05f ? 1f / Mathf.Max(0.25f, -L.y) : 0f;       // horizontal shadow length per metre of height
+            Vector3 Lh = new Vector3(L.x, 0f, L.z);
             for (int x = 0; x < cw; x++)
                 for (int z = 0; z < ch; z++)
                 {
                     if (chunks[x, z].Count == 0) continue;
                     var b = chunkBounds[x, z];
-                    bool visible = GeometryUtility.TestPlanesAABB(planes, b);
+                    bool visible = !hidden[x, z] && GeometryUtility.TestPlanesAABB(planes, b);
                     if (visible)
                     {
+                        // per tree: a chunk straddling the view edge does not draw its trees behind the camera
                         var a1 = c1[x, z]; var a2 = c2[x, z];
-                        for (int k = 0; k < kinds.Length; k++) { if (a1[k].Count > 0) l1[k].AddRange(a1[k]); if (a2[k].Count > 0) l2[k].AddRange(a2[k]); }
+                        for (int k = 0; k < kinds.Length; k++)
+                        {
+                            var s1 = a1[k]; var d1 = l1[k];
+                            for (int j = 0; j < s1.Count; j++) { int i = s1[j]; if (InView(i)) d1.Add(matrices[i]); }
+                            var s2 = a2[k]; var d2 = l2[k];
+                            for (int j = 0; j < s2.Count; j++) { int i = s2[j]; if (InView(i)) d2.Add(matrices[i]); }
+                        }
                     }
-                    // a chunk outside the view can still throw shadows into it
+                    // a tree outside the view can still throw its shadow into it; one whose shadow cannot reach the view casts none
                     if (shadows && (visible || GeometryUtility.TestPlanesAABB(planes, WithShadow(b, L))))
                     {
                         var a3 = cs[x, z];
-                        for (int k = 0; k < kinds.Length; k++) if (a3[k].Count > 0) ls[k].AddRange(a3[k]);
+                        for (int k = 0; k < kinds.Length; k++)
+                        {
+                            var s3 = a3[k]; var d3 = ls[k];
+                            for (int j = 0; j < s3.Count; j++) { int i = s3[j]; if (ShadowInView(i, Lh, reach)) d3.Add(matrices[i]); }
+                        }
                     }
                 }
         }
@@ -344,10 +455,10 @@ namespace Wilds
             for (int k = 0; k < kinds.Length; k++)
             {
                 var kind = kinds[k];
-                if (kind.lod1 != null && l1[k].Count > 0)
+                if (kind.lod1 != null && l1[k].Count > 0 && drawMedium)
                     for (int s = 0; s < kind.lod1.subMeshCount && s < kind.lod1Materials.Length; s++)
                         DrawBatched(kind.lod1, s, kind.lod1Materials[s], l1[k], ShadowCastingMode.Off);
-                if (kind.lod2 != null && l2[k].Count > 0)
+                if (kind.lod2 != null && l2[k].Count > 0 && drawFar)
                     for (int s = 0; s < kind.lod2.subMeshCount && s < kind.lod2Materials.Length; s++)
                         DrawBatched(kind.lod2, s, kind.lod2Materials[s], l2[k], ShadowCastingMode.Off);
                 if (kind.lod2 != null && ls[k].Count > 0)

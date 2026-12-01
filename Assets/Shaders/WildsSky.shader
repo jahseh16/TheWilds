@@ -29,6 +29,7 @@ Shader "Wilds/GradientSky"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "WildsGrade.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Zenith, _Horizon, _Ground, _SunColor, _GlowColor, _MoonColor;
                 float4 _SunDir, _MoonDir;
@@ -104,7 +105,7 @@ Shader "Wilds/GradientSky"
                     col += _MoonColor.rgb * pow(saturate(m), 140.0) * 0.13 * moonVis;           // halo
                     col = lerp(col, _MoonColor.rgb * shade * 1.15, disc * moonVis);
                 }
-                return half4(col, 1);
+                return half4(WildsTonemap(col), 1);
             }
             ENDHLSL
         }

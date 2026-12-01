@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace Wilds
+{
+    /// <summary>
+    /// Device-side cost breakdown, off unless the app is launched with the intent extra "wilds_probe":
+    ///   adb shell am start -n com.thewilds.survival/com.unity3d.player.UnityPlayerGameActivity -e wilds_probe "base;hard;hard+msaa1"
+    /// Each ';' separated step applies its '+' separated switches, waits for the frame time to settle, averages it over a few
+    /// seconds and writes a "WildsProbe" line to logcat (average, 95th percentile, what was drawn), then restores
+    /// everything. The value "1" runs the default list. Position switches: "dense" moves the survivor into the densest part
+    /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
+    /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
+    /// longer. Nothing changes for players.
+    /// </summary>
+    public class PerfProbe : MonoBehaviour
+    {
+        const string DefaultSteps = "base;rs0.75;msaa1;shadowsoff;hard;casc1;cover0;tree0;near0;nearsh0;terrain0;shafts0;ui0;empty;base";
+
+        public static void StartIfRequested(GameObject host)
+        {
+            if (Application.platform != RuntimePlatform.Android) return;
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var intent = activity.Call<AndroidJavaObject>("getIntent");
+                if (intent == null || !intent.Call<bool>("hasExtra", "wilds_probe")) return;
+                string s = intent.Call<string>("getStringExtra", "wilds_probe");
+                host.AddComponent<PerfProbe>().spec = string.IsNullOrEmpty(s) || s == "1" ? DefaultSteps : s;
+            }
+            catch (Exception e) { Debug.LogWarning("WildsProbe: intent not readable: " + e.Message); }
+        }
+
+        string spec;
+        UniversalRenderPipelineAsset asset;
+        Light sun; Terrain terrain; CoverField cover; TreeField trees; LightShafts shafts; Canvas[] canvases; Camera cam;
+        string[] steps; int step = -1; float t, acc; int frames;
+        float settle = 2f, window = 5f;
+        readonly float[] samples = new float[4096];
+        PlayerController player; CharacterController cc; CameraRig rig; InputBridge input; DynamicResolution dyn;
+        bool walking, turning;
+        readonly List<Action> undo = new List<Action>();
+
+        System.Collections.IEnumerator Start()
+        {
+            yield return new WaitForSeconds(8f);           // scene, pools and shaders warmed up
+            asset = (UniversalRenderPipelineAsset)QualitySettings.renderPipeline;
+            sun = RenderSettings.sun;
+            terrain = Terrain.activeTerrain;
+            cover = FindFirstObjectByType<CoverField>();
+            trees = FindFirstObjectByType<TreeField>();
+            shafts = FindFirstObjectByType<LightShafts>();
+            canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            cam = Camera.main;
+            player = FindFirstObjectByType<PlayerController>();
+            cc = player != null ? player.GetComponent<CharacterController>() : null;
+            rig = FindFirstObjectByType<CameraRig>();
+            input = FindFirstObjectByType<InputBridge>();
+            dyn = FindFirstObjectByType<DynamicResolution>();
+            if (dyn != null) dyn.enabled = false;           // fixed 100 % unless a step says "dyn"
+            steps = spec.Split(';');
+            Debug.Log($"WildsProbe: start {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} steps={steps.Length}");
+            Next();
+        }
+
+        void Apply(string tok)
+        {
+            float F(string p) => float.Parse(tok.Substring(p.Length), System.Globalization.CultureInfo.InvariantCulture);
+            if (tok == "base" || tok.Length == 0) return;
+            if (tok == "dense") { MoveToDenseForest(); return; }
+            if (tok == "walk") { walking = true; undo.Add(() => { walking = false; input.UiMove = Vector2.zero; }); return; }
+            if (tok == "turn") { turning = true; undo.Add(() => turning = false); return; }
+            if (tok == "long") { settle = 8f; window = 8f; undo.Add(() => { settle = 2f; window = 5f; }); return; }
+            if (tok == "lod1off") { trees.drawMedium = false; undo.Add(() => trees.drawMedium = true); return; }
+            if (tok == "lod2off") { trees.drawFar = false; undo.Add(() => trees.drawFar = true); return; }
+            if (tok == "prime0")
+            {
+                var r = asset.scriptableRenderer as UniversalRenderer;
+                var o = r.depthPrimingMode; r.depthPrimingMode = DepthPrimingMode.Disabled; undo.Add(() => r.depthPrimingMode = o); return;
+            }
+            if (tok == "sky0") { var o = cam.clearFlags; cam.clearFlags = CameraClearFlags.SolidColor; undo.Add(() => cam.clearFlags = o); return; }
+            if (tok == "water0")
+            {
+                foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                    if (r.sharedMaterial != null && r.sharedMaterial.shader.name.Contains("Water")) { var rr = r; rr.forceRenderingOff = true; undo.Add(() => rr.forceRenderingOff = false); }
+                return;
+            }
+            if (tok.StartsWith("basemap")) { float o = terrain.basemapDistance; terrain.basemapDistance = F("basemap"); undo.Add(() => terrain.basemapDistance = o); return; }
+            if (tok.StartsWith("pixerr")) { float o = terrain.heightmapPixelError; terrain.heightmapPixelError = F("pixerr"); undo.Add(() => terrain.heightmapPixelError = o); return; }
+            if (tok == "clip1") { HighQuality.DepthPrimedShading = false; undo.Add(() => HighQuality.DepthPrimedShading = true); return; }
+            if (tok == "trans0" || tok == "nmap0")
+            {
+                foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
+                {
+                    if (m == null || m.shader == null || m.shader.name != "Wilds/Vegetation") continue;
+                    var mm = m;
+                    if (tok == "trans0") { float o = mm.GetFloat("_TransStrength"); mm.SetFloat("_TransStrength", 0f); undo.Add(() => mm.SetFloat("_TransStrength", o)); }
+                    else if (mm.IsKeywordEnabled("_NORMALMAP")) { mm.DisableKeyword("_NORMALMAP"); undo.Add(() => mm.EnableKeyword("_NORMALMAP")); }
+                }
+                return;
+            }
+            if (tok == "covgrass0" || tok == "covleaf0" || tok == "covfern0" || tok == "covbush0")
+            {
+                // one group of ground cover off: grass / leaf litter / ferns / nettle, shrub, brush and weed
+                foreach (var k in cover.kinds)
+                {
+                    string n = k.name;
+                    bool hit = tok == "covgrass0" ? n.StartsWith("Grass") : tok == "covleaf0" ? n.StartsWith("Leaves") : tok == "covfern0" ? n.StartsWith("fern")
+                             : (n.StartsWith("nettle") || n.StartsWith("shrub") || n.StartsWith("brush") || n.StartsWith("weed"));
+                    if (!hit) continue;
+                    var kk = k; float o = kk.radius; kk.radius = 0f; undo.Add(() => kk.radius = o);
+                }
+                return;
+            }
+            if (tok == "near1")
+            {
+                // near trees drawn with their LOD1 mesh (the one their shadow already uses): the cost of LOD0's triangles
+                foreach (Transform p in trees.transform)
+                {
+                    var model = p.Find("Model"); var shadow = p.Find("Shadow");
+                    if (model == null || shadow == null) continue;
+                    var mf = model.GetComponent<MeshFilter>(); var sf = shadow.GetComponent<MeshFilter>();
+                    if (mf == null || sf == null) continue;
+                    var o = mf.sharedMesh; mf.sharedMesh = sf.sharedMesh; undo.Add(() => { if (mf != null) mf.sharedMesh = o; });
+                }
+                return;
+            }
+            if (tok == "mid2")
+            {
+                // trees of the LOD1 band drawn with their LOD2 crown mesh: the cost of LOD1's triangles and cards
+                foreach (var k in trees.kinds)
+                {
+                    if (k.lod1 == null || k.lod2 == null) continue;
+                    var kk = k; var m = k.lod1; var mats = k.lod1Materials;
+                    kk.lod1 = kk.lod2; kk.lod1Materials = kk.lod2Materials;
+                    undo.Add(() => { kk.lod1 = m; kk.lod1Materials = mats; });
+                }
+                return;
+            }
+            if (tok == "grade0") { TimeOfDay.GradeOff = true; undo.Add(() => TimeOfDay.GradeOff = false); return; }
+            if (tok == "fog0") { RenderSettings.fog = false; undo.Add(() => RenderSettings.fog = true); return; }
+            if (tok == "night" || tok == "noon")
+            {
+                var tod = FindFirstObjectByType<TimeOfDay>(); float o = tod.time; bool run = tod.running;
+                tod.running = false; tod.time = tok == "night" ? TimeOfDay.MomentTimes[4] : 0.5f; tod.Apply();
+                undo.Add(() => { tod.time = o; tod.running = run; tod.Apply(); }); return;
+            }
+            if (tok == "dyn") { dyn.enabled = true; undo.Add(() => dyn.enabled = false); return; }
+            if (tok.StartsWith("rs")) { float o = asset.renderScale; asset.renderScale = F("rs"); undo.Add(() => asset.renderScale = o); }
+            else if (tok.StartsWith("msaa")) { int o = asset.msaaSampleCount; asset.msaaSampleCount = (int)F("msaa"); undo.Add(() => asset.msaaSampleCount = o); }
+            else if (tok.StartsWith("casc")) { int o = asset.shadowCascadeCount; asset.shadowCascadeCount = (int)F("casc"); undo.Add(() => asset.shadowCascadeCount = o); }
+            else if (tok.StartsWith("res")) { int o = asset.mainLightShadowmapResolution; asset.mainLightShadowmapResolution = (int)F("res"); undo.Add(() => asset.mainLightShadowmapResolution = o); }
+            else if (tok.StartsWith("sdist")) { float o = asset.shadowDistance; asset.shadowDistance = F("sdist"); undo.Add(() => asset.shadowDistance = o); }
+            else if (tok.StartsWith("lod1r")) { float o = trees.lod1Radius; trees.lod1Radius = F("lod1r"); undo.Add(() => trees.lod1Radius = o); }
+            else if (tok.StartsWith("farr")) { float o = trees.farRadius; trees.farRadius = F("farr"); undo.Add(() => trees.farRadius = o); }
+            else if (tok.StartsWith("far")) { float o = cam.farClipPlane; cam.farClipPlane = F("far"); undo.Add(() => cam.farClipPlane = o); }
+            else if (tok == "hard") { var o = sun.shadows; sun.shadows = LightShadows.Hard; undo.Add(() => sun.shadows = o); }
+            else if (tok == "shadowsoff") { var o = sun.shadows; sun.shadows = LightShadows.None; undo.Add(() => sun.shadows = o); }
+            else if (tok == "medsh0") { bool o = trees.mediumShadows; trees.mediumShadows = false; undo.Add(() => trees.mediumShadows = o); }
+            else if (tok == "cover0") { cover.enabled = false; undo.Add(() => cover.enabled = true); }
+            else if (tok == "tree0") { trees.enabled = false; undo.Add(() => trees.enabled = true); }
+            else if (tok == "near0") { NearRenderers("Model", true); undo.Add(() => NearRenderers("Model", false)); }
+            else if (tok == "nearsh0") { NearRenderers("Shadow", true); undo.Add(() => NearRenderers("Shadow", false)); }
+            else if (tok == "terrain0") { terrain.drawHeightmap = false; undo.Add(() => terrain.drawHeightmap = true); }
+            else if (tok == "shafts0") { shafts.gameObject.SetActive(false); undo.Add(() => shafts.gameObject.SetActive(true)); }
+            else if (tok == "ui0") { SetCanvases(false); undo.Add(() => SetCanvases(true)); }
+            else if (tok == "empty") { int o = cam.cullingMask; cam.cullingMask = 0; undo.Add(() => cam.cullingMask = o); }
+            else Debug.Log("WildsProbe: unknown switch " + tok);
+        }
+
+        void NearRenderers(string child, bool off)
+        {
+            foreach (Transform p in trees.transform)
+            {
+                var c = p.Find(child);
+                if (c == null) continue;
+                foreach (var r in c.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = off;
+            }
+        }
+
+        /// <summary>Puts the survivor where the most trees stand within 40 m (not inside a trunk), facing the densest direction.</summary>
+        void MoveToDenseForest()
+        {
+            var d = trees.data; int n = d.positions.Length;
+            Vector3 best = player.transform.position; int bestCount = -1;
+            for (int a = 0; a < n; a += 7)
+            {
+                Vector3 c = d.positions[a] + new Vector3(3f, 0f, 3f);
+                int count = 0; bool clear = true;
+                for (int i = 0; i < n; i++)
+                {
+                    float dx = d.positions[i].x - c.x, dz = d.positions[i].z - c.z, d2 = dx * dx + dz * dz;
+                    if (d2 < 6.25f) { clear = false; break; }
+                    if (d2 < 1600f) count++;
+                }
+                if (clear && count > bestCount) { bestCount = count; best = c; }
+            }
+            float bestYaw = 0f; int bestDir = -1;
+            for (int y = 0; y < 360; y += 30)
+            {
+                Vector3 f = Quaternion.Euler(0, y, 0) * Vector3.forward; int count = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 v = d.positions[i] - best; v.y = 0; float m = v.magnitude;
+                    if (m > 2f && m < 60f && Vector3.Dot(v / m, f) > 0.8f) count++;
+                }
+                if (count > bestDir) { bestDir = count; bestYaw = y; }
+            }
+            best.y = terrain.SampleHeight(best) + terrain.transform.position.y + 0.1f;
+            if (cc != null) cc.enabled = false;
+            player.transform.position = best;
+            if (cc != null) cc.enabled = true;
+            if (rig != null) { rig.Yaw = bestYaw; rig.Pitch = 8f; }
+            Debug.Log($"WildsProbe: dense forest at {best} ({bestCount} trees within 40 m), facing {bestYaw} ({bestDir} trees ahead)");
+        }
+
+        void SetCanvases(bool on) { foreach (var c in canvases) if (c != null) c.enabled = on; }
+
+        void Next()
+        {
+            for (int i = undo.Count - 1; i >= 0; i--) undo[i]();
+            undo.Clear();
+            step++;
+            if (step >= steps.Length) { Debug.Log("WildsProbe: done"); enabled = false; return; }
+            foreach (var tok in steps[step].Split('+'))
+                try { Apply(tok.Trim()); } catch (Exception e) { Debug.Log($"WildsProbe: {tok} failed {e.Message}"); }
+            t = 0f; acc = 0f; frames = 0;
+        }
+
+        void Update()
+        {
+            if (steps == null || step < 0 || step >= steps.Length) return;
+            float dt = Time.unscaledDeltaTime;
+            if (walking && input != null) { input.UiMove = new Vector2(0f, 0.7f); input.UiLook += new Vector2(10f * dt, 0f); }
+            if (turning && input != null) input.UiLook += new Vector2(45f * dt, 0f);
+            t += dt;
+            if (t < settle) return;
+            acc += dt; if (frames < samples.Length) samples[frames] = dt; frames++;
+            if (t >= settle + window)
+            {
+                float ms = acc / Mathf.Max(1, frames) * 1000f;
+                int m = Mathf.Min(frames, samples.Length);
+                Array.Sort(samples, 0, m);
+                float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
+                Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | " +
+                          $"trees mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)}");
+                Next();
+            }
+        }
+    }
+}

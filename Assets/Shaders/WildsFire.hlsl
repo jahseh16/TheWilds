@@ -10,6 +10,9 @@ CBUFFER_START(WildsGlobals)
     float4 _WildsFirePos;
     half4 _WildsFireColor;
     float _WildsFadeScale;       // quality preset scale of every distance fade (0 = unset = 1)
+    float4 _WildsHeightFog;      // WildsGrade.hlsl: density, base height, falloff, max amount (0 = off)
+    float4 _WildsTonemap;        // WildsGrade.hlsl: exposure, on
+    half4 _WildsAmbSky, _WildsAmbEq, _WildsAmbGnd;   // trilight ambient (linear), set by TimeOfDay: replaces the per-pixel SampleSH
 CBUFFER_END
 
 half3 WildsFire(float3 positionWS, half3 normalWS)

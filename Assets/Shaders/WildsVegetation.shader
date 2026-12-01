@@ -2,7 +2,7 @@ Shader "Wilds/Vegetation"
 {
     // Trees, saplings and ground cover. Vertex colour: r = baked ambient occlusion, g = per-cluster tint variation (used when
     // _TintVar > 0), a = wind sway weight. Optional bark normal map (_NORMALMAP, needs mesh tangents).
-    // Alpha-clipped, double sided, GPU-instancing ready, main-light shadows, fog. Cheap Lambert lighting for mobile.
+    // Alpha-clipped, double sided, GPU-instancing ready, main-light shadows, fog, depth prepass. Cheap Lambert lighting for mobile.
     Properties
     {
         _BaseMap("Albedo (RGBA)", 2D) = "white" {}
@@ -25,6 +25,7 @@ Shader "Wilds/Vegetation"
         _TintVar("Tint variation (vertex G)", Range(0, 1)) = 0
         _TintDark("Tint variation: dark/cool end", Color) = (0.80, 0.90, 0.78, 1)
         _TintLight("Tint variation: light/warm end", Color) = (1.12, 1.08, 0.80, 1)
+        _GrassWiden("Solid grass: blade widening per metre", Float) = 0
     }
     SubShader
     {
@@ -32,7 +33,7 @@ Shader "Wilds/Vegetation"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "WildsFire.hlsl"
+        #include "WildsGrade.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_BumpMap);
         CBUFFER_START(UnityPerMaterial)
@@ -54,6 +55,7 @@ Shader "Wilds/Vegetation"
             half _TintVar;
             half4 _TintDark;
             half4 _TintLight;
+            float _GrassWiden;
         CBUFFER_END
 
         // ground cover shrinks towards its root before it reaches the end of its draw radius: no popping
@@ -85,6 +87,28 @@ Shader "Wilds/Vegetation"
             float n = frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));   // interleaved gradient noise
             return min(n - (1.0 - fin), (1.0 - fout) - n);      // < 0 : discard
         }
+
+        // World position of a vertex: shared by the depth prepass and the colour pass, which must produce bit-identical depth
+        // (URP depth priming draws the colour pass with ZTest Equal).
+        // Solid grass (_WILDS_SOLID): a blade thinner than a pixel would shimmer without MSAA, so far blades are widened along
+        // their side vector (tangent.xyz = half-width side, w = which edge, 0 at the tip).
+        float3 VegetationPositionWS(float3 positionOS, float4 tangentOS, float windWeight, out float3 origin)
+        {
+            origin = TransformObjectToWorld(float3(0, 0, 0));
+            float3 ws = TransformObjectToWorld(positionOS);
+        #if defined(_WILDS_SOLID)
+            float widen = distance(origin, GetCameraPositionWS()) * _GrassWiden;
+            ws += TransformObjectToWorldDir(tangentOS.xyz, false) * (tangentOS.w * widen);
+        #endif
+            ws = DistanceFade(ws, origin);
+            return ws + WindOffset(ws, origin, windWeight);
+        }
+
+        // Alpha test sharpened to the pixel footprint: 0.5 exactly on the cutoff edge, 0..1 over ~1 pixel. Same in both passes.
+        half AlphaCover(half a)
+        {
+            return _Cutoff > 0.001h ? saturate((a - _Cutoff) / max(fwidth(a), 0.0001h) + 0.5h) : 1.0h;
+        }
         ENDHLSL
 
         Pass
@@ -92,17 +116,19 @@ Shader "Wilds/Vegetation"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull [_Cull]
-            // alpha to coverage (the game always runs with MSAA 2x): leaf and blade edges get partial sample coverage instead
-            // of a hard stair-stepped cut; where a driver ignores it, the clip below is a plain alpha test
-            AlphaToMask On
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            // hard shadows only: they are filtered by the hardware (bilinear PCF). URP's soft shadows on Android pick their
+            // quality with a dynamic branch that compiles all three filters into every pixel shader (~100 ms/frame on Adreno 610)
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma shader_feature_local _NORMALMAP
+            // with depth priming the colour pass runs with ZTest Equal after an alpha-tested depth prepass: the cut-out is
+            // already in the depth buffer, and a discard here would only stop the GPU from rejecting hidden leaves early
+            #pragma multi_compile _ WILDS_DEPTH_PRIMED
+            #pragma shader_feature_local _WILDS_SOLID
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
@@ -120,7 +146,7 @@ Shader "Wilds/Vegetation"
                 float2 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 half3 normalWS : TEXCOORD2;
-                half3 aoFog : TEXCOORD3;          // ao, fog, tint variation
+                half4 aoFog : TEXCOORD3;          // ao, fog, tint variation, height fog
                 float lodDist : TEXCOORD4;
             #if defined(_NORMALMAP)
                 half4 tangentWS : TEXCOORD5;
@@ -133,15 +159,14 @@ Shader "Wilds/Vegetation"
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
-                float3 origin = TransformObjectToWorld(float3(0, 0, 0));
-                float3 ws = DistanceFade(TransformObjectToWorld(i.positionOS.xyz), origin);
-                ws += WindOffset(ws, origin, i.color.a);
+                float3 origin;
+                float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
                 o.positionWS = ws;
                 o.lodDist = distance(origin, GetCameraPositionWS());
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.aoFog = half3(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z), i.color.g);
+                o.aoFog = half4(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z), i.color.g, WildsHeightFog(ws));
             #if defined(_NORMALMAP)
                 o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w * GetOddNegativeScale());
             #endif
@@ -152,12 +177,13 @@ Shader "Wilds/Vegetation"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
-                // alpha sharpened to the pixel footprint around the cutoff: 0.5 exactly on the cutoff edge, 0..1 over ~1 pixel
-                half cover = _Cutoff > 0.001h ? saturate((tex.a - _Cutoff) / max(fwidth(tex.a), 0.0001h) + 0.5h) : 1.0h;
-                clip(cover - 0.25h);
+            #if !defined(WILDS_DEPTH_PRIMED) && !defined(_WILDS_SOLID)
+                clip(AlphaCover(tex.a) - 0.25h);
                 clip(LodKeep(i.lodDist, i.positionCS.xy));
+            #endif
                 tex.rgb *= lerp(half3(1, 1, 1), lerp(_TintDark.rgb, _TintLight.rgb, i.aoFog.z), _TintVar);   // no two leaf clusters the same green
-                half3 n = normalize(i.normalWS) * ((front || _FlipBackNormals < 0.5h) ? 1.0h : -1.0h);
+                bool frontSide = front || _FlipBackNormals < 0.5h;
+                half3 n = normalize(i.normalWS) * (frontSide ? 1.0h : -1.0h);
             #if defined(_NORMALMAP)
                 half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), _BumpScale);
                 half3 t = normalize(i.tangentWS.xyz); half3 b = cross(n, t) * i.tangentWS.w;
@@ -167,7 +193,7 @@ Shader "Wilds/Vegetation"
                 // wrapped diffuse: foliage cards light softly through, never flat black on the shadow side
                 half ndl = saturate(dot(n, l.direction) * 0.6h + 0.4h);
                 half ao = i.aoFog.x;
-                half3 light = l.color * ndl * l.shadowAttenuation + SampleSH(n) * 0.9h;
+                half3 light = l.color * ndl * l.shadowAttenuation + WildsAmbient(n) * 0.9h;
                 half3 col = tex.rgb * light * ao;
                 if (_TransStrength > 0.001h)
                 {
@@ -179,8 +205,64 @@ Shader "Wilds/Vegetation"
                     col += transCol * l.color * (back * lit * _TransStrength * ao * ao);
                 }
                 col += tex.rgb * WildsFire(i.positionWS, n) * lerp(1.0h, ao, 0.6h);     // campfire
-                col = MixFog(col, i.aoFog.y);
-                return half4(col, cover);
+                col = WildsGrade(MixFog(col, i.aoFog.y), i.aoFog.w);
+                return half4(col, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        // Depth prepass (URP depth priming): leaves and blades are alpha-tested once here, so the colour pass shades each
+        // pixel of overlapping foliage only once (it runs with ZTest Equal after this).
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On ColorMask R
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma shader_feature_local _WILDS_SOLID
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
+                half4 color : COLOR;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float lodDist : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings vert(Attributes i)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_TRANSFER_INSTANCE_ID(i, o);
+                float3 origin;
+                float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
+                o.lodDist = distance(origin, GetCameraPositionWS());
+                o.positionCS = TransformWorldToHClip(ws);
+                o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
+                return o;
+            }
+
+            half frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+            #if !defined(_WILDS_SOLID)      // solid grass: no discard, the GPU rejects hidden blades early
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a;
+                clip(AlphaCover(a) - 0.25h);
+                clip(LodKeep(i.lodDist, i.positionCS.xy));
+            #endif
+                return i.positionCS.z;
             }
             ENDHLSL
         }

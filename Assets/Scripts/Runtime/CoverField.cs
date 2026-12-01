@@ -6,8 +6,10 @@ namespace Wilds
 {
     /// <summary>
     /// Ground cover drawn with GPU instancing around the camera: one instanced draw per plant kind, whatever the number of
-    /// tufts. Instances are bucketed in 32 m chunks; only chunks within each kind's radius and inside the view frustum are
-    /// considered. The vegetation shader shrinks every tuft to nothing over its last metres, so nothing pops.
+    /// tufts. Instances are bucketed in 16 m chunks; only chunks within each kind's radius and inside the view frustum are
+    /// considered, and inside a chunk that straddles the edge of the view each tuft is tested on its own (nothing behind the
+    /// camera is drawn). Ground cover never casts shadows. The vegetation shader shrinks every tuft to nothing over its last
+    /// metres, so nothing pops. Nothing is allocated per frame.
     /// </summary>
     [DefaultExecutionOrder(1000)]        // after the camera rig: culls and fades with this frame's camera
     public class CoverField : MonoBehaviour
@@ -18,9 +20,10 @@ namespace Wilds
         public CoverFieldData data;
         public Kind[] kinds;
         public Camera viewCamera;
-        public float chunkSize = 32f;
+        public float chunkSize = 16f;
 
         Matrix4x4[] matrices;
+        float[] radius;                                   // per tuft: bounding sphere radius around its root + 0.6 m
         int[][] chunkItems;
         Bounds[] chunkBounds;
         int cw, ch;
@@ -36,12 +39,14 @@ namespace Wilds
         {
             int n = data.positions.Length;
             matrices = new Matrix4x4[n];
+            radius = new float[n];
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
             for (int i = 0; i < n; i++)
             {
                 var p = data.positions[i];
                 var q = data.rotation != null && data.rotation.Length == n ? data.rotation[i] : Quaternion.Euler(0, data.yaw[i], 0);
                 matrices[i] = Matrix4x4.TRS(p, q, Vector3.one * data.scale[i]);
+                radius[i] = 1.6f * Mathf.Max(1f, data.scale[i]);
                 min = Vector2.Min(min, new Vector2(p.x, p.z)); max = Vector2.Max(max, new Vector2(p.x, p.z));
             }
             if (n == 0) { min = max = Vector2.zero; }
@@ -67,6 +72,15 @@ namespace Wilds
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
+        Vector4 P(int i) => new Vector4(planes[i].normal.x, planes[i].normal.y, planes[i].normal.z, planes[i].distance);
+
+        // the box corner farthest behind the plane is still in front of it
+        static bool Inside(Vector4 p, Bounds b)
+        {
+            Vector3 c = b.center, e = b.extents;
+            return p.x * c.x + p.y * c.y + p.z * c.z + p.w - (Mathf.Abs(p.x) * e.x + Mathf.Abs(p.y) * e.y + Mathf.Abs(p.z) * e.z) >= 0f;
+        }
+
         void LateUpdate()
         {
             if (viewCamera == null) return;
@@ -75,6 +89,7 @@ namespace Wilds
             GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
             int x0 = Mathf.Max(0, (int)((c.x - maxRadius - origin.x) / chunkSize)), x1 = Mathf.Min(cw - 1, (int)((c.x + maxRadius - origin.x) / chunkSize));
             int z0 = Mathf.Max(0, (int)((c.z - maxRadius - origin.y) / chunkSize)), z1 = Mathf.Min(ch - 1, (int)((c.z + maxRadius - origin.y) / chunkSize));
+            Vector4 p0 = P(0), p1 = P(1), p2 = P(2), p3 = P(3), p4 = P(4), p5 = P(5);
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
                 {
@@ -83,11 +98,23 @@ namespace Wilds
                     if (items.Length == 0) continue;
                     var b = chunkBounds[ci];
                     if (b.SqrDistance(c) > maxRadius * maxRadius || !GeometryUtility.TestPlanesAABB(planes, b)) continue;
-                    foreach (var i in items)
+                    // whole chunk inside the view (its box in front of every plane): no per-tuft test
+                    bool inside = Inside(p0, b) && Inside(p1, b) && Inside(p2, b) && Inside(p3, b) && Inside(p4, b) && Inside(p5, b);
+                    for (int j = 0; j < items.Length; j++)
                     {
+                        int i = items[j];
                         int k = data.kind[i];
                         float r = kinds[k].radius;
-                        if ((data.positions[i] - c).sqrMagnitude < r * r) lists[k].Add(matrices[i]);
+                        var pos = data.positions[i];
+                        if ((pos - c).sqrMagnitude >= r * r) continue;
+                        if (!inside)
+                        {
+                            float cy = pos.y + 0.6f, rr = -radius[i];
+                            if (p0.x * pos.x + p0.y * cy + p0.z * pos.z + p0.w < rr || p1.x * pos.x + p1.y * cy + p1.z * pos.z + p1.w < rr ||
+                                p2.x * pos.x + p2.y * cy + p2.z * pos.z + p2.w < rr || p3.x * pos.x + p3.y * cy + p3.z * pos.z + p3.w < rr ||
+                                p4.x * pos.x + p4.y * cy + p4.z * pos.z + p4.w < rr || p5.x * pos.x + p5.y * cy + p5.z * pos.z + p5.w < rr) continue;
+                        }
+                        lists[k].Add(matrices[i]);
                     }
                 }
             int vis = 0;

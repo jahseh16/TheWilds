@@ -18,6 +18,13 @@ namespace Wilds
         public float dayLengthSeconds = 1200f;
         public bool running = true;
 
+        [Header("Final look (WildsGrade.hlsl, inside every Wilds shader)")]
+        public bool tonemap = true;                 // ACES filmic
+        public float dayExposure = 1.1f, nightExposure = 2.0f;
+        public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.55f;
+        public float dayMist = 0.0030f, dawnMist = 0.0075f, duskMist = 0.0045f, nightMist = 0.0035f;
+        public static bool GradeOff;                // PerfProbe: measure the cost of the final look
+
         public static readonly string[] MomentNames = { "Amanecer", "Día", "Atardecer", "Anochecer", "Noche" };
         // clock position of each quick-jump moment, in ascending order: dawn, humid forest day, sunset, dusk, deep night
         public static readonly float[] MomentTimes = { 0.2433f, 0.3643f, 0.7606f, 0.8078f, 0.95f };   // "Día": sun at 35 deg, long shadows on the trails
@@ -164,6 +171,18 @@ namespace Wilds
         }
 
         static readonly Color MoonLight = new Color(0.55f, 0.66f, 1.0f);
+        static readonly int AmbSkyId = Shader.PropertyToID("_WildsAmbSky"), AmbEqId = Shader.PropertyToID("_WildsAmbEq"), AmbGndId = Shader.PropertyToID("_WildsAmbGnd");
+        static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog");
+
+        /// <summary>The same azimuth, at least minDeg above the horizon.</summary>
+        static Vector3 Raised(Vector3 dir, float minDeg)
+        {
+            float minSin = Mathf.Sin(minDeg * Mathf.Deg2Rad);
+            if (dir.y >= minSin) return dir;
+            var flat = new Vector3(dir.x, 0f, dir.z);
+            flat = flat.sqrMagnitude < 1e-6f ? Vector3.forward : flat.normalized;
+            return flat * Mathf.Sqrt(1f - minSin * minSin) + Vector3.up * minSin;
+        }
 
         public void Apply()
         {
@@ -173,17 +192,27 @@ namespace Wilds
             Vector3 sunDir = SunDirection(time), moonDir = -sunDir;
             var env = Evaluate(elev, time < 0.5f);
 
-            // one directional light: the sun until it is under the horizon (its intensity is 0 by then), then the moon
+            // One directional light: the sun while it is up, then the moon. The light never comes from under the terrain or
+            // along it (grazing light gave black, cut-off shadow bands on the trunks): the sun's LIGHT direction is held at
+            // least 6 deg up (the sky keeps the true sun) and fades out as the sun sets; its shadows fade out between 9 and
+            // 3 deg and are switched off once invisible (no shadow pass at night). The moon lights softly from high up
+            // (50 deg, azimuth opposite the sun), without shadows.
             if (elev > -4f)
             {
-                sun.color = env.sun; sun.intensity = env.sunInt;
-                sun.transform.rotation = Quaternion.LookRotation(-sunDir);
+                float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-4f, 2f, elev));
+                sun.color = env.sun; sun.intensity = env.sunInt * fade;
+                sun.transform.rotation = Quaternion.LookRotation(-Raised(sunDir, 6f));
+                float sh = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 9f, elev));
+                sun.shadowStrength = sh;
+                var mode = sh > 0.02f ? LightShadows.Hard : LightShadows.None;
+                if (sun.shadows != mode) sun.shadows = mode;
             }
             else
             {
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, -12f, elev));
                 sun.color = MoonLight; sun.intensity = 0.34f * k;
-                sun.transform.rotation = Quaternion.LookRotation(-moonDir);
+                sun.transform.rotation = Quaternion.LookRotation(-Raised(moonDir, 50f));
+                if (sun.shadows != LightShadows.None) sun.shadows = LightShadows.None;
             }
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -202,6 +231,16 @@ namespace Wilds
                 sky.SetColor("_GlowColor", env.glow);
                 sky.SetVector("_MoonDir", moonDir); sky.SetColor("_MoonColor", new Color(0.80f, 0.86f, 1.0f)); sky.SetFloat("_NightAmount", night);
             }
+            // final look: ACES exposure (brighter at night so the moonlit forest is not crushed by the filmic toe) and the
+            // height fog (morning mist in the valleys at dawn, lighter by day)
+            float dayK = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-10f, 5f, elev));
+            float lowSun = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 30f, elev));
+            float mist = Mathf.Lerp(nightMist, Mathf.Lerp(dayMist, time < 0.5f ? dawnMist : duskMist, lowSun), dayK);
+            Shader.SetGlobalVector(TonemapId, new Vector4(Mathf.Lerp(nightExposure, dayExposure, dayK), tonemap && !GradeOff ? 1f : 0f, 0f, 0f));
+            // the trilight ambient for the hand-written shaders (WildsAmbient): same colours as RenderSettings, in linear space
+            Shader.SetGlobalColor(AmbSkyId, env.ambSky.linear); Shader.SetGlobalColor(AmbEqId, env.ambEq.linear); Shader.SetGlobalColor(AmbGndId, env.ambGnd.linear);
+            Shader.SetGlobalVector(HeightFogId, new Vector4(mist, heightFogBase, heightFogFalloff, GradeOff ? 0f : heightFogMax));
+
             var refl = Color.Lerp(env.horizon, env.zenith, 0.35f);
             foreach (var m in seas) if (m != null) m.SetColor("_SkyColor", refl);
         }

@@ -28,10 +28,36 @@ namespace Wilds
             QualitySettings.lodBias = 1.4f;                       // LODGroups (logs, stumps) keep their detail far away
             QualitySettings.globalTextureMipmapLimit = 0;         // full-resolution textures
             Shader.SetGlobalFloat("_WildsFadeScale", 1f);         // ground cover at its full draw radius
+            PerfProbe.StartIfRequested(gameObject);               // device cost breakdown, only with the launch extra
+            Primed = GlobalKeyword.Create("WILDS_DEPTH_PRIMED");
+            RenderPipelineManager.beginCameraRendering += BeginCamera;
+        }
+
+        /// <summary>
+        /// The game camera is depth primed (forced on the High renderer): its colour pass runs with ZTest Equal after an
+        /// alpha-tested depth prepass, so the vegetation shader drops its own discard there (WILDS_DEPTH_PRIMED) and the GPU
+        /// can reject hidden leaves before shading them. Every other camera (scene view, previews) keeps the alpha test.
+        /// </summary>
+        public static bool DepthPrimedShading = true;
+        static GlobalKeyword Primed;            // created in Awake (not allowed in a static initializer)
+
+        static void BeginCamera(ScriptableRenderContext ctx, Camera cam)
+        {
+            bool primed = DepthPrimedShading && cam.cameraType == CameraType.Game && IsPrimed(cam);
+            if (Shader.IsKeywordEnabled(Primed) != primed) Shader.SetKeyword(Primed, primed);
+        }
+
+        static bool IsPrimed(Camera cam)
+        {
+            var urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null || urp.msaaSampleCount > 1) return false;
+            return urp.scriptableRenderer is UniversalRenderer r && r.depthPrimingMode == DepthPrimingMode.Forced;
         }
 
         void OnDestroy()
         {
+            RenderPipelineManager.beginCameraRendering -= BeginCamera;
+            Shader.SetKeyword(Primed, false);
             // in the Editor, QualitySettings edits made in Play mode would otherwise stay in ProjectSettings
             if (Application.isEditor) { QualitySettings.renderPipeline = original; QualitySettings.lodBias = originalLodBias; QualitySettings.globalTextureMipmapLimit = originalTextureLimit; }
         }

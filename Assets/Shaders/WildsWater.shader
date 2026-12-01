@@ -39,6 +39,7 @@ Shader "Wilds/Water"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "WildsGrade.hlsl"
 
             TEXTURE2D(_ShoreMap); SAMPLER(sampler_ShoreMap);
             CBUFFER_START(UnityPerMaterial)
@@ -107,7 +108,7 @@ Shader "Wilds/Water"
 
                 Light l = GetMainLight();
                 half ndl = saturate(dot(N, l.direction));
-                half3 ambient = SampleSH(half3(0, 1, 0));
+                half3 ambient = _WildsAmbSky.rgb;
                 half3 lightScale = min(ambient + l.color * (0.30 + 0.55 * ndl), 1.1);
 
                 half depthMix = smoothstep(0.3, 5.5, depth);
@@ -163,8 +164,9 @@ Shader "Wilds/Water"
                 // the camera's far plane clips the sea at ~650 m, where exponential fog still leaves a few % of the water colour:
                 // finish the blend to the exact fog colour before that, so the sea ends in the sky with no visible edge
                 col = lerp(col, unity_FogColor.rgb, smoothstep(330.0, 540.0, dist));
-                alpha = lerp(1.0, alpha, fogVis);
-                return half4(col, alpha);
+                half hfog = WildsHeightFog(i.positionWS);
+                alpha = lerp(1.0, alpha, fogVis * (1.0 - hfog));
+                return half4(WildsGrade(col, hfog), alpha);
             }
             ENDHLSL
         }

@@ -20,11 +20,12 @@ namespace Wilds.EditorTools
 
         struct Preset { public string name; public float distance; public int resolution; public int cascades; public bool soft; public int softQuality; public float renderScale; public int msaa; public int perObjectLights; }
 
-        // The one quality level: 2 cascades over 70 m at 2048, soft shadows (low quality filter), full render scale, MSAA 2x
+        // The one quality level: 1 cascade over 70 m at 2048, hard shadows (hardware bilinear PCF), full render scale, no MSAA
+        // (URP depth priming needs MSAA off; measured on an Adreno 610: soft shadows cost ~100 ms/frame, MSAA ~15-60 ms)
         // (alpha-to-coverage on the foliage needs it).
         static readonly Preset[] Presets =
         {
-            new Preset { name = "High", distance = 70f, resolution = 2048, cascades = 2, soft = true, softQuality = 1, renderScale = 1.00f, msaa = 2, perObjectLights = 4 },
+            new Preset { name = "High", distance = 70f, resolution = 2048, cascades = 1, soft = false, softQuality = 1, renderScale = 1.00f, msaa = 1, perObjectLights = 4 },
         };
 
         [MenuItem("Wilds/Setup Phase 2 (keeps terrain)")]
@@ -152,7 +153,7 @@ namespace Wilds.EditorTools
             hq.asset = urp[0];
             UseEverywhere(urp[0]);
 
-            if (sun != null) { sun.shadows = LightShadows.Soft; sun.shadowStrength = 1f; }
+            if (sun != null) { sun.shadows = LightShadows.Hard; sun.shadowStrength = 1f; }
             tod.Preview(TimeOfDay.MomentTimes[1]);       // the scene opens in the forest day (sun at 35 deg)
             foreach (var r in water) if (r.sharedMaterial != null) EditorUtility.SetDirty(r.sharedMaterial);
             if (skyMat != null) EditorUtility.SetDirty(skyMat);
