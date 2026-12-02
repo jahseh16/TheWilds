@@ -11,6 +11,8 @@ namespace Wilds
         public float hitCooldown = 0.45f;
         public event Action<string> Message;
         public event Action Swung;
+        public event Action PickedUp;                  // an item was collected (the survivor's pick-up gesture)
+        public bool LastSwingHadTarget { get; private set; }   // valid inside Swung: a tree or rock is being hit
         float nextHit;
 
         void Update()
@@ -21,7 +23,6 @@ namespace Wilds
 
         void DoHit()
         {
-            Swung?.Invoke();
             Vector3 c = transform.position + transform.forward * 1.1f + Vector3.up;
             var cols = Physics.OverlapSphere(c, 1.6f, ~0, QueryTriggerInteraction.Ignore);
             ResourceNode best = null; float bd = float.MaxValue;
@@ -32,6 +33,8 @@ namespace Wilds
                 float d = (n.transform.position - transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = n; }
             }
+            LastSwingHadTarget = best != null;
+            Swung?.Invoke();
             if (best != null) best.Hit(transform.position); else Message?.Invoke("Nada que golpear aquí");
         }
 
@@ -51,6 +54,7 @@ namespace Wilds
             if (best == null) { Message?.Invoke("Nada que recoger cerca"); return; }
             inventory.Add(best.type, best.amount);
             Destroy(best.gameObject);
+            PickedUp?.Invoke();
         }
     }
 }

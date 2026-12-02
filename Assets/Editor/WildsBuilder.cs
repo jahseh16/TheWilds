@@ -165,7 +165,7 @@ namespace Wilds.EditorTools
             var rig = cam.gameObject.AddComponent<Wilds.CameraRig>(); rig.target = player.transform; rig.input = input; rig.distance = 4.8f; rig.height = 1.7f; rig.Yaw = 20f; rig.Pitch = 16f;
             var pc = player.AddComponent<Wilds.PlayerController>(); pc.input = input; pc.rig = rig;
             var act = player.AddComponent<Wilds.PlayerActions>(); act.input = input; act.inventory = inv;
-            var animr = player.AddComponent<Wilds.AvatarAnimator>(); animr.anim = avatar.GetComponentInChildren<Animation>(); animr.controller = pc; animr.actions = act;
+            var animr = player.AddComponent<Wilds.AvatarAnimator>(); animr.animator = avatar.GetComponentInChildren<Animator>(); animr.controller = pc; animr.actions = act;
             var bs = game.AddComponent<Wilds.BuildSystem>();
             bs.player = player.transform; bs.rig = rig; bs.inventory = inv; bs.ghostOk = ghostOk; bs.ghostBad = ghostBad;
             bs.defs = new[]

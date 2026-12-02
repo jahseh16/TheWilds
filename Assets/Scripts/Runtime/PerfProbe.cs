@@ -37,6 +37,7 @@ namespace Wilds
         string spec;
         UniversalRenderPipelineAsset asset;
         Light sun; Terrain terrain; CoverField cover; TreeField trees; LightShafts shafts; Canvas[] canvases; Camera cam;
+        WildlifeField wildlife; AvatarAnimator avatar;
         string[] steps; int step = -1; float t, acc; int frames;
         float settle = 2f, window = 5f;
         readonly float[] samples = new float[4096];
@@ -60,6 +61,8 @@ namespace Wilds
             rig = FindFirstObjectByType<CameraRig>();
             input = FindFirstObjectByType<InputBridge>();
             dyn = FindFirstObjectByType<DynamicResolution>();
+            wildlife = FindFirstObjectByType<WildlifeField>();
+            avatar = FindFirstObjectByType<AvatarAnimator>();
             if (dyn != null) dyn.enabled = false;           // fixed 100 % unless a step says "dyn"
             steps = spec.Split(';');
             Debug.Log($"WildsProbe: start {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} steps={steps.Length}");
@@ -158,7 +161,16 @@ namespace Wilds
             else if (tok.StartsWith("lod1r")) { float o = trees.lod1Radius; trees.lod1Radius = F("lod1r"); undo.Add(() => trees.lod1Radius = o); }
             else if (tok.StartsWith("farr")) { float o = trees.farRadius; trees.farRadius = F("farr"); undo.Add(() => trees.farRadius = o); }
             else if (tok.StartsWith("far")) { float o = cam.farClipPlane; cam.farClipPlane = F("far"); undo.Add(() => cam.farClipPlane = o); }
-            else if (tok == "hard") { var o = sun.shadows; sun.shadows = LightShadows.Hard; undo.Add(() => sun.shadows = o); }
+            else if (tok == "hard")
+            {
+                // TimeOfDay re-applies the sun's shadow type every frame: switch its source too
+                var o = sun.shadows; var ot = TimeOfDay.SunShadows;
+                TimeOfDay.SunShadows = LightShadows.Hard; sun.shadows = LightShadows.Hard;
+                undo.Add(() => { TimeOfDay.SunShadows = ot; sun.shadows = o; });
+            }
+            else if (tok == "animals") { wildlife.ShowcaseInView(cam.transform); undo.Add(() => wildlife.ReleaseAll()); }
+            else if (tok == "noanimals") { wildlife.ReleaseAll(); wildlife.enabled = false; undo.Add(() => wildlife.enabled = true); }
+            else if (tok == "noavatar") { SetAvatar(false); undo.Add(() => SetAvatar(true)); }
             else if (tok == "shadowsoff") { var o = sun.shadows; sun.shadows = LightShadows.None; undo.Add(() => sun.shadows = o); }
             else if (tok == "medsh0") { bool o = trees.mediumShadows; trees.mediumShadows = false; undo.Add(() => trees.mediumShadows = o); }
             else if (tok == "cover0") { cover.enabled = false; undo.Add(() => cover.enabled = true); }
@@ -170,6 +182,13 @@ namespace Wilds
             else if (tok == "ui0") { SetCanvases(false); undo.Add(() => SetCanvases(true)); }
             else if (tok == "empty") { int o = cam.cullingMask; cam.cullingMask = 0; undo.Add(() => cam.cullingMask = o); }
             else Debug.Log("WildsProbe: unknown switch " + tok);
+        }
+
+        void SetAvatar(bool on)
+        {
+            if (avatar == null || avatar.animator == null) return;
+            avatar.animator.enabled = on;
+            foreach (var r in avatar.animator.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = !on;
         }
 
         void NearRenderers(string child, bool off)
@@ -247,7 +266,7 @@ namespace Wilds
                 Array.Sort(samples, 0, m);
                 float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
                 Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | " +
-                          $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)}");
+                          $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)} | animals {(wildlife != null ? wildlife.ActiveCount : 0)}/{(wildlife != null ? wildlife.VisibleCount : 0)}");
                 Next();
             }
         }

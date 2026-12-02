@@ -27,6 +27,7 @@ namespace Wilds
         public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.45f;
         public float dayMist = 0.0030f, dawnMist = 0.0075f, duskMist = 0.0045f, nightMist = 0.0035f;
         public static bool GradeOff;                // PerfProbe: measure the cost of the final look
+        public static LightShadows SunShadows = LightShadows.Soft;   // PerfProbe: "hard" measures the soft-shadow cost
 
         public static readonly string[] MomentNames = { "Amanecer", "Día", "Atardecer", "Anochecer", "Noche" };
         // clock position of each quick-jump moment, in ascending order: dawn, humid forest day, sunset, dusk, deep night
@@ -214,7 +215,7 @@ namespace Wilds
                 SetLightRotation(Quaternion.LookRotation(-Raised(sunDir, 6f)));
                 float sh = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 9f, elev));
                 sun.shadowStrength = sh;
-                var mode = sh > 0.02f ? LightShadows.Soft : LightShadows.None;
+                var mode = sh > 0.02f ? SunShadows : LightShadows.None;
                 if (sun.shadows != mode) sun.shadows = mode;
             }
             else

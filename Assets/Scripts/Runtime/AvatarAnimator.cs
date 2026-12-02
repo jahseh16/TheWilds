@@ -2,48 +2,56 @@ using UnityEngine;
 
 namespace Wilds
 {
-    /// <summary>Plays the survivor's baked clips (idle, walk, run, chop, jump) from the controller's state.</summary>
+    /// <summary>
+    /// Drives the survivor's Animator (Assets/Art/Generated/Characters/Survivor.controller, built by Phase4Fauna) from the
+    /// controller's state: a 1D locomotion blend tree on the real ground speed (thresholds = the speeds the clips were
+    /// authored at, so the feet do not slide), jump start/loop/land, and an upper-body layer for chop, punch and pick up.
+    /// The clips have no root motion: PlayerController moves the body, the Animator only poses it.
+    /// </summary>
     public class AvatarAnimator : MonoBehaviour
     {
-        public Animation anim;
+        public Animator animator;
         public PlayerController controller;
         public PlayerActions actions;
-        public float walkClipSpeed = 1.6f;   // m/s the walk clip was authored at
-        public float runClipSpeed = 4.5f;
-        string current;
-        float chopUntil;
+        public float airborneAfter = 0.12f;      // s off the ground before the jump/fall pose (small bumps stay on foot)
 
-        void OnEnable() { if (actions != null) actions.Swung += OnSwing; }
-        void OnDisable() { if (actions != null) actions.Swung -= OnSwing; }
+        static readonly int SpeedId = Animator.StringToHash("Speed");
+        static readonly int AirborneId = Animator.StringToHash("Airborne");
+        static readonly int ChopId = Animator.StringToHash("Chop");
+        static readonly int PunchId = Animator.StringToHash("Punch");
+        static readonly int PickupId = Animator.StringToHash("Pickup");
+
+        void OnEnable()
+        {
+            if (actions == null) return;
+            actions.Swung += OnSwing;
+            actions.PickedUp += OnPickup;
+        }
+
+        void OnDisable()
+        {
+            if (actions == null) return;
+            actions.Swung -= OnSwing;
+            actions.PickedUp -= OnPickup;
+        }
 
         void OnSwing()
         {
-            var st = anim["chop"];
-            if (st == null) return;
-            st.time = 0f;
-            anim.CrossFade("chop", 0.08f);
-            current = "chop";
-            chopUntil = Time.time + st.length / Mathf.Max(0.01f, st.speed) * 0.9f;
+            if (animator == null) return;
+            // an axe swing at a tree or rock, a jab at the air
+            animator.SetTrigger(actions.LastSwingHadTarget ? ChopId : PunchId);
+        }
+
+        void OnPickup()
+        {
+            if (animator != null) animator.SetTrigger(PickupId);
         }
 
         void Update()
         {
-            if (anim == null || controller == null) return;
-            string next;
-            float speed = controller.Speed;
-            if (!controller.Grounded && controller.AirTime > 0.18f) next = "jump";
-            else if (Time.time < chopUntil) next = "chop";
-            else if (speed > 3.6f) next = "run";
-            else if (speed > 0.25f) next = "walk";
-            else next = "idle";
-
-            if (next == "walk") anim["walk"].speed = Mathf.Clamp(speed / walkClipSpeed, 0.6f, 1.6f);
-            if (next == "run") anim["run"].speed = Mathf.Clamp(speed / runClipSpeed, 0.7f, 1.4f);
-            if (next != current && anim[next] != null)
-            {
-                anim.CrossFade(next, next == "jump" ? 0.1f : 0.2f);
-                current = next;
-            }
+            if (animator == null || controller == null) return;
+            animator.SetFloat(SpeedId, controller.Speed, 0.1f, Time.deltaTime);   // damped: no snapping between gaits
+            animator.SetBool(AirborneId, !controller.Grounded && controller.AirTime > airborneAfter);
         }
     }
 }

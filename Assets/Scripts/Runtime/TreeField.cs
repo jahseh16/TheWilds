@@ -120,6 +120,31 @@ namespace Wilds
         public int FelledCount { get; private set; }
         public bool IsFelled(int i) => felled != null && i >= 0 && i < felled.Length && felled[i];
 
+        /// <summary>The standing tree, sapling or bush nearest to p (horizontal distance) within radius, from the chunk index:
+        /// for animals steering round trunks without colliders (trees only get colliders close to the player). No allocation.</summary>
+        public bool NearestTrunk(Vector3 p, float radius, out Vector3 trunk)
+        {
+            trunk = default;
+            if (chunks == null) return false;
+            float best = radius * radius; bool found = false;
+            int x0 = Mathf.Clamp((int)((p.x - radius - origin.x) / chunkSize), 0, cw - 1), x1 = Mathf.Clamp((int)((p.x + radius - origin.x) / chunkSize), 0, cw - 1);
+            int z0 = Mathf.Clamp((int)((p.z - radius - origin.y) / chunkSize), 0, ch - 1), z1 = Mathf.Clamp((int)((p.z + radius - origin.y) / chunkSize), 0, ch - 1);
+            var pos = data.positions;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    var list = chunks[x, z];
+                    for (int j = 0; j < list.Count; j++)
+                    {
+                        int i = list[j];
+                        if (felled[i]) continue;
+                        float dx = pos[i].x - p.x, dz = pos[i].z - p.z, d2 = dx * dx + dz * dz;
+                        if (d2 < best) { best = d2; trunk = pos[i]; found = true; }
+                    }
+                }
+            return found;
+        }
+
         void Awake()
         {
             int n = data != null && data.positions != null ? data.positions.Length : 0;

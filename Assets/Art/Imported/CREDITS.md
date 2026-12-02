@@ -68,3 +68,18 @@ Los árboles escaneados de Poly Haven (1,7-7,8 millones de polígonos, hojas com
 
 Los lados del tronco cortado usan la corteza de pino ya registrada arriba (`Trees/pine_bark2_*`, ambientCG Bark 014). La malla del tronco
 (cilindro con dos tapas) la genera `Assets/Editor/Phase3D.cs`; ninguna textura se genera por código.
+
+## Fase 4 - superviviente y fauna (descargado el 2026-12-01; importado el 2026-12-02)
+
+Originales sin modificar en `ASSETS_DESCARGADOS_REVISION/` (fuera de `Assets/`, no se sube al repositorio).
+Ninguno exige atribución (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/); se registran igual.
+Cambios nuestros: pelo teñido por material, texturas a 1024 px, 13 clips extraídos a `.anim` (las librerías completas no se
+incluyen), colores de material de los animales (y la textura de piel del conejo) horneados a colores de vértice, mallas
+fusionadas (cornamenta del venado), pelaje de tarjetas del conejo descartado, escalas normalizadas.
+
+| Uso | Archivos | Origen | Autor | Licencia |
+|---|---|---|---|---|
+| Cuerpo del superviviente y pelo | `Characters/Survivor/Superhero_Male_FullBody.fbx`, `Hair_SimpleParted.fbx`, `Textures/*` | [Universal Base Characters [Standard]](https://quaternius.com/packs/universalbasecharacters.html) | Quaternius | CC0 |
+| Animaciones del superviviente | `Art/Generated/Characters/SurvivorClips/*.anim` | [Universal Animation Library 1 y 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html) | Quaternius | CC0 |
+| Ciervo, venado, zorro, lobo | `Animals/{Deer,Stag,Fox,Wolf}.fbx` | Ultimate Animated Animal Pack (espejo del autor en [Poly Pizza](https://poly.pizza/u/Quaternius)) | Quaternius | CC0 |
+| Conejo | `Animals/rabbit.fbx`, `Animals/Textures/rabbit-skinn.png` | [OpenGameArt - Rabbit](https://opengameart.org/) (proyecto Kelgar, www.kelgar.org) | Čestmír Dammer (idea de Rick Hoppmann y Keppu) | CC0 |
