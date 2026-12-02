@@ -40,7 +40,12 @@ namespace Wilds.EditorTools
             public float flare = 0.5f;             // buttress strength
         }
 
-        public const float Bury = 0.45f;            // the trunk starts this far under the ground (slopes)
+        public const float Bury = 0.7f;                   // the trunk starts this far under the origin (the terrain height at the tree)
+        const bool NoRoots = true;
+
+        // leaf card scale per LOD: the near cards grow and the merged ones shrink a little, so the crown keeps the same fullness
+        // from 5 m to 300 m (before: 1.0 / 1.25 / 1.25 - full far away, bare up close). Card count is unchanged.
+        public const float Lod0Grow = 1.12f, Lod1Grow = 1.18f, Lod2Grow = 1.10f;            // the trunk starts this far under the ground (slopes)
 
         class Limb
         {
@@ -136,7 +141,7 @@ namespace Wilds.EditorTools
             {
                 float a = a0 + 6.283f * k / count + rnd.Range(-0.35f, 0.35f), st = rnd.Range(0.45f, 1.0f);
                 sk.buttAngle[k] = a; sk.buttStrength[k] = st;
-                if (reach <= 0) continue;
+                if (reach <= 0 || NoRoots) continue;       // exposed 3D roots are gone: straight trunk into the ground
                 var outward = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                 var start = outward * R * 0.50f + Vector3.up * (0.22f + 0.18f * st);
                 var root = Grow(rnd, start, (outward + Vector3.down * 0.42f).normalized, R * reach * rnd.Range(0.75f, 1.2f) * (0.55f + 0.45f * st), R * 0.55f * st + 0.05f, 0.05f, 3, 0.9f, 0f, 0.2f, 1, 0.55f);
@@ -152,8 +157,9 @@ namespace Wilds.EditorTools
                 float y = rnd.Range(y0, y1);
                 At(trunk, (y + Bury) / len, out var p, out _, out var r);
                 float az = rnd.Next() * 6.283f;
-                var st = Grow(rnd, p, Sph(az, Mathf.Deg2Rad * rnd.Range(-20f, 25f)), rnd.Range(0.25f, 1.1f), Mathf.Min(0.07f, r * 0.22f), 0.012f, 1, 0.3f, 0f, 0.2f, 2);
-                sk.limbs.Add(st);
+                // dead stubs are no longer built (they stuck out of the trunks as loose bark pieces); the random numbers are
+                // still drawn so every other limb, root and leaf cluster of the tree keeps exactly its shape
+                Grow(rnd, p, Sph(az, Mathf.Deg2Rad * rnd.Range(-20f, 25f)), rnd.Range(0.25f, 1.1f), Mathf.Min(0.07f, r * 0.22f), 0.012f, 1, 0.3f, 0f, 0.2f, 2);
             }
         }
 
@@ -439,12 +445,15 @@ namespace Wilds.EditorTools
 
         static float Flare(Skel sk, float az, float y)
         {
+            return 1f;      // no buttress: the trunk goes down straight and cylindrical, buried by Bury (the base is never seen)
+            #pragma warning disable CS0162
             if (sk.buttAngle == null) return 1f;
             float f = y <= 0f ? 1f : Mathf.Exp(-y / 0.75f);
             if (f < 0.01f) return 1f;
             float b = 0f;
             for (int k = 0; k < sk.buttAngle.Length; k++) b += sk.buttStrength[k] * Mathf.Pow(Mathf.Max(0f, Mathf.Cos(az - sk.buttAngle[k])), 10f);
             return 1f + f * (sk.flare * b + 0.16f);
+            #pragma warning restore CS0162
         }
 
         /// <summary>A bark tube along a limb (parallel-transport frames, normals from the surface itself, bark UVs in metres).</summary>
@@ -493,8 +502,17 @@ namespace Wilds.EditorTools
                 for (int j = 0; j < sides; j++)
                 {
                     int a = start + k * row + j, b = a + 1, c = a + row, d = c + 1;
-                    g.Tri(0, a, c, b); g.Tri(0, b, c, d);
+                    g.Tri(0, a, b, c); g.Tri(0, b, d, c);      // outward-facing (was inverted: with Cull Back the outer wall was hidden)
                 }
+            if (l.trunk)
+            {
+                // a flat fan closing the bottom ring of the trunk (buried, but never an open tube on a steep slope)
+                var down = -T[0];
+                int centre = g.Vtx(l.p[idx[0]], down, new Vector2(0f, 0f), 0.4f, 0f, 0.5f);
+                int first = g.Count;
+                for (int j = 0; j <= sides; j++) g.Vtx(pos[0, j], down, new Vector2(uRep * j / sides, 0f), 0.4f, 0f, 0.5f);
+                for (int j = 0; j < sides; j++) g.Tri(0, centre, first + j + 1, first + j);
+            }
         }
 
         static Rect CellRect(int cell)
@@ -590,8 +608,9 @@ namespace Wilds.EditorTools
             else if (lod == 0)
                 foreach (var c in sk.clusters)
                 {
-                    Card(g, s, sk, c.pos, c.dir, c.size, c.roll, c.cell, c.tint);
-                    if (c.cross) Card(g, s, sk, c.pos, c.dir, c.size * 0.92f, c.roll + 1.4f, c.cell, Mathf.Repeat(c.tint + 0.3f, 1f));
+                    // LOD0 cards a little bigger (more overlap): the near crown no longer looks bare next to the merged far LODs
+                    Card(g, s, sk, c.pos, c.dir, c.size * Lod0Grow, c.roll, c.cell, c.tint);
+                    if (c.cross) Card(g, s, sk, c.pos, c.dir, c.size * 0.92f * Lod0Grow, c.roll + 1.4f, c.cell, Mathf.Repeat(c.tint + 0.3f, 1f));
                 }
             else if (lod == 1 && s.form == Form.Spruce)
             {
@@ -605,8 +624,8 @@ namespace Wilds.EditorTools
                     if (c.size > 1.6f) Card(g, s, sk, c.pos, (c.dir + Vector3.down * 0.15f).normalized, c.size * 0.9f, c.roll + (rnd.Next() < 0.5f ? 0.9f : -0.9f), c.cell, Mathf.Repeat(c.tint + 0.4f, 1f), 0.1f);
                 }
             }
-            else if (lod == 1) MergedCards(g, s, sk, s.leafSize * 1.55f, 1.25f, false, false);
-            else MergedCards(g, s, sk, Mathf.Max(2.4f, Mathf.Max(sk.radii.x, sk.radii.z) * 0.55f), 1.25f, true, true);
+            else if (lod == 1) MergedCards(g, s, sk, s.leafSize * 1.55f, Lod1Grow, false, false);
+            else MergedCards(g, s, sk, Mathf.Max(3.2f, Mathf.Max(sk.radii.x, sk.radii.z) * 0.75f), Lod2Grow, true, true);   // bigger cells: fewer, larger far cards (less overdraw)
             var m = g.ToMesh(name);
             if (lod == 0) m.RecalculateTangents();
             return m;

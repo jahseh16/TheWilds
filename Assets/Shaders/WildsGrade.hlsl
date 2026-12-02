@@ -41,6 +41,15 @@ half3 WildsTonemap(half3 c)
     return saturate((x * (2.51h * x + 0.03h)) / (x * (2.43h * x + 0.59h) + 0.14h));
 }
 
+// Thinner air higher up: the distance-fog factor shrinks with the altitude of the point, so the mountain keeps its shape and
+// colour from far away while the forest floor keeps its haze. Multiplies URP's per-vertex fog factor (exp2: visibility
+// exp(-(k d density)^2)).
+float WildsAltitudeFog(float y)
+{
+    if (_WildsAltFog.y <= _WildsAltFog.x) return 1.0;
+    return lerp(1.0, _WildsAltFog.z, smoothstep(_WildsAltFog.x, _WildsAltFog.y, y));
+}
+
 // After the distance fog: the height fog (precomputed amount), then the tonemap.
 half3 WildsGrade(half3 colAfterFog, half heightFog)
 {

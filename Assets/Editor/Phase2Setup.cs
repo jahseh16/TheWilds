@@ -20,12 +20,15 @@ namespace Wilds.EditorTools
 
         struct Preset { public string name; public float distance; public int resolution; public int cascades; public bool soft; public int softQuality; public float renderScale; public int msaa; public int perObjectLights; }
 
-        // The one quality level: 1 cascade over 70 m at 2048, hard shadows (hardware bilinear PCF), full render scale, no MSAA
+        // Shadow bias of the pipeline (the sun uses the pipeline settings): larger texels at 1024 need more bias against
+        // acne and crawling on the ground; higher than this detaches shadows from their casters (peter-panning).
+        public const float ShadowDepthBias = 1.2f, ShadowNormalBias = 0.8f;
+        // The one quality level: 1 cascade over 48 m at 1024, hard shadows (hardware bilinear PCF), full render scale, no MSAA
         // (URP depth priming needs MSAA off; measured on an Adreno 610: soft shadows cost ~100 ms/frame, MSAA ~15-60 ms)
         // (alpha-to-coverage on the foliage needs it).
         static readonly Preset[] Presets =
         {
-            new Preset { name = "High", distance = 70f, resolution = 2048, cascades = 1, soft = false, softQuality = 1, renderScale = 1.00f, msaa = 1, perObjectLights = 4 },
+            new Preset { name = "High", distance = 40f, resolution = 1024, cascades = 1, soft = false, softQuality = 1, renderScale = 1.00f, msaa = 1, perObjectLights = 4 },
         };
 
         [MenuItem("Wilds/Setup Phase 2 (keeps terrain)")]
@@ -56,8 +59,8 @@ namespace Wilds.EditorTools
                 so.FindProperty("m_MSAA").intValue = p.msaa;
                 so.FindProperty("m_AdditionalLightsPerObjectLimit").intValue = p.perObjectLights;
                 so.FindProperty("m_Cascade2Split").floatValue = 0.25f;          // the near cascade covers the first 25 % of the distance
-                so.FindProperty("m_ShadowDepthBias").floatValue = 1f;
-                so.FindProperty("m_ShadowNormalBias").floatValue = 1f;
+                so.FindProperty("m_ShadowDepthBias").floatValue = ShadowDepthBias;
+                so.FindProperty("m_ShadowNormalBias").floatValue = ShadowNormalBias;
                 so.FindProperty("m_SupportsHDR").boolValue = false;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(asset);

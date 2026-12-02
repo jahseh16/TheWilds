@@ -13,6 +13,7 @@ Material:
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
   - _NORMALMAP
+  - _RECEIVE_SHADOWS_OFF
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -41,6 +42,8 @@ Material:
     - _FadeEnd: 0
     - _FadeStart: 0
     - _FlipBackNormals: 1
+    - _GrassWiden: 0
+    - _NoReceive: 1
     - _TintVar: 0
     - _TransPower: 3.5
     - _TransStrength: 0
@@ -49,7 +52,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 0.95, g: 0.92, b: 0.88, a: 1}
     - _LodIn: {r: 0, g: 0, b: 0, a: 0}
-    - _LodOut: {r: 32.5, g: 34, b: 0, a: 0}
+    - _LodOut: {r: 36, g: 40, b: 0, a: 0}
     - _TintDark: {r: 0.8, g: 0.9, b: 0.78, a: 1}
     - _TintLight: {r: 1.12, g: 1.08, b: 0.8, a: 1}
     - _TransColor: {r: 0.7, g: 0.86, b: 0.36, a: 1}

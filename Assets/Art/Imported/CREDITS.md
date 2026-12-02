@@ -59,3 +59,12 @@ Los árboles escaneados de Poly Haven (1,7-7,8 millones de polígonos, hojas com
 | Ramitas de abeto/pino (ramas, penachos, masas) | `Foliage/Tree_ConiferTwigs.png` | [Poly Haven - Fir Tree 01](https://polyhaven.com/a/fir_tree_01) (atlas de ramitas) | Rob Tuytel, Rico Cilliers |
 | Hojas de haya | `Foliage/Tree_BeechLeaves.png` | [ambientCG - Leaf Set 014](https://ambientcg.com/a/LeafSet014), [Leaf Set 024](https://ambientcg.com/a/LeafSet024) | ambientCG |
 | Hojas de arce, roble y otra frondosa (arbustos y árboles jóvenes) | `Foliage/Tree_BushLeaves.png` | [ambientCG - Leaf Set 010](https://ambientcg.com/a/LeafSet010), [Leaf Set 016](https://ambientcg.com/a/LeafSet016), [Leaf Set 022](https://ambientcg.com/a/LeafSet022) | ambientCG |
+
+## Troncos cortados (descargado el 2026-12-01, CC0 1.0)
+
+| Uso | Archivos | Origen | Autor/es |
+|---|---|---|---|
+| Tapas de los troncos cortados (madera clara con anillos) | `CC0/Debris/log_end_{diff,nor}.jpg` (Color y NormalGL a 1K, sin modificar) | [ambientCG - Tree End 004](https://ambientcg.com/a/TreeEnd004) (CC0 1.0, https://docs.ambientcg.com/license/) | ambientCG |
+
+Los lados del tronco cortado usan la corteza de pino ya registrada arriba (`Trees/pine_bark2_*`, ambientCG Bark 014). La malla del tronco
+(cilindro con dos tapas) la genera `Assets/Editor/Phase3D.cs`; ninguna textura se genera por código.

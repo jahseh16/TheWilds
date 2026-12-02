@@ -12,6 +12,8 @@ CBUFFER_START(WildsGlobals)
     float _WildsFadeScale;       // quality preset scale of every distance fade (0 = unset = 1)
     float4 _WildsHeightFog;      // WildsGrade.hlsl: density, base height, falloff, max amount (0 = off)
     float4 _WildsTonemap;        // WildsGrade.hlsl: exposure, on
+    float4 _WildsAltFog;         // WildsGrade.hlsl: altitude fog - start height, end height, factor at the end (0,0,0 = off)
+    float4 _WildsFarRock_ST;     // far terrain rock detail: 1/tile (m), strength, 1/mean luminance of the texture
     half4 _WildsAmbSky, _WildsAmbEq, _WildsAmbGnd;   // trilight ambient (linear), set by TimeOfDay: replaces the per-pixel SampleSH
 CBUFFER_END
 

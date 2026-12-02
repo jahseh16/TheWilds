@@ -9,7 +9,7 @@ namespace Wilds.EditorTools
 {
     /// <summary>
     /// Phase 3C - atmosphere and performance, always at High quality, WITHOUT touching the heightmap (hash compared):
-    ///  - one quality level: the High URP asset everywhere (70 m shadows, 1 cascade at 2048, hard shadows filtered by the
+    ///  - one quality level: the High URP asset everywhere (48 m shadows, 1 cascade at 1024, hard shadows filtered by the
     ///    hardware, no MSAA, depth priming, full render scale with automatic dynamic resolution on slow GPUs), applied by the
     ///    HighQuality component; the Low/Medium presets and their HUD button are gone;
     ///  - culling: trees and ground cover per object against the view (TreeField/CoverField), chunks behind hills skipped,
@@ -146,9 +146,11 @@ namespace Wilds.EditorTools
             var high = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/WildsURP_High.asset");
             if (high == null) throw new System.Exception("Wilds: Assets/Settings/WildsURP_High.asset is missing (run Wilds/Setup Phase 2)");
             var so = new SerializedObject(high);
-            so.FindProperty("m_ShadowDistance").floatValue = 70f;
+            so.FindProperty("m_ShadowDistance").floatValue = 40f;
             so.FindProperty("m_ShadowCascadeCount").intValue = 1;
-            so.FindProperty("m_MainLightShadowmapResolution").intValue = 2048;
+            so.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
+            so.FindProperty("m_ShadowDepthBias").floatValue = Phase2Setup.ShadowDepthBias;
+            so.FindProperty("m_ShadowNormalBias").floatValue = Phase2Setup.ShadowNormalBias;
             // hard shadows: URP's soft shadows on Android choose their filter with a dynamic branch that compiles all three
             // filters into every pixel shader; measured ~100 ms per frame on an Adreno 610. Hard = hardware bilinear PCF.
             so.FindProperty("m_SoftShadowsSupported").boolValue = false;
@@ -212,7 +214,7 @@ namespace Wilds.EditorTools
 
             // ---- culling ----
             var tf = Object.FindFirstObjectByType<TreeField>();
-            if (tf != null) { tf.nearRadius = LodBands.NearEnd; tf.lod1Radius = LodBands.FarEnd; tf.terrainOcclusion = true; EditorUtility.SetDirty(tf); }
+            if (tf != null) { tf.nearRadius = LodBands.PhysicsRadius; tf.lod0Radius = LodBands.Lod0End; tf.lod1Radius = LodBands.Lod1End; tf.terrainOcclusion = true; EditorUtility.SetDirty(tf); }
             var cf = Object.FindFirstObjectByType<CoverField>();
             if (cf != null) { cf.chunkSize = 16f; EditorUtility.SetDirty(cf); }
             BakeOcclusion();

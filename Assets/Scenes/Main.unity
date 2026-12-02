@@ -26224,7 +26224,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.2
-  far clip plane: 650
+  far clip plane: 900
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -33333,6 +33333,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.HighQuality
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   targetFrameRate: 60
+  farRock: {fileID: 2800000, guid: 2fef8e5ce16555ea1b8871dff648f0d9, type: 3}
+  farRockTile: 14
+  farRockStrength: 0.85
+  farRockMeanLuma: 0.13006698
+  altitudeFogStart: 20
+  altitudeFogEnd: 140
+  altitudeFogFactor: 0.3
 --- !u!114 &1582535305
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -33347,7 +33354,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.DynamicResolution
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   minFps: 30
-  minScale: 0.75
+  minScale: 0.65
   maxScale: 1
   step: 0.05
   raiseHeadroom: 0.8
@@ -45633,19 +45640,31 @@ MonoBehaviour:
     maxDistance: 70
   player: {fileID: 1896924558}
   viewCamera: {fileID: 1264015877}
-  nearRadius: 34
-  lod1Radius: 55
-  farRadius: 450
+  nearRadius: 12
+  lod0Radius: 40
+  lod1Radius: 80
+  farRadius: 290
   chunkSize: 64
-  proxyHysteresis: 6
-  prewarmPerKind: 32
+  proxyHysteresis: 4
+  prewarmPerKind: 8
   activationsPerFrame: 4
   sliceFrames: 4
   mediumShadows: 1
+  drawNear: 1
   drawMedium: 1
   drawFar: 1
+  shadowMargin: 4
+  shadowHysteresis: 6
   terrainOcclusion: 1
   occlusionFrom: 60
+  stumpMeshes:
+  - {fileID: 4300000, guid: 07346152f2a69a9edb10a8a83884986d, type: 2}
+  - {fileID: 4300000, guid: a80c7a16025fcb81d989b39e28d099d5, type: 2}
+  stumpMaterials:
+  - {fileID: 2100000, guid: 05af882d300160dfc8da165513d0dc2f, type: 2}
+  - {fileID: 2100000, guid: 4b4aec429c9e97d84a7204ca020082c6, type: 2}
+  stumpMeshWidth: 1.5891926
+  chipMaterial: {fileID: 2100000, guid: 0df2cf7cb80686c62991b5dd4f35d2bb, type: 2}
 --- !u!4 &2103394194
 Transform:
   m_ObjectHideFlags: 0

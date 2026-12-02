@@ -8,6 +8,20 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
 
+// Far terrain (base pass, beyond basemapDistance): the baked basemap is only colour, so a real rock scan (aerial_rocks_02,
+// one fetch) is projected vertically along the slope - horizontal strata on the cliffs - and steep faces are shaded a little
+// darker. Flat ground is left as the basemap paints it.
+TEXTURE2D(_WildsFarRock); SAMPLER(sampler_WildsFarRock);
+half3 WildsFarRock(half3 albedo, float3 positionWS, half3 normalWS)
+{
+    half slope = 1.0h - saturate(normalWS.y);
+    half k = smoothstep(0.25h, 0.65h, slope) * (half)_WildsFarRock_ST.y;
+    float2 t = normalize(float2(-normalWS.z, normalWS.x) + float2(1e-4, 0));
+    float2 uv = float2(dot(positionWS.xz, t), positionWS.y) * _WildsFarRock_ST.x;
+    half d = dot(SAMPLE_TEXTURE2D(_WildsFarRock, sampler_WildsFarRock, uv).rgb, half3(0.30h, 0.59h, 0.11h)) * (half)_WildsFarRock_ST.z;
+    return albedo * lerp(1.0h, d * (1.0h - 0.18h * slope), k);
+}
+
 // Terrain lighting matched to the rest of the forest (Wilds/Vegetation): Lambert + the trilight ambient + a cheap Blinn-Phong
 // sheen driven by the layer smoothness (wet mud, sand), instead of URP's PBR path (GGX, per-pixel SH, reflection cubemap),
 // which cost ~5 ms per frame on an Adreno 610 for a nearly identical matte forest floor.
@@ -111,10 +125,11 @@ void InitializeInputData(Varyings IN, half3 normalTS, out InputData inputData)
     #endif
 
     #ifdef _ADDITIONAL_LIGHTS_VERTEX
-        inputData.fogCoord = InitializeInputDataFog(float4(IN.positionWS, 1.0), IN.fogFactorAndVertexLight.x);
+        inputData.fogCoord = InitializeInputDataFog(float4(IN.positionWS, 1.0), IN.fogFactorAndVertexLight.x) * WildsAltitudeFog(IN.positionWS.y);
         inputData.vertexLighting = IN.fogFactorAndVertexLight.yzw;
     #else
-    inputData.fogCoord = InitializeInputDataFog(float4(IN.positionWS, 1.0), IN.fogFactor);
+    // The Wilds: URP 17 evaluates the terrain fog per pixel (_FOG_FRAGMENT): thinner air up the mountain is applied here
+    inputData.fogCoord = InitializeInputDataFog(float4(IN.positionWS, 1.0), IN.fogFactor) * WildsAltitudeFog(IN.positionWS.y);
     #endif
 
     inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.clipPos);
@@ -509,6 +524,9 @@ void SplatmapFragment(
     return PackGBuffersBRDFData(brdfData, inputData, smoothness, color.rgb, occlusion);
 #else
 
+#ifdef TERRAIN_SPLAT_BASEPASS
+    albedo = WildsFarRock(albedo, inputData.positionWS, inputData.normalWS);
+#endif
     // The Wilds lighting instead of URP's PBR (measured -6 ms on an Adreno 610, the same matte forest floor)
     half4 color = half4(WildsTerrainLighting(inputData, albedo, smoothness, occlusion), alpha);
 

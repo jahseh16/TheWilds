@@ -57,6 +57,26 @@ namespace Wilds.EditorTools
         const float SmallRange = 70f;    // bushes and saplings: drawn to 70 m, dithered out over the last metres
         const int Beech0 = 0, Beech1 = 1, Pine0 = 2, Pine1 = 3, Spruce0 = 4, Spruce1 = 5, Bush0 = 6, Bush1 = 7, SapBeech = 8, SapSpruce = 9, SapMaple = 10, SapOak = 11;
 
+        /// <summary>
+        /// Rebuilds ONLY the tree meshes and prefabs in place (same GUIDs): no tree is moved, the ground cover, the canopy gaps
+        /// and the terrain stay as they are. For generator changes (leaf card scale per LOD, no trunk stubs).
+        /// </summary>
+        [MenuItem("Wilds/Rebuild tree meshes only (keeps placements)")]
+        public static void RebuildMeshes()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var kinds = MakeKinds(out int[] tris);
+            AssetDatabase.SaveAssets();
+            ValidateNearPrefabs(kinds);
+            var field = Object.FindFirstObjectByType<TreeField>();
+            field.kinds = kinds;
+            EditorUtility.SetDirty(field);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("Wilds: tree meshes rebuilt (placements kept). LOD tris " + string.Join(",", tris));
+        }
+
         [MenuItem("Wilds/Phase 3B - Trees (keeps heightmap and alphamaps)")]
         public static void Apply()
         {
@@ -120,6 +140,7 @@ namespace Wilds.EditorTools
             m.SetVector("_LodIn", lodIn); m.SetVector("_LodOut", lodOut);
             if (nor != null) { m.SetTexture("_BumpMap", nor); m.SetFloat("_UseNormalMap", 1f); m.SetFloat("_BumpScale", 1.1f); m.EnableKeyword("_NORMALMAP"); }
             else { m.SetFloat("_UseNormalMap", 0f); m.DisableKeyword("_NORMALMAP"); }
+            m.SetFloat("_NoReceive", 1f); m.EnableKeyword("_RECEIVE_SHADOWS_OFF");   // shadows fall on the ground only, never as flickering blotches on bark or leaves
             m.renderQueue = leaves ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Geometry;
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
@@ -173,9 +194,11 @@ namespace Wilds.EditorTools
 
             var bands = new[]
             {
+                // overlapping dithers: the next LOD fades in over the first half of a band, the current one fades out over the
+                // second half (one of them is always whole): LOD0 -> LOD1 at 40-48 m, LOD1 -> LOD2 at 88-100 m
                 (Vector4.zero, Band(LodBands.NearMid, LodBands.NearEnd)),
-                (Band(LodBands.NearStart, LodBands.NearMid), Band(LodBands.FarStart, LodBands.FarEnd)),
-                (Band(LodBands.FarStart, LodBands.FarEnd), Vector4.zero),
+                (Band(LodBands.NearStart, LodBands.NearMid), Band(LodBands.FarMid, LodBands.FarEnd)),
+                (Band(LodBands.FarStart, LodBands.FarMid), Vector4.zero),
             };
             var logDrop = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/LogDrop.prefab");
             var kinds = new List<TreeField.Kind>(); var triList = new List<int>();
@@ -188,6 +211,7 @@ namespace Wilds.EditorTools
                 {
                     bark[l] = Mat("Tree_" + sp + "Bark_L" + l, barkTex[form].d, l == 0 ? barkTex[form].n : null, false, barkTint[form], bands[l].Item1, bands[l].Item2);
                     leaf[l] = Mat("Tree_" + sp + "Leaves_L" + l, leafTex[form], null, true, leafTint[form], bands[l].Item1, bands[l].Item2);
+                    if (l > 0) leaf[l].SetFloat("_Cull", (float)CullMode.Back);     // two-sided leaf cards only on LOD0: half the overdraw of the far crowns
                     if (form != Form.Broadleaf) { leaf[l].SetFloat("_TransStrength", 0.55f); leaf[l].SetFloat("_TintVar", 0.55f); }
                 }
                 species[form] = (bark, leaf);

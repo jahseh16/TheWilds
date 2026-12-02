@@ -26,6 +26,7 @@ Shader "Wilds/Vegetation"
         _TintDark("Tint variation: dark/cool end", Color) = (0.80, 0.90, 0.78, 1)
         _TintLight("Tint variation: light/warm end", Color) = (1.12, 1.08, 0.80, 1)
         _GrassWiden("Solid grass: blade widening per metre", Float) = 0
+        [Toggle(_RECEIVE_SHADOWS_OFF)] _NoReceive("Do not receive shadows (bark, wood and leaves stay evenly lit; shadows fall only on the ground)", Float) = 0
     }
     SubShader
     {
@@ -129,6 +130,7 @@ Shader "Wilds/Vegetation"
             // already in the depth buffer, and a discard here would only stop the GPU from rejecting hidden leaves early
             #pragma multi_compile _ WILDS_DEPTH_PRIMED
             #pragma shader_feature_local _WILDS_SOLID
+            #pragma shader_feature_local_fragment _RECEIVE_SHADOWS_OFF
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
@@ -189,7 +191,11 @@ Shader "Wilds/Vegetation"
                 half3 t = normalize(i.tangentWS.xyz); half3 b = cross(n, t) * i.tangentWS.w;
                 n = normalize(nTS.x * t + nTS.y * b + nTS.z * n);
             #endif
+            #if defined(_RECEIVE_SHADOWS_OFF)
+                Light l = GetMainLight();
+            #else
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+            #endif
                 // wrapped diffuse: foliage cards light softly through, never flat black on the shadow side
                 half ndl = saturate(dot(n, l.direction) * 0.6h + 0.4h);
                 half ao = i.aoFog.x;
@@ -296,7 +302,7 @@ Shader "Wilds/Vegetation"
                 UNITY_SETUP_INSTANCE_ID(i);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float3 ws = TransformObjectToWorld(i.positionOS.xyz);
-                ws += WindOffset(ws, origin, i.color.a);
+                ws += WindOffset(ws, origin, i.color.a) * 0.15;     // almost still in the shadow map: the shadow on the ground does not boil
                 float3 nws = TransformObjectToWorldNormal(i.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -311,7 +317,7 @@ Shader "Wilds/Vegetation"
 
             half4 frag(Varyings i) : SV_Target
             {
-                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a - _Cutoff);
+                clip(AlphaCover(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * _BaseColor.a) - 0.25h);    // the same cut-out as the colour pass
                 return 0;
             }
             ENDHLSL

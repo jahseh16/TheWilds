@@ -74,6 +74,7 @@ namespace Wilds
             if (tok == "walk") { walking = true; undo.Add(() => { walking = false; input.UiMove = Vector2.zero; }); return; }
             if (tok == "turn") { turning = true; undo.Add(() => turning = false); return; }
             if (tok == "long") { settle = 8f; window = 8f; undo.Add(() => { settle = 2f; window = 5f; }); return; }
+            if (tok == "lod0off") { trees.drawNear = false; undo.Add(() => trees.drawNear = true); return; }
             if (tok == "lod1off") { trees.drawMedium = false; undo.Add(() => trees.drawMedium = true); return; }
             if (tok == "lod2off") { trees.drawFar = false; undo.Add(() => trees.drawFar = true); return; }
             if (tok == "prime0")
@@ -246,7 +247,7 @@ namespace Wilds
                 Array.Sort(samples, 0, m);
                 float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
                 Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | " +
-                          $"trees mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)}");
+                          $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)}");
                 Next();
             }
         }

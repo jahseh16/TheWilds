@@ -32,22 +32,25 @@ namespace Wilds
                 float d = (n.transform.position - transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = n; }
             }
-            if (best != null) best.Hit(); else Message?.Invoke("Nada que golpear aquí");
+            if (best != null) best.Hit(transform.position); else Message?.Invoke("Nada que golpear aquí");
         }
 
         void DoPickup()
         {
+            // one item per press: the nearest one in reach (towards where the survivor looks)
             var cols = Physics.OverlapSphere(transform.position, 2.6f, ~0, QueryTriggerInteraction.Collide);
-            int got = 0;
+            ItemPickup best = null; float bd = float.MaxValue;
             foreach (var col in cols)
             {
                 var it = col.GetComponentInParent<ItemPickup>();
-                if (it == null) continue;
-                inventory.Add(it.type, it.amount);
-                Destroy(it.gameObject);
-                got++;
+                if (it == null || it == best) continue;
+                var to = it.transform.position - transform.position; to.y = 0f;
+                float d = to.sqrMagnitude - 0.5f * Mathf.Max(0f, Vector3.Dot(to.normalized, transform.forward));   // slight preference for the one in front
+                if (d < bd) { bd = d; best = it; }
             }
-            if (got == 0) Message?.Invoke("Nada que recoger cerca");
+            if (best == null) { Message?.Invoke("Nada que recoger cerca"); return; }
+            inventory.Add(best.type, best.amount);
+            Destroy(best.gameObject);
         }
     }
 }

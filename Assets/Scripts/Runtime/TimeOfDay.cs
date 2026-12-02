@@ -184,6 +184,13 @@ namespace Wilds
             return flat * Mathf.Sqrt(1f - minSin * minSin) + Vector3.up * minSin;
         }
 
+        /// <summary>Turns the light only once it has moved more than 0.05 deg: the shadow map keeps the same texel grid in
+        /// between, so the shadow edges on the ground do not crawl every frame as the sun moves.</summary>
+        void SetLightRotation(Quaternion q)
+        {
+            if (Quaternion.Angle(sun.transform.rotation, q) > 0.05f) sun.transform.rotation = q;
+        }
+
         public void Apply()
         {
             if (sun == null) return;
@@ -201,7 +208,7 @@ namespace Wilds
             {
                 float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-4f, 2f, elev));
                 sun.color = env.sun; sun.intensity = env.sunInt * fade;
-                sun.transform.rotation = Quaternion.LookRotation(-Raised(sunDir, 6f));
+                SetLightRotation(Quaternion.LookRotation(-Raised(sunDir, 6f)));
                 float sh = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 9f, elev));
                 sun.shadowStrength = sh;
                 var mode = sh > 0.02f ? LightShadows.Hard : LightShadows.None;
@@ -211,7 +218,7 @@ namespace Wilds
             {
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, -12f, elev));
                 sun.color = MoonLight; sun.intensity = 0.34f * k;
-                sun.transform.rotation = Quaternion.LookRotation(-Raised(moonDir, 50f));
+                SetLightRotation(Quaternion.LookRotation(-Raised(moonDir, 50f)));
                 if (sun.shadows != LightShadows.None) sun.shadows = LightShadows.None;
             }
 

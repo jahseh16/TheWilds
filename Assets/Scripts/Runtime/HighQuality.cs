@@ -5,8 +5,8 @@ using UnityEngine.Rendering.Universal;
 namespace Wilds
 {
     /// <summary>
-    /// The game always runs at High quality on every Android device (no Low/Medium presets): the High URP asset (2048
-    /// shadow map, 2 cascades, soft shadows, MSAA 2x, full render scale), full ground-cover radius and density, LOD bias 1.4,
+    /// The game always runs at High quality on every Android device (no Low/Medium presets): the High URP asset (1024
+    /// shadow map, 1 cascade over 48 m, hard shadows, no MSAA, depth priming, automatic dynamic resolution), full ground-cover radius and density, LOD bias 1.4,
     /// full-resolution textures, 60 fps target. Performance comes from the renderers (pooling, culling, cheap shadow meshes),
     /// never from cutting what is on screen.
     /// </summary>
@@ -15,6 +15,11 @@ namespace Wilds
     {
         public UniversalRenderPipelineAsset asset;
         public int targetFrameRate = 60;
+
+        [Header("Mountain from afar (Wilds terrain shader)")]
+        public Texture2D farRock;                     // real rock scan for the far terrain (aerial_rocks_02)
+        public float farRockTile = 14f, farRockStrength = 0.85f, farRockMeanLuma = 0.42f;
+        public float altitudeFogStart = 20f, altitudeFogEnd = 140f, altitudeFogFactor = 0.3f;
 
         RenderPipelineAsset original;
         float originalLodBias; int originalTextureLimit;
@@ -29,6 +34,12 @@ namespace Wilds
             QualitySettings.globalTextureMipmapLimit = 0;         // full-resolution textures
             Shader.SetGlobalFloat("_WildsFadeScale", 1f);         // ground cover at its full draw radius
             PerfProbe.StartIfRequested(gameObject);               // device cost breakdown, only with the launch extra
+            Shader.SetGlobalVector("_WildsAltFog", new Vector4(altitudeFogStart, altitudeFogEnd, altitudeFogFactor, 0f));
+            if (farRock != null)
+            {
+                Shader.SetGlobalTexture("_WildsFarRock", farRock);
+                Shader.SetGlobalVector("_WildsFarRock_ST", new Vector4(1f / Mathf.Max(1f, farRockTile), farRockStrength, 1f / Mathf.Max(0.05f, farRockMeanLuma), 0f));
+            }
             Primed = GlobalKeyword.Create("WILDS_DEPTH_PRIMED");
             RenderPipelineManager.beginCameraRendering += BeginCamera;
         }
