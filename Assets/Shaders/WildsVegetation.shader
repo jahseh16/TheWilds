@@ -300,9 +300,8 @@ Shader "Wilds/Vegetation"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(i);
-                float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float3 ws = TransformObjectToWorld(i.positionOS.xyz);
-                ws += WindOffset(ws, origin, i.color.a) * 0.15;     // almost still in the shadow map: the shadow on the ground does not boil
+                // no wind in the shadow map: the crowns sway in colour, their shadow on the ground stays perfectly still
                 float3 nws = TransformObjectToWorldNormal(i.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z

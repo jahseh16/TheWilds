@@ -6,7 +6,7 @@
 //    instead of clipping.
 // TimeOfDay sets the globals per moment of the day:
 //   _WildsHeightFog  x = density at the base height (1/m), y = base height (m), z = falloff (m), w = max amount (0 = off)
-//   _WildsTonemap    x = exposure, y = 1 on / 0 off
+//   _WildsTonemap    x = exposure, y = 1 on / 0 off, z = contrast (1 = none), w = saturation (1 = none)
 #ifndef WILDS_GRADE_INCLUDED
 #define WILDS_GRADE_INCLUDED
 #include "WildsFire.hlsl"
@@ -38,6 +38,12 @@ half3 WildsTonemap(half3 c)
 {
     UNITY_BRANCH if (_WildsTonemap.y < 0.5) return c;
     half3 x = c * (half)_WildsTonemap.x;
+    // contrast around mid grey (a power curve in linear = a straight contrast in log space, as grading tools do it before
+    // the filmic curve) and saturation around the luminance: a few ALU, no extra pass
+    half con = _WildsTonemap.z > 0.0 ? (half)_WildsTonemap.z : 1.0h, sat = _WildsTonemap.w > 0.0 ? (half)_WildsTonemap.w : 1.0h;
+    x = 0.18h * pow(max(x * (1.0h / 0.18h), 1e-4h), con);
+    half l = dot(x, half3(0.2126h, 0.7152h, 0.0722h));
+    x = max(lerp(l.xxx, x, sat), 0.0h);
     return saturate((x * (2.51h * x + 0.03h)) / (x * (2.43h * x + 0.59h) + 0.14h));
 }
 

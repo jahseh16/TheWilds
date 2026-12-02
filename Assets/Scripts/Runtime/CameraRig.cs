@@ -23,6 +23,7 @@ namespace Wilds
         public float eyeHeight = 1.62f;          // survivor is ~1.75 m tall
         public float switchTime = 0.3f;          // seconds for the 1st <-> 3rd person move
         public float collisionRadius = 0.3f;
+        public float lookDamping = 14f;          // 1/s: the view follows the finger quickly and settles smoothly (frame-rate independent)
 
         public bool FirstPerson { get; private set; }
         public event Action<bool> ViewChanged;
@@ -33,6 +34,7 @@ namespace Wilds
         Renderer[] body;
         UnityEngine.Rendering.ShadowCastingMode[] bodyShadows;
         bool bodyHidden;
+        float targetYaw, targetPitch, appliedYaw = float.NaN, appliedPitch = float.NaN;
 
         void Start()
         {
@@ -64,8 +66,14 @@ namespace Wilds
             if (target == null) return;
             if (input != null && input.ConsumeToggleView()) Toggle();
             Vector2 look = input != null ? input.LookDelta : Vector2.zero;
-            Yaw += look.x;
-            Pitch = FirstPerson ? Mathf.Clamp(Pitch - look.y, -75f, 80f) : Mathf.Clamp(Pitch - look.y, -8f, 60f);
+            // the finger moves a target view; the camera eases towards it with an exponential damping (1 - e^(-k dt), the
+            // same result at 20 or 60 FPS). Yaw/Pitch set from outside (respawn, view switch, probes) are taken as they are.
+            if (Yaw != appliedYaw || Pitch != appliedPitch) { targetYaw = Yaw; targetPitch = Pitch; }
+            targetYaw += look.x;
+            targetPitch = FirstPerson ? Mathf.Clamp(targetPitch - look.y, -75f, 80f) : Mathf.Clamp(targetPitch - look.y, -8f, 60f);
+            float follow = 1f - Mathf.Exp(-lookDamping * Time.unscaledDeltaTime);
+            Yaw = Mathf.Lerp(Yaw, targetYaw, follow); Pitch = Mathf.Lerp(Pitch, targetPitch, follow);
+            appliedYaw = Yaw; appliedPitch = Pitch;
             var rot = Quaternion.Euler(Pitch, Yaw, 0f);
 
             // third-person position, kept out of the geometry

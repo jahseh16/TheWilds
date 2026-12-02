@@ -52,11 +52,20 @@ namespace Wilds
         void OnApplicationPause(bool paused) { if (paused) ResetStick(); }
     }
 
-    /// <summary>Drag anywhere on the right side of the screen to rotate the camera.</summary>
+    /// <summary>
+    /// Drag anywhere on the right side of the screen to rotate the camera. The drag is measured in inches of finger travel
+    /// (pixels / Screen.dpi), so the same swipe turns the view the same amount on any phone; it is a distance, not a speed,
+    /// so it does not depend on the frame rate. CameraRig smooths the result.
+    /// </summary>
     public class LookArea : MonoBehaviour, IDragHandler
     {
         public InputBridge input;
-        public float sensitivity = 0.12f;
-        public void OnDrag(PointerEventData e) { input.UiLook += e.delta * sensitivity; }
+        public float degreesPerInch = 80f;       // a ~2.3 inch swipe (half of a phone held sideways) turns ~180 deg
+        public float sensitivity = 1f;           // player setting multiplier
+        public void OnDrag(PointerEventData e)
+        {
+            float dpi = Screen.dpi > 50f ? Screen.dpi : 400f;
+            input.UiLook += e.delta * (degreesPerInch * sensitivity / dpi);
+        }
     }
 }

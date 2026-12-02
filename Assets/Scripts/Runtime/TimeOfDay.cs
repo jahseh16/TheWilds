@@ -20,8 +20,11 @@ namespace Wilds
 
         [Header("Final look (WildsGrade.hlsl, inside every Wilds shader)")]
         public bool tonemap = true;                 // ACES filmic
-        public float dayExposure = 1.1f, nightExposure = 2.0f;
-        public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.55f;
+        public float dayExposure = 1.0f, nightExposure = 2.0f;
+        public float dayContrast = 1.2f, nightContrast = 1.05f;          // around mid grey, before ACES: deeper shadows, less milky
+        public float daySaturation = 1.15f, nightSaturation = 1.0f;     // livelier greens and earth by day
+        public float dayAmbient = 0.85f;                                 // sky fill in the shaded side by day (1 = as the table)
+        public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.45f;
         public float dayMist = 0.0030f, dawnMist = 0.0075f, duskMist = 0.0045f, nightMist = 0.0035f;
         public static bool GradeOff;                // PerfProbe: measure the cost of the final look
 
@@ -211,7 +214,7 @@ namespace Wilds
                 SetLightRotation(Quaternion.LookRotation(-Raised(sunDir, 6f)));
                 float sh = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 9f, elev));
                 sun.shadowStrength = sh;
-                var mode = sh > 0.02f ? LightShadows.Hard : LightShadows.None;
+                var mode = sh > 0.02f ? LightShadows.Soft : LightShadows.None;
                 if (sun.shadows != mode) sun.shadows = mode;
             }
             else
@@ -243,9 +246,12 @@ namespace Wilds
             float dayK = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-10f, 5f, elev));
             float lowSun = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 30f, elev));
             float mist = Mathf.Lerp(nightMist, Mathf.Lerp(dayMist, time < 0.5f ? dawnMist : duskMist, lowSun), dayK);
-            Shader.SetGlobalVector(TonemapId, new Vector4(Mathf.Lerp(nightExposure, dayExposure, dayK), tonemap && !GradeOff ? 1f : 0f, 0f, 0f));
+            Shader.SetGlobalVector(TonemapId, new Vector4(Mathf.Lerp(nightExposure, dayExposure, dayK), tonemap && !GradeOff ? 1f : 0f,
+                                                          Mathf.Lerp(nightContrast, dayContrast, dayK), Mathf.Lerp(nightSaturation, daySaturation, dayK)));
             // the trilight ambient for the hand-written shaders (WildsAmbient): same colours as RenderSettings, in linear space
-            Shader.SetGlobalColor(AmbSkyId, env.ambSky.linear); Shader.SetGlobalColor(AmbEqId, env.ambEq.linear); Shader.SetGlobalColor(AmbGndId, env.ambGnd.linear);
+            // (a little less fill by day: the shaded side of trunks and the ground under the canopy stay rich, not grey)
+            float amb = Mathf.Lerp(1f, dayAmbient, dayK);
+            Shader.SetGlobalColor(AmbSkyId, env.ambSky.linear * amb); Shader.SetGlobalColor(AmbEqId, env.ambEq.linear * amb); Shader.SetGlobalColor(AmbGndId, env.ambGnd.linear * amb);
             Shader.SetGlobalVector(HeightFogId, new Vector4(mist, heightFogBase, heightFogFalloff, GradeOff ? 0f : heightFogMax));
 
             var refl = Color.Lerp(env.horizon, env.zenith, 0.35f);

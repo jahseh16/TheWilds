@@ -146,14 +146,16 @@ namespace Wilds.EditorTools
             var high = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/WildsURP_High.asset");
             if (high == null) throw new System.Exception("Wilds: Assets/Settings/WildsURP_High.asset is missing (run Wilds/Setup Phase 2)");
             var so = new SerializedObject(high);
-            so.FindProperty("m_ShadowDistance").floatValue = 40f;
+            so.FindProperty("m_ShadowDistance").floatValue = 30f;   // 1024 texels over 30 m: ~3 cm per texel on the ground
             so.FindProperty("m_ShadowCascadeCount").intValue = 1;
             so.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
             so.FindProperty("m_ShadowDepthBias").floatValue = Phase2Setup.ShadowDepthBias;
             so.FindProperty("m_ShadowNormalBias").floatValue = Phase2Setup.ShadowNormalBias;
-            // hard shadows: URP's soft shadows on Android choose their filter with a dynamic branch that compiles all three
-            // filters into every pixel shader; measured ~100 ms per frame on an Adreno 610. Hard = hardware bilinear PCF.
-            so.FindProperty("m_SoftShadowsSupported").boolValue = false;
+            // soft shadows, Low (4-tap PCF). URP picks the filter per pixel with a dynamic branch over all three filters on
+            // Android (once measured ~100 ms per frame on an Adreno 610); the shadow-receiving terrain shaders pin it
+            // statically to the Low filter instead (see _SHADOWS_SOFT_LOW in Assets/Shaders/Terrain).
+            so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            so.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
             so.FindProperty("m_MSAA").intValue = 1;                 // depth priming needs it off
             so.FindProperty("m_RenderScale").floatValue = 1f;
             so.FindProperty("m_UpscalingFilter").intValue = 0;      // Auto (bilinear) when dynamic resolution scales below 1
@@ -183,7 +185,7 @@ namespace Wilds.EditorTools
                 EditorUtility.SetDirty(atm);
             }
             var sun = RenderSettings.sun;
-            if (sun != null) { sun.shadows = LightShadows.Hard; sun.shadowStrength = 1f; sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; EditorUtility.SetDirty(sun); }
+            if (sun != null) { sun.shadows = LightShadows.Soft; sun.shadowStrength = 1f; sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; EditorUtility.SetDirty(sun); }
 
             // ---- sun shafts ----
             var shaftMat = AssetDatabase.LoadAssetAtPath<Material>(Mats + "/LightShafts.mat");

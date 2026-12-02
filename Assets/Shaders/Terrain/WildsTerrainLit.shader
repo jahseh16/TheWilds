@@ -78,6 +78,11 @@ Shader "Wilds/Terrain Lit"
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            // URP 17 on Android (non-XR) turns on _SHADOWS_SOFT, whose filter is chosen per pixel with a dynamic branch over
+            // the Low/Medium/High filters (Shadows.hlsl SampleShadowmap). Pin it statically to the 4-tap Low PCF filter.
+            #if defined(_SHADOWS_SOFT) && !defined(_SHADOWS_SOFT_MEDIUM) && !defined(_SHADOWS_SOFT_HIGH)
+                #define _SHADOWS_SOFT_LOW 1
+            #endif
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
             #pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
@@ -166,6 +171,11 @@ Shader "Wilds/Terrain Lit"
             //#pragma multi_compile _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            // URP 17 on Android (non-XR) turns on _SHADOWS_SOFT, whose filter is chosen per pixel with a dynamic branch over
+            // the Low/Medium/High filters (Shadows.hlsl SampleShadowmap). Pin it statically to the 4-tap Low PCF filter.
+            #if defined(_SHADOWS_SOFT) && !defined(_SHADOWS_SOFT_MEDIUM) && !defined(_SHADOWS_SOFT_HIGH)
+                #define _SHADOWS_SOFT_LOW 1
+            #endif
             #pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
             #pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
