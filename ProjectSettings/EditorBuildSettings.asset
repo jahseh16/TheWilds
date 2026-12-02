@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Island2_Pines.unity
+    guid: 2854d8a50369bea91a5c000c9cfcd31d
+  - enabled: 1
     path: Assets/Scenes/Main.unity
     guid: adb37486effdb34f89ce088d1c9b14ff
   m_configObjects:
