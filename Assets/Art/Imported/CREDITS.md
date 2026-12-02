@@ -83,3 +83,13 @@ fusionadas (cornamenta del venado), pelaje de tarjetas del conejo descartado, es
 | Animaciones del superviviente | `Art/Generated/Characters/SurvivorClips/*.anim` | [Universal Animation Library 1 y 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html) | Quaternius | CC0 |
 | Ciervo, venado, zorro, lobo | `Animals/{Deer,Stag,Fox,Wolf}.fbx` | Ultimate Animated Animal Pack (espejo del autor en [Poly Pizza](https://poly.pizza/u/Quaternius)) | Quaternius | CC0 |
 | Conejo | `Animals/rabbit.fbx`, `Animals/Textures/rabbit-skinn.png` | [OpenGameArt - Rabbit](https://opengameart.org/) (proyecto Kelgar, www.kelgar.org) | Čestmír Dammer (idea de Rick Hoppmann y Keppu) | CC0 |
+
+## Isla 2 - plantilla "Pines" (descargado el 2026-12-02, todo CC0 1.0)
+
+| Uso | Archivos | Fuente | Autor |
+|---|---|---|---|
+| Pinos, árboles, rocas, piedras y plantas low-poly (26 modelos, colores planos, sin texturas ni transparencias) | `Island2/KenneyNatureKit/*.fbx` (licencia en `Kenney_License.txt`) | [Kenney - Nature Kit 2.1](https://kenney.nl/assets/nature-kit) (copia descargada de [OpenGameArt](https://opengameart.org/content/nature-kit)) | Kenney (www.kenney.nl) |
+| Capa "Pasto" del terreno | `CC0/Terrain/grass004_{diff,nor}.jpg` (Color y NormalGL a 1K, sin modificar) | [ambientCG - Grass 004](https://ambientcg.com/a/Grass004) | ambientCG |
+
+Las capas "Tierra", "Arena" y "Roca" reutilizan texturas ya registradas arriba (`Terrain/forest_ground_*`, `CC0/Terrain/forrest_sand_01_*`,
+`CC0/Terrain/aerial_rocks_02_*`). `Generated/Island2/Island2_Palette.png` solo contiene los 10 colores planos de los propios materiales de Kenney.
