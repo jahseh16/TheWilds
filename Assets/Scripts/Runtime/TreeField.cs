@@ -19,7 +19,7 @@ namespace Wilds
         public const float NearFade = 4f, FarFade = 6f;
         public const float NearStart = Lod0End - 2f * NearFade, NearMid = Lod0End - NearFade, NearEnd = Lod0End;   // 32 / 36 / 40
         public const float FarStart = Lod1End - 2f * FarFade, FarMid = Lod1End - FarFade, FarEnd = Lod1End;       // 68 / 74 / 80
-        public const float SaplingFade = 6f;                   // saplings and bushes fade out over the last 6 m of their range
+        public const float SaplingFade = 18f;                  // saplings and bushes thin out (dither) over the last 18 m of their range
         public const float PhysicsRadius = 12f;                // invisible collider/hit objects only this close to the player
     }
 

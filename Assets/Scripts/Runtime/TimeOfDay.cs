@@ -27,7 +27,7 @@ namespace Wilds
         public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.45f;
         public float dayMist = 0.0030f, dawnMist = 0.0075f, duskMist = 0.0045f, nightMist = 0.0035f;
         public static bool GradeOff;                // PerfProbe: measure the cost of the final look
-        public static LightShadows SunShadows = LightShadows.Soft;   // PerfProbe: "hard" measures the soft-shadow cost
+        public static LightShadows SunShadows = LightShadows.Hard;   // 1 hardware-filtered tap on the Adreno 610 (PerfProbe "soft" measures the 4-tap cost)
 
         public static readonly string[] MomentNames = { "Amanecer", "Día", "Atardecer", "Anochecer", "Noche" };
         // clock position of each quick-jump moment, in ascending order: dawn, humid forest day, sunset, dusk, deep night

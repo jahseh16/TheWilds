@@ -92,6 +92,7 @@ namespace Wilds
                     if (r.sharedMaterial != null && r.sharedMaterial.shader.name.Contains("Water")) { var rr = r; rr.forceRenderingOff = true; undo.Add(() => rr.forceRenderingOff = false); }
                 return;
             }
+            if (tok.StartsWith("covr")) { float o = cover.radiusScale; cover.radiusScale = F("covr"); undo.Add(() => cover.radiusScale = o); return; }
             if (tok.StartsWith("basemap")) { float o = terrain.basemapDistance; terrain.basemapDistance = F("basemap"); undo.Add(() => terrain.basemapDistance = o); return; }
             if (tok.StartsWith("pixerr")) { float o = terrain.heightmapPixelError; terrain.heightmapPixelError = F("pixerr"); undo.Add(() => terrain.heightmapPixelError = o); return; }
             if (tok == "clip1") { HighQuality.DepthPrimedShading = false; undo.Add(() => HighQuality.DepthPrimedShading = true); return; }
@@ -167,6 +168,14 @@ namespace Wilds
                 var o = sun.shadows; var ot = TimeOfDay.SunShadows;
                 TimeOfDay.SunShadows = LightShadows.Hard; sun.shadows = LightShadows.Hard;
                 undo.Add(() => { TimeOfDay.SunShadows = ot; sun.shadows = o; });
+            }
+            else if (tok == "soft")
+            {
+                // the old soft (Low, 4-tap) shadows, to measure what hard shadows save; the asset's setter is internal to URP
+                var f = typeof(UniversalRenderPipelineAsset).GetField("m_SoftShadowsSupported", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                bool oa = asset.supportsSoftShadows; var o = sun.shadows; var ot = TimeOfDay.SunShadows;
+                f?.SetValue(asset, true); TimeOfDay.SunShadows = LightShadows.Soft; sun.shadows = LightShadows.Soft;
+                undo.Add(() => { f?.SetValue(asset, oa); TimeOfDay.SunShadows = ot; sun.shadows = o; });
             }
             else if (tok == "animals") { wildlife.ShowcaseInView(cam.transform); undo.Add(() => wildlife.ReleaseAll()); }
             else if (tok == "noanimals") { wildlife.ReleaseAll(); wildlife.enabled = false; undo.Add(() => wildlife.enabled = true); }

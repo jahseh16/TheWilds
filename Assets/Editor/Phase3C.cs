@@ -151,10 +151,10 @@ namespace Wilds.EditorTools
             so.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
             so.FindProperty("m_ShadowDepthBias").floatValue = Phase2Setup.ShadowDepthBias;
             so.FindProperty("m_ShadowNormalBias").floatValue = Phase2Setup.ShadowNormalBias;
-            // soft shadows, Low (4-tap PCF). URP picks the filter per pixel with a dynamic branch over all three filters on
-            // Android (once measured ~100 ms per frame on an Adreno 610); the shadow-receiving terrain shaders pin it
-            // statically to the Low filter instead (see _SHADOWS_SOFT_LOW in Assets/Shaders/Terrain).
-            so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            // hard shadows: one hardware-filtered (bilinear PCF) tap per pixel, the cheapest filter for the Adreno 610 inside the
+            // forest. (If soft ones come back: URP picks the filter per pixel with a dynamic branch on Android, so the terrain
+            // shaders pin it statically to Low - see _SHADOWS_SOFT_LOW in Assets/Shaders/Terrain.)
+            so.FindProperty("m_SoftShadowsSupported").boolValue = false;
             so.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
             so.FindProperty("m_MSAA").intValue = 1;                 // depth priming needs it off
             so.FindProperty("m_RenderScale").floatValue = 1f;
@@ -185,7 +185,7 @@ namespace Wilds.EditorTools
                 EditorUtility.SetDirty(atm);
             }
             var sun = RenderSettings.sun;
-            if (sun != null) { sun.shadows = LightShadows.Soft; sun.shadowStrength = 1f; sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; EditorUtility.SetDirty(sun); }
+            if (sun != null) { sun.shadows = LightShadows.Hard; sun.shadowStrength = 1f; sun.shadowBias = 0.05f; sun.shadowNormalBias = 0.4f; EditorUtility.SetDirty(sun); }
 
             // ---- sun shafts ----
             var shaftMat = AssetDatabase.LoadAssetAtPath<Material>(Mats + "/LightShafts.mat");

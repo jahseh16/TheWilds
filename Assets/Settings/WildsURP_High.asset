@@ -63,7 +63,7 @@ MonoBehaviour:
   m_ShadowDepthBias: 1.2
   m_ShadowNormalBias: 0.8
   m_AnyShadowsSupported: 1
-  m_SoftShadowsSupported: 1
+  m_SoftShadowsSupported: 0
   m_ConservativeEnclosingSphere: 1
   m_NumIterationsEnclosingSphere: 64
   m_SoftShadowQuality: 1

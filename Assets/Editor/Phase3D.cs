@@ -92,7 +92,7 @@ namespace Wilds.EditorTools
                 EditorUtility.SetDirty(hq);
             }
             var dyn = Object.FindFirstObjectByType<DynamicResolution>();
-            if (dyn != null) { dyn.minScale = 0.78f; EditorUtility.SetDirty(dyn); }
+            if (dyn != null) { dyn.minScale = 0.64f; EditorUtility.SetDirty(dyn); }
             var cam = Camera.main;
             if (cam != null) { cam.farClipPlane = 900f; EditorUtility.SetDirty(cam); }
 

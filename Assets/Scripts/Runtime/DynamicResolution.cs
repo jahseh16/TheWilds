@@ -16,7 +16,7 @@ namespace Wilds
     {
         public UniversalRenderPipelineAsset asset;
         public float minFps = 30f;
-        [Range(0.5f, 1f)] public float minScale = 0.78f;
+        [Range(0.5f, 1f)] public float minScale = 0.64f;
         public float maxScale = 1f;
         public float step = 0.05f;
         public float raiseHeadroom = 0.80f;     // climb only when frames take < 80 % of the budget at the current scale ...

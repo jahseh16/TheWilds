@@ -8,8 +8,11 @@ namespace Wilds
     /// Ground cover drawn with GPU instancing around the camera: one instanced draw per plant kind, whatever the number of
     /// tufts. Instances are bucketed in 16 m chunks; only chunks within each kind's radius and inside the view frustum are
     /// considered, and inside a chunk that straddles the edge of the view each tuft is tested on its own (nothing behind the
-    /// camera is drawn). Ground cover never casts shadows. The vegetation shader shrinks every tuft to nothing over its last
-    /// metres, so nothing pops. Nothing is allocated per frame.
+    /// camera is drawn). Ground cover never casts shadows. Like the trees (LodBands), each kind thins out with the dithered
+    /// fade of the vegetation shader over the outer ditherFraction of its radius (tufts drop out one by one, pixel-stable),
+    /// and also shrinks over the last shrinkFraction, so the edge of the cover is never a line where plants pop or grow out
+    /// of the ground. Both bands come from the radius (one MaterialPropertyBlock per kind): changing a radius keeps them in
+    /// step. Nothing is allocated per frame.
     /// </summary>
     [DefaultExecutionOrder(1000)]        // after the camera rig: culls and fades with this frame's camera
     public class CoverField : MonoBehaviour
@@ -21,8 +24,15 @@ namespace Wilds
         public Kind[] kinds;
         public Camera viewCamera;
         public float chunkSize = 16f;
+        [Range(0.5f, 1.5f)] public float radiusScale = 1f;      // every kind's radius (measurement switch "covr" in PerfProbe)
+        [Range(0f, 0.8f)] public float ditherFraction = 0.4f;   // outer part of the radius where tufts thin out (dither)
+        [Range(0f, 0.5f)] public float shrinkFraction = 0.15f;  // outer part where they also shrink towards their root
 
         Matrix4x4[] matrices;
+        MaterialPropertyBlock[] blocks;
+        float appliedScale = -1f, appliedDither = -1f, appliedShrink = -1f;
+        static readonly int LodInId = Shader.PropertyToID("_LodIn"), LodOutId = Shader.PropertyToID("_LodOut");
+        static readonly int FadeStartId = Shader.PropertyToID("_FadeStart"), FadeEndId = Shader.PropertyToID("_FadeEnd");
         float[] radius;                                   // per tuft: bounding sphere radius around its root + 0.6 m
         int[][] chunkItems;
         Bounds[] chunkBounds;
@@ -68,8 +78,29 @@ namespace Wilds
             chunkItems = new int[tmp.Length][];
             for (int i = 0; i < tmp.Length; i++) chunkItems[i] = tmp[i].ToArray();
             lists = new List<Matrix4x4>[kinds.Length];
-            for (int k = 0; k < kinds.Length; k++) { lists[k] = new List<Matrix4x4>(2048); maxRadius = Mathf.Max(maxRadius, kinds[k].radius); }
+            blocks = new MaterialPropertyBlock[kinds.Length];
+            for (int k = 0; k < kinds.Length; k++) { lists[k] = new List<Matrix4x4>(2048); blocks[k] = new MaterialPropertyBlock(); }
             if (viewCamera == null) viewCamera = Camera.main;
+        }
+
+        float Radius(int k) => kinds[k].radius * radiusScale;
+
+        /// <summary>The fade bands of every kind, from its radius: dither over the outer ditherFraction, shrink over the outer
+        /// shrinkFraction (both end exactly at the radius, where the tuft is gone - nothing is cut off while still visible).</summary>
+        void ApplyBands()
+        {
+            appliedScale = radiusScale; appliedDither = ditherFraction; appliedShrink = shrinkFraction;
+            maxRadius = 0f;
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                float r = Radius(k);
+                maxRadius = Mathf.Max(maxRadius, r);
+                var b = blocks[k];
+                b.SetVector(LodInId, Vector4.zero);
+                b.SetVector(LodOutId, ditherFraction > 0f ? new Vector4(r * (1f - ditherFraction), r, 0f, 0f) : Vector4.zero);
+                b.SetFloat(FadeStartId, shrinkFraction > 0f ? r * (1f - shrinkFraction) : 0f);
+                b.SetFloat(FadeEndId, shrinkFraction > 0f ? r : 0f);
+            }
         }
 
         Vector4 P(int i) => new Vector4(planes[i].normal.x, planes[i].normal.y, planes[i].normal.z, planes[i].distance);
@@ -84,6 +115,7 @@ namespace Wilds
         void LateUpdate()
         {
             if (viewCamera == null) return;
+            if (appliedScale != radiusScale || appliedDither != ditherFraction || appliedShrink != shrinkFraction) ApplyBands();
             for (int k = 0; k < kinds.Length; k++) lists[k].Clear();
             Vector3 c = viewCamera.transform.position;
             GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
@@ -104,7 +136,7 @@ namespace Wilds
                     {
                         int i = items[j];
                         int k = data.kind[i];
-                        float r = kinds[k].radius;
+                        float r = kinds[k].radius * radiusScale;
                         var pos = data.positions[i];
                         if ((pos - c).sqrMagnitude >= r * r) continue;
                         if (!inside)
@@ -123,7 +155,8 @@ namespace Wilds
                 var list = lists[k];
                 if (list.Count == 0) continue;
                 vis += list.Count;
-                var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true };
+                // never a shadow caster: no shadow-pass draw for thousands of blades on the Adreno 610
+                var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, matProps = blocks[k] };
                 for (int start = 0; start < list.Count; start += 1023)
                     Graphics.RenderMeshInstanced(rp, kinds[k].mesh, 0, list, Mathf.Min(1023, list.Count - start), start);
             }

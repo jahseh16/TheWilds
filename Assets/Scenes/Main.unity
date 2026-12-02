@@ -6451,53 +6451,56 @@ MonoBehaviour:
   - name: GrassOlive
     mesh: {fileID: 4300000, guid: b3c517d048dda7439ae96e05a7999a6a, type: 2}
     material: {fileID: 2100000, guid: 2df6368b941ce9f23ae255fc34fda104, type: 2}
-    radius: 46
+    radius: 56
   - name: GrassOlive2
     mesh: {fileID: 4300000, guid: 422d0218bb4785094a3448fa9e29e610, type: 2}
     material: {fileID: 2100000, guid: 2df6368b941ce9f23ae255fc34fda104, type: 2}
-    radius: 46
+    radius: 56
   - name: GrassDry
     mesh: {fileID: 4300000, guid: db5b6a7403af3d8ed962b6be5714dcf7, type: 2}
     material: {fileID: 2100000, guid: d8f57ad072f5706cca069ab4ba38eef8, type: 2}
-    radius: 46
+    radius: 56
   - name: LeavesOak
     mesh: {fileID: 4300000, guid: 1e0a491f674dd85b799d492e68127b01, type: 2}
     material: {fileID: 2100000, guid: 51765025e1474359a94b149f710c4b5e, type: 2}
-    radius: 34
+    radius: 40
   - name: LeavesMixed
     mesh: {fileID: 4300000, guid: 99aeea6dd438ddb679cae85188e3d6b3, type: 2}
     material: {fileID: 2100000, guid: 51765025e1474359a94b149f710c4b5e, type: 2}
-    radius: 34
+    radius: 40
   - name: fern_01
     mesh: {fileID: 4300000, guid: 03458162bdaa7f77bb2636227efbbb10, type: 2}
     material: {fileID: 2100000, guid: 6fa984fc6915b085fb7b3822965758cb, type: 2}
-    radius: 64
+    radius: 72
   - name: fern_02
     mesh: {fileID: 4300000, guid: 20fb1e0cee6b23f829468526feaa2551, type: 2}
     material: {fileID: 2100000, guid: 0b837ee5baaeba7e6a0f06e81b1aa1bb, type: 2}
-    radius: 64
+    radius: 72
   - name: fern_03
     mesh: {fileID: 4300000, guid: 361a0f0f4cddca4f48b530589e339792, type: 2}
     material: {fileID: 2100000, guid: 45aedd5d3fea01ad3aff648d74e2c0ea, type: 2}
-    radius: 64
+    radius: 72
   - name: nettle_01
     mesh: {fileID: 4300000, guid: 21b907f5ecf9a455c9a655b76824013b, type: 2}
     material: {fileID: 2100000, guid: 9154a2d93414c5e16a7ff1d094adf1d0, type: 2}
-    radius: 62
+    radius: 72
   - name: shrub_01
     mesh: {fileID: 4300000, guid: 58b7b03e30d5406a6b32fce5af12cf9c, type: 2}
     material: {fileID: 2100000, guid: d8571748b89cc94a1ad3731cdaf6e170, type: 2}
-    radius: 62
+    radius: 72
   - name: brush_01
     mesh: {fileID: 4300000, guid: cfce4f9d0e75b56bfa0e79d1480103bc, type: 2}
     material: {fileID: 2100000, guid: c0f5a9e0caa56445ea57f8d5672a4741, type: 2}
-    radius: 62
+    radius: 72
   - name: weed_01
     mesh: {fileID: 4300000, guid: 72085e69681e3a8c6aaabcdb6adc3dfb, type: 2}
     material: {fileID: 2100000, guid: 6b6a6999d5f48cba2a2a8365d565e856, type: 2}
-    radius: 62
+    radius: 72
   viewCamera: {fileID: 1264015877}
   chunkSize: 16
+  radiusScale: 1
+  ditherFraction: 0.4
+  shrinkFraction: 0.15
 --- !u!4 &302432111
 Transform:
   m_ObjectHideFlags: 0
@@ -26100,7 +26103,7 @@ Light:
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 2
+    m_Type: 1
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
@@ -33485,7 +33488,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.DynamicResolution
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   minFps: 30
-  minScale: 0.78
+  minScale: 0.64
   maxScale: 1
   step: 0.05
   raiseHeadroom: 0.8
