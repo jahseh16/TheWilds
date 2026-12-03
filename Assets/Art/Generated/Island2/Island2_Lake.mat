@@ -29,7 +29,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Absorption: 0.7
+    - _Absorption: 0.55
+    - _BankInset: 0
     - _Calm: 0
     - _DepthRange: 16
     - _Detail: 1
@@ -37,14 +38,16 @@ Material:
     - _FoamBoost: 0
     - _FoamWidth: 0.9
     - _River: 0
-    - _WaveStrength: 0.45
+    - _ShoreFoam: 0
+    - _WaveScale: 2
+    - _WaveStrength: 0.35
     m_Colors:
-    - _DeepColor: {r: 0.02, g: 0.26, b: 0.48, a: 1}
+    - _DeepColor: {r: 0.043137256, g: 0.14509805, b: 0.21176471, a: 1}
     - _FoamColor: {r: 0.95, g: 0.98, b: 0.98, a: 1}
     - _LakeDeep: {r: 0.02, g: 0.035, b: 0.03, a: 1}
     - _LakeShallow: {r: 0.14, g: 0.17, b: 0.11, a: 1}
-    - _ShallowColor: {r: 0.18, g: 0.78, b: 0.72, a: 1}
+    - _ShallowColor: {r: 0.101960786, g: 0.29411766, b: 0.36078432, a: 1}
     - _ShoreRect: {r: 322, g: 304.40002, b: 0.0021929822, a: 0.0021929822}
-    - _SkyColor: {r: 0.5480471, g: 0.67801964, b: 0.7898661, a: 1}
+    - _SkyColor: {r: 0.36, g: 0.5, b: 0.64, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

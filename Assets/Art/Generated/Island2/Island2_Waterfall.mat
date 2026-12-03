@@ -30,18 +30,21 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Absorption: 1.3
+    - _Absorption: 1
+    - _BankInset: 1.6
     - _DepthRange: 16
     - _FlowSpeed: 7.5
-    - _FoamBoost: 1
+    - _FoamBoost: 0.85
     - _FoamWidth: 0.9
     - _River: 1
-    - _WaveStrength: 1.2
+    - _ShoreFoam: 1
+    - _WaveScale: 1.5
+    - _WaveStrength: 1
     m_Colors:
-    - _DeepColor: {r: 0.03, g: 0.3, b: 0.46, a: 1}
+    - _DeepColor: {r: 0.043137256, g: 0.14509805, b: 0.21176471, a: 1}
     - _FoamColor: {r: 0.95, g: 0.98, b: 0.98, a: 1}
-    - _ShallowColor: {r: 0.55, g: 0.86, b: 0.86, a: 1}
+    - _ShallowColor: {r: 0.12, g: 0.33, b: 0.42, a: 1}
     - _ShoreRect: {r: 0, g: 0, b: 0.001, a: 0.001}
-    - _SkyColor: {r: 0.55, g: 0.68, b: 0.79, a: 1}
+    - _SkyColor: {r: 0.36, g: 0.5, b: 0.64, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

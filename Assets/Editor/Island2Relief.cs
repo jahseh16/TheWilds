@@ -598,6 +598,10 @@ namespace Wilds.EditorTools
             Folder(parent); AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
 
+        // The Forest-style water palette (#1A4B5C near the shore -> #0B2536 deep). NOTE: the river / torrent / waterfall ribbon meshes were post-processed in
+        // place (widened so the banks bury the edges, hovering ends trimmed and faded, UV2 = inset / fade distances); re-running Scene() regenerates them plain.
+        static readonly Color ForestShallow = new Color(0.102f, 0.294f, 0.361f), ForestDeep = new Color(0.043f, 0.145f, 0.212f);
+
         static Material WaterMat(string path, Material from, System.Action<Material> tweak)
         {
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -690,15 +694,15 @@ namespace Wilds.EditorTools
             {
                 m.SetTexture("_ShoreMap", lakeTex); m.SetVector("_ShoreRect", new Vector4(lakeBox.x, lakeBox.y, 1f / lspan, 1f / lspan));
                 m.SetFloat("_River", 0f); m.DisableKeyword("_RIVER");
-                m.SetColor("_ShallowColor", new Color(0.18f, 0.78f, 0.72f)); m.SetColor("_DeepColor", new Color(0.02f, 0.26f, 0.48f));
-                m.SetFloat("_WaveStrength", 0.45f);
+                m.SetColor("_ShallowColor", ForestShallow); m.SetColor("_DeepColor", ForestDeep);   // The Forest style: dark blue, no foam
+                m.SetFloat("_WaveStrength", 0.35f); m.SetFloat("_WaveScale", 2f); m.SetFloat("_ShoreFoam", 0f);
             });
             Material riverMat = AssetDatabase.LoadAssetAtPath<Material>(PrefabDir + "/Island2_River.mat");
-            var torrentMat = WaterMat(GenDir + "/Island2_Torrent.mat", riverMat, m => { m.SetFloat("_FlowSpeed", 4.2f); m.SetFloat("_FoamBoost", 0.55f); m.SetFloat("_WaveStrength", 1.0f); });
+            var torrentMat = WaterMat(GenDir + "/Island2_Torrent.mat", riverMat, m => { m.SetFloat("_FlowSpeed", 4.2f); m.SetFloat("_FoamBoost", 0f); m.SetFloat("_WaveStrength", 0.6f); });
             var fallMat = WaterMat(GenDir + "/Island2_Waterfall.mat", riverMat, m =>
             {
-                m.SetFloat("_FlowSpeed", 7.5f); m.SetFloat("_FoamBoost", 1f); m.SetFloat("_WaveStrength", 1.2f); m.SetFloat("_Absorption", 1.3f);
-                m.SetColor("_ShallowColor", new Color(0.55f, 0.86f, 0.86f));
+                m.SetFloat("_FlowSpeed", 7.5f); m.SetFloat("_FoamBoost", 0.85f); m.SetFloat("_WaveStrength", 1.0f); m.SetFloat("_Absorption", 1.0f);
+                m.SetColor("_ShallowColor", new Color(0.12f, 0.33f, 0.42f));
             });
 
             var old = GameObject.Find("Island2_Water"); if (old != null) Object.DestroyImmediate(old);

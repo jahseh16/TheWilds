@@ -26,7 +26,9 @@ Shader "Wilds/WaterLite"
         _FoamWidth("Foam width (m)", Range(0.1, 3)) = 0.9
         [Toggle(_RIVER)] _River("River mode (banks from UV, no shore map)", Float) = 0
         _FlowSpeed("River flow speed (m/s)", Float) = 1.3
-        _FoamBoost("Foam streaks over the whole ribbon (torrent 0.5, waterfall 1)", Range(0, 1)) = 0
+        _FoamBoost("Foam streaks over the whole ribbon (waterfall 1, rivers 0)", Range(0, 1)) = 0
+        _ShoreFoam("Foam on the shore / banks (lake and rivers 0, sea 0.3, waterfall 1)", Range(0, 1)) = 1
+        _WaveScale("Ripple frequency (1 = old, 2 = twice as fine)", Range(0.5, 3)) = 1
     }
     SubShader
     {
@@ -53,11 +55,11 @@ Shader "Wilds/WaterLite"
                 float4 _ShoreRect;
                 float _DepthRange;
                 half4 _ShallowColor, _DeepColor, _FoamColor, _SkyColor;
-                half _Absorption, _WaveStrength, _FoamWidth, _FlowSpeed, _FoamBoost;
+                half _Absorption, _WaveStrength, _FoamWidth, _FlowSpeed, _FoamBoost, _ShoreFoam, _WaveScale;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float2 uv1 : TEXCOORD1; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float4 uvScale : TEXCOORD1; };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float2 uv1 : TEXCOORD1; float4 uv2 : TEXCOORD2; };   // river ribbons: x = metres of this cross-section buried under the banks, y / z = distance along the ribbon (m) where the alpha reaches 0 at the start / end (-1e4 / 1e5 = no fade)
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float4 uvScale : TEXCOORD1; float3 ends : TEXCOORD2; };
 
             Varyings vert(Attributes i)
             {
@@ -68,6 +70,7 @@ Shader "Wilds/WaterLite"
                 // UV1 (width here, total length); a plain scaled quad (no UV1) takes them from the object scale.
                 float2 wl = i.uv1.x > 0.0 ? i.uv1 : float2(length(unity_ObjectToWorld._m00_m10_m20), length(unity_ObjectToWorld._m02_m12_m22));
                 o.uvScale = float4(i.uv, wl);
+                o.ends = i.uv2.x != 0.0 || i.uv2.y != 0.0 || i.uv2.z != 0.0 ? i.uv2.xyz : float3(0.0, -1e4, 1e5);   // a mesh without UV2 (sea, lake): no inset, no fade
                 return o;
             }
 
@@ -81,7 +84,7 @@ Shader "Wilds/WaterLite"
                 // ---- depth below the surface (m) and the 2D coordinate the waves and foam run on
                 #if defined(_RIVER)
                     float2 wp = float2(i.uvScale.x * i.uvScale.z, i.uvScale.y * i.uvScale.w - t * _FlowSpeed);   // metres, scrolling downstream
-                    half bank = min(i.uvScale.x, 1.0 - i.uvScale.x) * i.uvScale.z;                                // metres to the nearest bank
+                    half bank = max(min(i.uvScale.x, 1.0 - i.uvScale.x) * i.uvScale.z - i.ends.x, 0.0);               // metres to the visible water line (the ribbon is wider than the water: its edges are buried)
                     half depth = min(bank * 0.9, 3.0);
                     half swash = 0.35 + 0.15 * sin(t * 0.9);
                 #else
@@ -93,10 +96,12 @@ Shader "Wilds/WaterLite"
 
                 // ---- soft waves: slope of three travelling waves, the small one fades out with distance
                 half detail = 1.0 - smoothstep(15.0, 70.0, dist);
-                float2 p = wp + 1.6 * float2(sin(wp.y * 0.17 + t * 0.5), sin(wp.x * 0.13 - t * 0.45));
-                float2 g = float2(0.92, 0.39) * cos(dot(p, float2(0.92, 0.39)) * 0.55 + t * 0.90) * 0.165
-                         + float2(-0.45, 0.89) * cos(dot(p, float2(-0.45, 0.89)) * 0.93 + t * 1.30) * 0.140
-                         + float2(0.25, -0.97) * cos(dot(p, float2(0.25, -0.97)) * 1.90 + t * 1.90) * 0.130 * detail;
+                // slow, fine ripples (frequency x _WaveScale, speed lowered): subtle normal detail, no big swells
+                float2 p = wp + 1.6 * float2(sin(wp.y * 0.17 + t * 0.35), sin(wp.x * 0.13 - t * 0.30));
+                float ws = _WaveScale;
+                float2 g = float2(0.92, 0.39) * cos(dot(p, float2(0.92, 0.39)) * 0.55 * ws + t * 0.55) * 0.150
+                         + float2(-0.45, 0.89) * cos(dot(p, float2(-0.45, 0.89)) * 0.93 * ws + t * 0.80) * 0.130
+                         + float2(0.25, -0.97) * cos(dot(p, float2(0.25, -0.97)) * 1.90 * ws + t * 1.10) * 0.120 * detail;
                 half flatten = 0.85 / (1.0 + dist * 0.025);
                 float2 slope = g * (flatten * _WaveStrength);
                 half3 N = normalize(float3(-slope.x, 1.0, -slope.y));
@@ -122,7 +127,7 @@ Shader "Wilds/WaterLite"
                 half3 col = lerp(body, skyRefl, fresnel);
                 half3 H = normalize(l.direction + V);
                 half nh = saturate(dot(N, H));
-                half spec = pow(nh, 120.0) * 0.55 + pow(nh, 20.0) * 0.07;
+                half spec = pow(nh, 260.0) * 0.85 + pow(nh, 36.0) * 0.05;                   // sharp sun glint, a faint broad sheen
 
                 // ---- animated shore foam: a band on the edge that breathes (swash) + a crest line behind it, broken up by a sine lace
                 half wobble = 0.16 * sin(wp.x * 1.7 + wp.y * 0.6 + t * 1.26) + 0.11 * sin(wp.y * 1.3 - wp.x * 0.5 - t);
@@ -132,7 +137,7 @@ Shader "Wilds/WaterLite"
                 half crest = (1.0 - smoothstep(0.0, 0.25, abs(edge - (0.75 + 0.6 * swash)))) * 0.45;
                 half lace = 0.5 + 0.25 * sin(wp.x * 2.3 + t * 0.7) * sin(wp.y * 2.9 - t * 0.5 + wp.x * 0.7)
                                 + 0.25 * sin(wp.x * 5.1 - t * 0.9 + wp.y * 1.3) * sin(wp.y * 6.3 + t * 0.6);
-                half foam = saturate(band + crest) * smoothstep(0.26, 0.74, lace + band * 0.32);
+                half foam = saturate(band + crest) * smoothstep(0.26, 0.74, lace + band * 0.32) * _ShoreFoam;
                 #if defined(_RIVER)
                     // torrent / waterfall: white streaks that run down the ribbon with the flow, over the whole width
                     half streak = smoothstep(0.30, 0.80, 0.5 + 0.5 * sin(wp.x * 2.9 + 1.6 * sin(wp.y * 0.45)) * sin(wp.y * 1.35 + wp.x * 0.7));
@@ -147,6 +152,11 @@ Shader "Wilds/WaterLite"
                 alpha = max(alpha, fresnel);
                 alpha = lerp(alpha, 0.88, foam * 0.7);
                 alpha *= smoothstep(-0.04, 0.10, depth);
+                #if defined(_RIVER)
+                    // ribbon ends that meet the lake / sea / another ribbon fade out over 6 m instead of ending in a straight cut
+                    float along = i.uvScale.y * i.uvScale.w;
+                    alpha *= smoothstep(i.ends.y, i.ends.y + 6.0, along) * (1.0 - smoothstep(i.ends.z - 6.0, i.ends.z, along));
+                #endif
 
                 // ---- fog per pixel (the sea quad is kilometres wide: per-vertex fog cannot be interpolated), then the horizon blend
                 half fog = ComputeFogFactor(TransformWorldToHClip(i.positionWS).z);
