@@ -45,7 +45,8 @@ Shader "Wilds/Island 2 Terrain Lit (holes)"
 
     HLSLINCLUDE
 
-    #pragma multi_compile_fragment __ _ALPHATEST_ON
+    // always clip the holes map: URP strips the _ALPHATEST_ON variant from player builds when the pipeline asset has Terrain Holes off
+    #define _ALPHATEST_ON 1
 
     ENDHLSL
 

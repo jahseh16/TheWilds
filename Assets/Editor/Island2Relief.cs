@@ -30,7 +30,7 @@ namespace Wilds.EditorTools
         const float MtnRx = 330f, MtnRz = 280f, PeakY = 292f;
 
         // working arrays, [z, x] like TerrainData.SetHeights
-        static float[,] H, B, U, WaterDist, PathDist, TrailDist;
+        static float[,] H, B, U, WaterDist, PathDist, TrailDist, Cover;
 
         // ------------------------------------------------------------------ noise helpers
         static float Fbm(float x, float z, int oct, float freq, float seed)
@@ -208,7 +208,7 @@ namespace Wilds.EditorTools
             var td = AssetDatabase.LoadAssetAtPath<TerrainData>(DataPath);
             if (td == null || td.heightmapResolution != N) return "TerrainData not found / wrong resolution";
 
-            H = new float[N, N]; B = null; U = new float[N, N];
+            H = new float[N, N]; B = null; U = new float[N, N]; Cover = new float[N, N];
             WaterDist = new float[N, N]; PathDist = new float[N, N]; TrailDist = new float[N, N];
             for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) { WaterDist[i, j] = PathDist[i, j] = TrailDist[i, j] = 1e9f; }
 
@@ -309,6 +309,10 @@ namespace Wilds.EditorTools
             // 8. cave 2 (hills) platform
             var cave2 = HillCave(log);
 
+            // 8b. rock cover over each tunnel (no part of the shell may stand outside the ground), then the holes
+            FitCave(cave1, log); FitCave(cave2, log);
+            RaiseCover(cave1); RaiseCover(cave2);
+
             // 9. holes (before heights are written: just arrays)
             var holes = new bool[1024, 1024];
             for (int i = 0; i < 1024; i++) for (int j = 0; j < 1024; j++) holes[i, j] = true;
@@ -339,7 +343,7 @@ namespace Wilds.EditorTools
             return log.ToString();
         }
 
-        static Ribbon _left, _right, _centre, _torrent; static int _iLip, _iFoot; static CaveSpec _cave1, _cave2;
+        static Ribbon _left, _right, _centre, _torrent, _torrentIn; static int _iLip, _iFoot; static CaveSpec _cave1, _cave2;
 
         static string Hash(float[,] a)
         {
@@ -454,7 +458,7 @@ namespace Wilds.EditorTools
                     H[i, j] = Mathf.Lerp(H[i, j], floorY, 1f - SS(4.2f, 9f, d));
                 }
             // torrent: steepest descent from the platform to the lake
-            var pts = new List<Vector2>(); Vector2 pos = p0 - f * 4f, dirv = -f;
+            var pts = new List<Vector2>(); Vector2 pos = p0, dirv = -f;   // the water leaves from the mouth itself
             for (int s = 0; s < 900; s++)
             {
                 pts.Add(pos);
@@ -472,7 +476,7 @@ namespace Wilds.EditorTools
                 var cc = (float[])hs.Clone();
                 for (int i = 0; i < n; i++) { float sum = 0; int cnt = 0; for (int d = -4; d <= 4; d++) { int q = i + d; if (q < 0 || q >= n) continue; sum += cc[q]; cnt++; } hs[i] = sum / cnt; }
             }
-            S[0] = floorY - 0.4f;
+            S[0] = floorY + 0.02f;
             for (int i = 1; i < n; i++) S[i] = Mathf.Min(S[i - 1] - 0.02f, hs[i] - 0.3f);
             float lastS = S[n - 1];
             torrent = new Ribbon { name = "Torrent", p = res, S = S, W = new float[n], slope = 1.1f, depth = 1.2f };
@@ -532,9 +536,10 @@ namespace Wilds.EditorTools
                 {
                     Vector2 p = new Vector2((j + 0.5f) / hc, (i + 0.5f) / hc) - c.mouth;
                     float along = Vector2.Dot(p, c.fwd), lat = Vector2.Dot(p, right);
-                    if (along < 0.3f || along > 12f || Mathf.Abs(lat) > c.width * 0.5f - 0.9f) continue;
-                    float surf = Hs(H, (j + 0.5f) / hc, (i + 0.5f) / hc);
-                    if (surf < c.floorY + c.height - 0.4f) { holes[i, j] = false; cnt++; }
+                    if (along < 0.3f || along > 4.8f) continue;
+                    // the whole opening under the rock frame goes (the ramp of the cover mound would show through as slivers); the frame hides the edge
+                    if (Mathf.Abs(lat - CaveCx(c, along)) > RingAt(c, along).w * 0.5f + 0.2f) continue;
+                    holes[i, j] = false; cnt++;
                 }
             return cnt;
         }
@@ -558,6 +563,7 @@ namespace Wilds.EditorTools
                     float dirtW = Mathf.Max(SS(0.54f, 0.70f, n) * 0.85f, 0.55f * SS(1.02f, 0.80f, mr) * SS(0.25f, 0.55f, n + 0.2f));
                     // rock: steep faces and the summit
                     float rockW = Mathf.Max(SS(28f, 40f, slope), 0.55f * SS(150f, 230f, h));
+                    rockW = Mathf.Max(rockW, 0.95f * Cover[hi, hj]);              // the mound over a cave is bare rock
                     if (h > 215f) rockW = Mathf.Max(rockW, SS(215f, 250f, h) * 0.9f);
                     // sand: beach, lake shore, river banks
                     float sandW = 1f - SS(2.4f, 5.0f, h);
@@ -731,7 +737,23 @@ namespace Wilds.EditorTools
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, croot);
                 inst.transform.position = new Vector3(c.mouth.x, c.floorY, c.mouth.y);
                 inst.transform.rotation = Quaternion.LookRotation(new Vector3(c.fwd.x, 0, c.fwd.y), Vector3.up);
-                log.AppendLine($"  {c.name} placed at {inst.transform.position}");
+                log.AppendLine($"  {c.name} placed at {inst.transform.position}, length {c.length:F1} m");
+            }
+            // the spring: the water starts inside the cave, on the floor trough, and runs out through the mouth into the torrent
+            if (_cave1 != null && _torrent != null)
+            {
+                var c = _cave1; Vector2 rt = new Vector2(c.fwd.y, -c.fwd.x);
+                float zin = Mathf.Min(12f, Mathf.Floor((c.length - 4f) / Step) * Step);
+                var pts = new List<Vector2>();
+                for (float z = zin; z > -0.01f; z -= Step) pts.Add(c.mouth + c.fwd * z + rt * CaveCx(c, z));
+                int n = pts.Count; var sIn = new float[n]; var wIn = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float z = zin - i * Step;
+                    sIn[i] = c.floorY + 0.03f + 0.07f * Mathf.Clamp01(z / zin); wIn[i] = Mathf.Lerp(4.4f, 3.2f, SS(0f, 5f, z));
+                }
+                _torrentIn = new Ribbon { name = "Torrent_Cave", p = pts, S = sIn, W = wIn };
+                WaterObj(root, "Torrent_Cave", RibbonMesh("Torrent_Cave", _torrentIn, 0, n - 1), torrentMat);
             }
 
             // spawn the player on the south beach (the old spot is now inside the lake)
@@ -747,15 +769,103 @@ namespace Wilds.EditorTools
             return log.ToString();
         }
 
-        // ------------------------------------------------------------------ cave interior mesh
+        // ------------------------------------------------------------------ cave geometry
+        struct Ring { public float z, cx, w, h; }
+        const int RV = 18;           // vertices per ring (a closed loop, first == last)
+        const int AK = 10;           // ring vertices k = 0..9 form the arch seen from the mouth
+
+        static float CaveCx(CaveSpec c, float z)
+        {
+            float t = z / c.length;
+            return c.bend * Mathf.Sin(t * Mathf.PI * 1.3f) * SS(0f, 0.3f, t);
+        }
+
+        static Ring RingAt(CaveSpec c, float z)
+        {
+            float t = Mathf.Clamp01(z / c.length), ch = SS(0.72f, 0.95f, t);
+            return new Ring
+            {
+                z = z, cx = CaveCx(c, z),
+                w = Mathf.Lerp(c.width, c.chamber, ch) * (1f + 0.12f * Mathf.Sin(z * 0.9f + c.seed)),
+                h = Mathf.Lerp(c.height, c.height * 1.35f, ch) * (1f + 0.10f * Mathf.Sin(z * 0.6f + c.seed * 2f)),
+            };
+        }
+
+        static Vector3 RingVert(CaveSpec c, Ring r, int k)
+        {
+            float a = k / (float)(RV - 1) * Mathf.PI * 2f, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+            float x = ca * r.w * 0.5f, y = sa > 0 ? sa * r.h : sa * 0.12f * r.h;
+            float nz = Mathf.PerlinNoise(r.z * 0.35f + 40f + c.seed, a * 1.7f + 10f) - 0.5f;
+            float nx = Mathf.PerlinNoise(r.z * 0.9f + 90f + c.seed, a * 3.1f + 70f) - 0.5f;
+            float bump = 1f + 0.22f * nz + 0.08f * nx;
+            if (sa <= 0f) bump = 1f + 0.05f * nz;                          // keep the floor walkable
+            x *= bump; y = sa > 0 ? y * bump : y;
+            return new Vector3(r.cx + x, y + 0.12f * r.h, r.z);
+        }
+
+        /// <summary>Height of the highest point of the tube above the floor at z (noise included), and half of its widest span.</summary>
+        static void CaveExtent(CaveSpec c, float z, out float top, out float halfW)
+        {
+            var r = RingAt(c, Mathf.Min(z, c.length)); top = 1.42f * r.h; halfW = r.w * 0.62f;
+        }
+
+        /// <summary>Shorten the tunnel where the ground above it is too low to cover it (it would stick out of the hill).</summary>
+        static void FitCave(CaveSpec c, StringBuilder log)
+        {
+            if (c == null) return;
+            Vector2 right = new Vector2(c.fwd.y, -c.fwd.x); float L = c.length;
+            for (float z = 5f; z <= c.length; z += 1.5f)
+            {
+                CaveExtent(c, z, out float top, out float hw);
+                float need = c.floorY + top + 2.0f, minSurf = 1e9f;
+                for (int s = -2; s <= 2; s++)
+                {
+                    Vector2 p = c.mouth + c.fwd * z + right * (CaveCx(c, z) + s * hw * 0.5f);
+                    minSurf = Mathf.Min(minSurf, Hs(H, p.x, p.y));
+                }
+                if (need - minSurf > 4.5f && z > 14f) { L = z - 3f; break; }
+            }
+            if (L < c.length) { log.AppendLine($"  {c.name}: tunnel shortened {c.length:F0} -> {L:F0} m (ground too low above it)"); c.length = L; c.chamber = Mathf.Min(c.chamber, 11f); }
+        }
+
+        /// <summary>Raise the ground over the tunnel so the whole shell (roof, walls, dome) is buried, with a steep rock face at the mouth.</summary>
+        static void RaiseCover(CaveSpec c)
+        {
+            if (c == null) return;
+            Vector2 right = new Vector2(c.fwd.y, -c.fwd.x);
+            float L = c.length, end = L + RingAt(c, L).w * 0.5f + 1.5f, reach = L + 30f;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((c.mouth.x - reach) / Cell)), x1 = Mathf.Min(N - 1, Mathf.CeilToInt((c.mouth.x + reach) / Cell));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt((c.mouth.y - reach) / Cell)), z1 = Mathf.Min(N - 1, Mathf.CeilToInt((c.mouth.y + reach) / Cell));
+            for (int i = z0; i <= z1; i++)
+                for (int j = x0; j <= x1; j++)
+                {
+                    Vector2 p = new Vector2(j * Cell, i * Cell) - c.mouth;
+                    float z = Vector2.Dot(p, c.fwd), lat = Vector2.Dot(p, right);
+                    if (z < 0.4f || z > end) continue;
+                    float H0 = H[i, j];
+                    CaveExtent(c, z, out float top, out float hw);
+                    float ramp = SS(0.6f, 3.8f, z) * (1f - SS(end - 3f, end, z));
+                    float d = Mathf.Abs(lat - CaveCx(c, z));
+                    float lw = 1f - SS(hw + 3.2f, hw + 6.5f, d);
+                    float target = c.floorY + (top + 2.0f) * ramp * lw;
+                    if (target > H[i, j]) { H[i, j] = target; Cover[i, j] = Mathf.Max(Cover[i, j], Mathf.Clamp01((target - H0) * 1f)); }
+                }
+        }
+
+        // ------------------------------------------------------------------ cave interior mesh + rock portal
+        static Mesh WriteMesh(Mesh mesh, string path)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null) { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); EditorUtility.SetDirty(existing); return existing; }
+            AssetDatabase.CreateAsset(mesh, path); return mesh;
+        }
+
         static GameObject BuildCave(CaveSpec c)
         {
             Folder(PrefabDir + "/Caves"); Folder(GenDir + "/Caves");
-            var mesh = CaveMesh(c);
-            string mp = GenDir + "/Caves/" + c.name + "_Mesh.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(mp);
-            if (existing != null) { EditorUtility.CopySerialized(mesh, existing); Object.DestroyImmediate(mesh); mesh = existing; EditorUtility.SetDirty(mesh); }
-            else AssetDatabase.CreateAsset(mesh, mp);
+            var rings = CaveRings(c);
+            var tube = WriteMesh(CaveMesh(c, rings), GenDir + "/Caves/" + c.name + "_Mesh.asset");
+            var portal = WriteMesh(PortalMesh(c, rings), GenDir + "/Caves/" + c.name + "_Portal.asset");
             AssetDatabase.SaveAssets();
 
             string matPath = GenDir + "/Caves/Island2_CaveRock.mat";
@@ -769,76 +879,185 @@ namespace Wilds.EditorTools
             mat.SetFloat("_Cull", 0f); mat.enableInstancing = true;   // double sided: the inside is what you see
             EditorUtility.SetDirty(mat);
 
+            // interior: same rock + a faint self-glow from its own albedo, so the walls read in any phone even where the (per-vertex) point lights don't reach
+            string inPath = GenDir + "/Caves/Island2_CaveInterior.mat";
+            var inMat = AssetDatabase.LoadAssetAtPath<Material>(inPath);
+            if (inMat == null) { inMat = new Material(mat); AssetDatabase.CreateAsset(inMat, inPath); }
+            inMat.CopyPropertiesFromMaterial(mat);
+            inMat.shaderKeywords = new[] { "_NORMALMAP", "_EMISSION" }; inMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            inMat.SetTexture("_EmissionMap", mat.GetTexture("_BaseMap")); inMat.SetColor("_EmissionColor", new Color(0.15f, 0.15f, 0.17f));
+            EditorUtility.SetDirty(inMat);
+
             var go = new GameObject(c.name);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            var mc = go.AddComponent<MeshCollider>(); mc.sharedMesh = mesh;
+            go.AddComponent<MeshFilter>().sharedMesh = tube;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = inMat; mr.shadowCastingMode = ShadowCastingMode.Off;
+            go.AddComponent<MeshCollider>().sharedMesh = tube;
+
+            var pg = new GameObject("Portal"); pg.transform.SetParent(go.transform, false);
+            pg.AddComponent<MeshFilter>().sharedMesh = portal;
+            var pr = pg.AddComponent<MeshRenderer>(); pr.sharedMaterial = mat; pr.shadowCastingMode = ShadowCastingMode.Off;
+            pg.AddComponent<MeshCollider>().sharedMesh = portal;
+
+            // soft interior light: two point lights, no shadows (cheap on mobile), so the walls read instead of a black box
+            float zl1 = Mathf.Min(5f, c.length * 0.25f), zl2 = c.length * 0.78f;
+            MakeLight(go.transform, "Light_Entrance", new Vector3(CaveCx(c, zl1), 2.4f, zl1), 18f, 90f, new Color(0.86f, 0.90f, 1f));
+            MakeLight(go.transform, "Light_Chamber", new Vector3(CaveCx(c, zl2), 2.6f, zl2), 20f, 110f, new Color(0.95f, 0.88f, 0.78f));
+
             string pp = PrefabDir + "/Caves/" + c.name + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, pp);
             Object.DestroyImmediate(go);
             return prefab;
         }
 
-        /// <summary>A closed rock tube: a "D" cross-section (flat floor) swept along +Z with a small meander, flared mouth, a wider
-        /// chamber at the end and a domed cap. Triangles face INWARD (you see the inside). Origin = floor centre of the mouth.</summary>
-        static Mesh CaveMesh(CaveSpec c)
+        static void MakeLight(Transform parent, string name, Vector3 pos, float range, float intensity, Color col)
         {
-            const int RV = 18;
-            var rings = new List<(float z, float cx, float w, float h)>();
-            float dz = 1.5f; int rn = Mathf.CeilToInt(c.length / dz);
-            rings.Add((-0.9f, 0f, c.width * 1.25f, c.height * 1.2f));       // flared mouth
-            for (int i = 0; i <= rn; i++)
-            {
-                float t = i / (float)rn, z = i * dz;
-                float cx = c.bend * Mathf.Sin(t * Mathf.PI * 1.3f) * SS(0f, 0.3f, t);
-                float ch = SS(0.72f, 0.95f, t);                                   // the chamber at the end
-                float w = Mathf.Lerp(c.width, c.chamber, ch) * (1f + 0.12f * Mathf.Sin(z * 0.9f + c.seed));
-                float h = Mathf.Lerp(c.height, c.height * 1.35f, ch) * (1f + 0.10f * Mathf.Sin(z * 0.6f + c.seed * 2f));
-                rings.Add((z, cx, w, h));
-            }
-            float zEnd = rn * dz; var last = rings[rings.Count - 1];
+            var g = new GameObject(name); g.transform.SetParent(parent, false); g.transform.localPosition = pos;
+            var l = g.AddComponent<Light>(); l.type = LightType.Point; l.range = range; l.intensity = intensity; l.color = col;
+            l.shadows = LightShadows.None; l.renderMode = LightRenderMode.Auto;
+        }
+
+        static List<Ring> CaveRings(CaveSpec c)
+        {
+            var rings = new List<Ring>();
+            int rn = Mathf.CeilToInt(c.length / 1.5f); float dz = c.length / rn;
+            var mouth = RingAt(c, 0f); mouth.z = -0.9f; mouth.w = c.width * 1.25f; mouth.h = c.height * 1.2f;     // flared mouth
+            rings.Add(mouth);
+            for (int i = 0; i <= rn; i++) rings.Add(RingAt(c, i * dz));
+            var last = rings[rings.Count - 1];
             for (int k = 1; k <= 4; k++)                                          // dome cap
             {
                 float a = k / 4f, s = Mathf.Cos(a * Mathf.PI * 0.5f);
-                rings.Add((zEnd + Mathf.Sin(a * Mathf.PI * 0.5f) * last.w * 0.5f, last.cx, last.w * s, last.h * s));
+                rings.Add(new Ring { z = last.z + Mathf.Sin(a * Mathf.PI * 0.5f) * last.w * 0.5f, cx = last.cx, w = last.w * s, h = last.h * s });
             }
+            return rings;
+        }
+
+        /// <summary>A closed rock tube: a "D" cross-section (flat floor) swept along +Z with a small meander, a wider chamber at the end and a
+        /// domed cap. Triangles face INWARD. Origin = floor centre of the mouth, +Z = into the mountain.</summary>
+        static Mesh CaveMesh(CaveSpec c, List<Ring> rings)
+        {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
             for (int i = 0; i < rings.Count; i++)
-            {
-                var r = rings[i];
                 for (int k = 0; k < RV; k++)
                 {
-                    float a = k / (float)(RV - 1) * Mathf.PI * 2f, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
-                    float x = ca * r.w * 0.5f, y = sa > 0 ? sa * r.h : sa * 0.12f * r.h;
-                    float nz = Mathf.PerlinNoise(r.z * 0.35f + 40f + c.seed, a * 1.7f + 10f) - 0.5f;
-                    float nx = Mathf.PerlinNoise(r.z * 0.9f + 90f + c.seed, a * 3.1f + 70f) - 0.5f;
-                    float bump = 1f + 0.22f * nz + 0.08f * nx;
-                    if (sa <= 0f) bump = 1f + 0.05f * nz;                          // keep the floor walkable
-                    x *= bump; y = sa > 0 ? y * bump : y;
-                    v.Add(new Vector3(r.cx + x, y + 0.12f * r.h, r.z));
-                    uv.Add(new Vector2(k / (float)(RV - 1) * (r.w + r.h) * 0.16f, r.z * 0.16f));
+                    v.Add(RingVert(c, rings[i], k));
+                    uv.Add(new Vector2(k / (float)(RV - 1) * (rings[i].w + rings[i].h) * 0.16f, rings[i].z * 0.16f));
                 }
-            }
             for (int i = 0; i < rings.Count - 1; i++)
                 for (int k = 0; k < RV - 1; k++)
                 {
                     int a0 = i * RV + k, a1 = a0 + 1, b0 = a0 + RV, b1 = b0 + 1;
-                    tri.AddRange(new[] { a0, a1, b0, a1, b1, b0 });
+                    // inward facing: expected normal points at the tube axis
+                    AddTri(v, tri, a0, a1, b0, AxisDir(v, rings, i, a0, a1, b0)); AddTri(v, tri, a1, b1, b0, AxisDir(v, rings, i, a1, b1, b0));
                 }
             var m = new Mesh { name = c.name + "_Mesh" };
             m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0);
-            // make triangles face the tube axis: test the first one, flip all if needed
-            m.RecalculateNormals();
-            var ns = m.normals; int mid = (rings.Count / 2) * RV + RV / 4;
-            Vector3 axisPt = new Vector3(rings[rings.Count / 2].cx, rings[rings.Count / 2].h * 0.5f, rings[rings.Count / 2].z);
-            if (Vector3.Dot(ns[mid], axisPt - v[mid]) < 0f)
-            {
-                for (int t = 0; t < tri.Count; t += 3) { int tmp = tri[t + 1]; tri[t + 1] = tri[t + 2]; tri[t + 2] = tmp; }
-                m.SetTriangles(tri, 0); m.RecalculateNormals();
-            }
-            m.RecalculateBounds(); m.RecalculateTangents();
+            m.RecalculateNormals(); m.RecalculateBounds(); m.RecalculateTangents();
             return m;
+        }
+
+        static Vector3 AxisDir(List<Vector3> v, List<Ring> rings, int ri, int a, int b, int d)
+        {
+            Vector3 cen = (v[a] + v[b] + v[d]) / 3f; var r = rings[ri];
+            return new Vector3(r.cx, 0.12f * r.h + 0.4f * r.h, cen.z) - cen;
+        }
+
+        /// <summary>Add a triangle whose normal faces the 'expect' direction.</summary>
+        static void AddTri(List<Vector3> v, List<int> tri, int a, int b, int c, Vector3 expect)
+        {
+            Vector3 n = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+            if (Vector3.Dot(n, expect) >= 0f) tri.AddRange(new[] { a, b, c }); else tri.AddRange(new[] { a, c, b });
+        }
+
+        /// <summary>Thick rock frame around the mouth: an outer shell (front chamfer, sides, lintel, back) welded to the first and a later ring of
+        /// the tunnel, buried below the floor, plus boulders on top. It covers the edges of the SetHoles cut and merges with the cover mound.</summary>
+        static Mesh PortalMesh(CaveSpec c, List<Ring> rings)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            int mBack = 1; while (mBack < rings.Count - 1 && rings[mBack].z < 4.2f) mBack++;
+            float[] zs = { -1.5f, -0.4f, 0.8f, 2.0f, 3.2f, rings[mBack].z };
+            const int P = AK + 2;                                                  // foot, arch k=0..9, foot
+            int[] first = new int[zs.Length];
+            var archIn = new Vector3[zs.Length][];
+            for (int j = 0; j < zs.Length; j++)
+            {
+                Ring b = j == 0 ? new Ring { z = zs[0], cx = 0f, w = rings[0].w, h = rings[0].h } : (j == zs.Length - 1 ? rings[mBack] : RingAt(c, zs[j]));
+                float yc = 0.12f * b.h + 0.35f * b.h; first[j] = v.Count; archIn[j] = new Vector3[AK];
+                var o = new Vector3[AK];
+                for (int k = 0; k < AK; k++)
+                {
+                    Vector3 pk = RingVert(c, b, k); archIn[j][k] = pk;
+                    Vector2 dir = new Vector2(pk.x - b.cx, pk.y - yc).normalized;
+                    float T = 1.9f + 1.1f * (Mathf.PerlinNoise(k * 0.5f + c.seed * 3f, zs[j] * 0.45f + 7f) - 0.5f) * 2f;
+                    if (j == 0) T *= 0.9f;
+                    T = Mathf.Max(T, 1.5f);
+                    o[k] = new Vector3(pk.x + dir.x * T, pk.y + dir.y * T, pk.z);
+                }
+                v.Add(new Vector3(o[0].x, -1.1f, b.z));
+                for (int k = 0; k < AK; k++) v.Add(o[k]);
+                v.Add(new Vector3(o[AK - 1].x, -1.1f, b.z));
+                for (int p = 0; p < P; p++) uv.Add(Vector2.zero);
+            }
+            // outer tube between consecutive shell rings
+            for (int j = 0; j < zs.Length - 1; j++)
+                for (int p = 0; p < P - 1; p++)
+                {
+                    int a0 = first[j] + p, a1 = a0 + 1, b0 = first[j + 1] + p, b1 = b0 + 1;
+                    Vector3 cen = (v[a0] + v[a1] + v[b0] + v[b1]) * 0.25f; var rg = rings[1];
+                    Vector3 ex = new Vector3(cen.x - rg.cx, cen.y - (0.12f * rg.h + 0.35f * rg.h), 0f);
+                    AddTri(v, tri, a0, a1, b0, ex); AddTri(v, tri, a1, b1, b0, ex);
+                }
+            // front and back annuli: tunnel ring arch <-> shell arch
+            for (int end = 0; end < 2; end++)
+            {
+                int j = end == 0 ? 0 : zs.Length - 1; int ringIdx = end == 0 ? 0 : mBack;
+                int[] inner = new int[AK];
+                for (int k = 0; k < AK; k++) { inner[k] = v.Count; v.Add(RingVert(c, rings[ringIdx], k)); uv.Add(Vector2.zero); }
+                Vector3 ex = end == 0 ? Vector3.back : Vector3.forward;
+                for (int k = 0; k < AK - 1; k++)
+                {
+                    int o0 = first[j] + 1 + k, o1 = o0 + 1;
+                    AddTri(v, tri, inner[k], inner[k + 1], o0, ex); AddTri(v, tri, inner[k + 1], o1, o0, ex);
+                }
+                // close the feet: outer arch end -> low foot
+                AddTri(v, tri, first[j], first[j] + 1, inner[0], ex); AddTri(v, tri, first[j] + P - 1, first[j] + P - 2, inner[AK - 1], ex);
+            }
+            // boulders: the lumpy "peñascos" that hide the hole edge and the lintel
+            Ring m0 = rings[1]; float hw = rings[0].w * 0.5f, top = 0.12f * rings[0].h + 1.15f * rings[0].h;
+            var boulders = new (Vector3 pos, float r, int seed)[]
+            {
+                (new Vector3(-(hw + 2.3f), 0.5f, -0.2f), 1.9f, 1), (new Vector3(hw + 2.5f, 0.4f, 0.9f), 2.1f, 2),
+                (new Vector3(-(hw + 1.6f), 2.6f, 1.6f), 1.8f, 3), (new Vector3(hw + 1.8f, 2.8f, 0.2f), 1.7f, 4),
+                (new Vector3(-hw * 0.55f, top + 1.9f, 0.4f), 1.8f, 5), (new Vector3(hw * 0.5f, top + 2.0f, 1.2f), 1.9f, 6),
+                (new Vector3(0f, top + 2.7f, 2.2f), 2.3f, 7), (new Vector3(-hw * 0.9f, top + 1.8f, 3.4f), 2.2f, 8), (new Vector3(hw * 0.9f, top + 1.9f, 3.6f), 2.2f, 9),
+            };
+            foreach (var bd in boulders) AddBoulder(v, uv, tri, bd.pos, bd.r, bd.seed + c.seed * 11);
+            for (int i = 0; i < v.Count; i++) uv[i] = new Vector2(v[i].x + v[i].z * 0.8f, v[i].y + v[i].z * 0.5f) * 0.2f;
+            var m = new Mesh { name = c.name + "_Portal" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0);
+            m.RecalculateNormals(); m.RecalculateBounds(); m.RecalculateTangents();
+            return m;
+        }
+
+        static void AddBoulder(List<Vector3> v, List<Vector2> uv, List<int> tri, Vector3 cen, float r, int seed)
+        {
+            const int SEG = 22, ST = 14; int b0 = v.Count;
+            var sc = new Vector3(1f + 0.25f * Mathf.PerlinNoise(seed * 1.7f, 3f), 0.8f + 0.2f * Mathf.PerlinNoise(seed * 2.3f, 9f), 1f + 0.25f * Mathf.PerlinNoise(seed * 3.1f, 5f));
+            for (int s = 0; s <= ST; s++)
+                for (int k = 0; k < SEG; k++)
+                {
+                    float th = s / (float)ST * Mathf.PI, ph = k / (float)SEG * Mathf.PI * 2f;
+                    var d = new Vector3(Mathf.Sin(th) * Mathf.Cos(ph), Mathf.Cos(th), Mathf.Sin(th) * Mathf.Sin(ph));
+                    float lump = 1f + 0.30f * (Mathf.PerlinNoise(seed * 5.3f + d.x * 1.6f + 20f, seed * 2.9f + d.y * 1.6f + d.z * 1.3f + 20f) - 0.5f) * 2f;
+                    v.Add(cen + Vector3.Scale(d, sc) * (r * lump)); uv.Add(Vector2.zero);
+                }
+            for (int s = 0; s < ST; s++)
+                for (int k = 0; k < SEG; k++)
+                {
+                    int a0 = b0 + s * SEG + k, a1 = b0 + s * SEG + (k + 1) % SEG, c0 = a0 + SEG, c1 = a1 + SEG;
+                    Vector3 cc = (v[a0] + v[a1] + v[c0] + v[c1]) * 0.25f - cen;
+                    AddTri(v, tri, a0, a1, c0, cc); AddTri(v, tri, a1, c1, c0, cc);
+                }
         }
 
 
