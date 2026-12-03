@@ -404,7 +404,7 @@ namespace Wilds.EditorTools
         {
             string p = TerrainDir + "/Island2_TerrainLit.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-            var sh = Shader.Find("Universal Render Pipeline/Terrain/Lit");
+            var sh = Shader.Find("Wilds/Island 2 Terrain Lit (holes)") ?? Shader.Find("Universal Render Pipeline/Terrain/Lit");   // the copy clips cave holes in the depth pre-pass
             if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); }
             m.shader = sh;
             m.enableInstancing = true;

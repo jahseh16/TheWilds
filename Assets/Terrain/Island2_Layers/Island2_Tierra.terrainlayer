@@ -7,10 +7,10 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Island2_Tierra
-  m_DiffuseTexture: {fileID: 2800000, guid: a6e9a105761199b8a8d61df96f8d7804, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 247fae4c194dbb7819640139d6c7e2de, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: 9b33590c26166b387a4b5acb54b009b8, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 579e1f2e8393c72dc9fade3474e4c284, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 4, y: 4}
+  m_TileSize: {x: 8, y: 8}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0

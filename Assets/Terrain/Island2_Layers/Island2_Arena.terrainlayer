@@ -7,10 +7,10 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Island2_Arena
-  m_DiffuseTexture: {fileID: 2800000, guid: 3de9781e92645b2be9151e34d9ab1df1, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 80e907d20f017adf8b2e0827e564535d, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: 1d7105ae7236473139d5fda0c5a02f89, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: c086672fe304ba24dbabc62b646e4cab, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 5, y: 5}
+  m_TileSize: {x: 10, y: 10}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
