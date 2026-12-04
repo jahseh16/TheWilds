@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Island2_WaterBucket
+  m_Shader: {fileID: 4800000, guid: add0d97ca044e7636914dee910351b11, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _VERTEXWATER
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2990
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ShoreMap:
+        m_Texture: {fileID: 2800000, guid: 296f225581fffae58ba8e4cdd3f19eab, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Absorption: 0.55
+    - _BankInset: 0
+    - _Calm: 0
+    - _DepthRange: 16
+    - _Detail: 1
+    - _FlowSpeed: 1.3
+    - _FoamBoost: 0
+    - _FoamWidth: 0.9
+    - _River: 0
+    - _ShoreFoam: 0
+    - _VertexWater: 1
+    - _WaveScale: 2
+    - _WaveStrength: 0.4
+    m_Colors:
+    - _DeepColor: {r: 0.043137256, g: 0.14509805, b: 0.21176471, a: 1}
+    - _FoamColor: {r: 0.95, g: 0.98, b: 0.98, a: 1}
+    - _LakeDeep: {r: 0.02, g: 0.035, b: 0.03, a: 1}
+    - _LakeShallow: {r: 0.14, g: 0.17, b: 0.11, a: 1}
+    - _ShallowColor: {r: 0.101960786, g: 0.29411766, b: 0.36078432, a: 1}
+    - _ShoreRect: {r: 322, g: 304.40002, b: 0.0021929822, a: 0.0021929822}
+    - _SkyColor: {r: 0.36, g: 0.5, b: 0.64, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
