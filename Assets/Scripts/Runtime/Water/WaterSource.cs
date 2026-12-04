@@ -31,8 +31,9 @@ namespace Wilds
         [Min(10f)] public float minLakeArea = 300f;
         [Tooltip("Sea level (m).")]
         public float seaLevel = 0f;
-        [Tooltip("A drop steeper than this (m of fall per m) is a waterfall: white water.")]
-        [Min(0.3f)] public float fallSlope = 1.2f;
+        [Tooltip("Only a drop at least this steep (m of fall per m along the stream, 2 = ~63 degrees: a rock face) is a waterfall " +
+                 "and gets the white water, in its own 'Waterfall' object. Ordinary mountain slopes stay clear blue.")]
+        [Min(0.5f)] public float fallSlope = 2f;
 
         [Header("Mesh")]
         [Tooltip("Heightmap samples per water-grid cell (1 = finest, 2 = ~2 m on Island 2).")]

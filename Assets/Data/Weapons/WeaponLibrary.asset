@@ -1,0 +1,175 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b50ca49e9f813b33db9c98694b6f47b9, type: 3}
+  m_Name: WeaponLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.WeaponLibrary
+  weapons:
+  - displayName: American Pistol
+    prefab: {fileID: 1364704855717136, guid: cd89a223e5b83d94fa54a76c14c9c24d, type: 3}
+    length: 0.33951393
+    oneHanded: 1
+  - displayName: German Pistol
+    prefab: {fileID: 1937911430848726, guid: 4f7e4bacee169cb478547891dca028b1, type: 3}
+    length: 0.3626441
+    oneHanded: 1
+  - displayName: Israeli Pistol
+    prefab: {fileID: 1664375740646016, guid: 5858c9ea0cb0007478336b6cf4361c67, type: 3}
+    length: 0.4638049
+    oneHanded: 1
+  - displayName: Italian Pistol
+    prefab: {fileID: 1254182945147866, guid: 610ad0c2d1f38c246bd56c7846a069ae, type: 3}
+    length: 0.356932
+    oneHanded: 1
+  - displayName: Old Revolver
+    prefab: {fileID: 1469775992543650, guid: 48f4ced194817e149ab365d650b32c5e, type: 3}
+    length: 0.4448914
+    oneHanded: 1
+  - displayName: Police Pistol
+    prefab: {fileID: 1471132045310500, guid: 4ab5365192298314d89b09b3b034d42c, type: 3}
+    length: 0.33283672
+    oneHanded: 1
+  - displayName: Revolver 38
+    prefab: {fileID: 1395881776703378, guid: 76e9b4a34b3aa52419eefbe3dce70a3e, type: 3}
+    length: 0.32359135
+    oneHanded: 1
+  - displayName: Russian Pistol
+    prefab: {fileID: 1784925470860592, guid: 7317caa3178db2648aa0db2f782b48ea, type: 3}
+    length: 0.2914272
+    oneHanded: 1
+  - displayName: Soviet Pistol
+    prefab: {fileID: 1845480366883698, guid: 1e6009b8b6007e649bf621744e763c5b, type: 3}
+    length: 0.33451626
+    oneHanded: 1
+  - displayName: American AssaultRifle
+    prefab: {fileID: 1173155406573634, guid: b0d20c7f91335cb42998d74bcbeda882, type: 3}
+    length: 1.0690361
+    oneHanded: 0
+  - displayName: American Heavy Machinegun
+    prefab: {fileID: 1429198926247214, guid: 71b7d7fa5358d7949bce80a648ee4b47, type: 3}
+    length: 0.9928484
+    oneHanded: 0
+  - displayName: American Heavy SMG
+    prefab: {fileID: 1162718705073550, guid: bf1cf4d6300864f479464c3dce7e35dc, type: 3}
+    length: 0.91277117
+    oneHanded: 0
+  - displayName: American Light AssaultRifle
+    prefab: {fileID: 1700038092848058, guid: 6622d9d82da6617418fb0fcaef40ca5e, type: 3}
+    length: 0.8670279
+    oneHanded: 0
+  - displayName: American Light Machinegun
+    prefab: {fileID: 1780520443796910, guid: 7915123eda00e574e84f619dbcb8bf68, type: 3}
+    length: 0.9672976
+    oneHanded: 0
+  - displayName: American Light SMG
+    prefab: {fileID: 1932159584463208, guid: 8f43c5e24ea129e498a0c1d5e84f7d1e, type: 3}
+    length: 0.48617813
+    oneHanded: 0
+  - displayName: American Old Rifle
+    prefab: {fileID: 6642354650944126856, guid: 6581219875244c34aaae5e19d6789a68, type: 3}
+    length: 1.0153149
+    oneHanded: 0
+  - displayName: American Sniper
+    prefab: {fileID: 8038777645927203370, guid: b74677cf3ab74284a98dc10f4a6550b1, type: 3}
+    length: 1.0446795
+    oneHanded: 0
+  - displayName: Belgian AssaultRifle
+    prefab: {fileID: 1491396721981300, guid: 2feb4709777d52c4b89903879c06795e, type: 3}
+    length: 1.1631814
+    oneHanded: 0
+  - displayName: British AssaultRifle
+    prefab: {fileID: 1154255038495286, guid: abdd6111b196ca9449929ed57095a799, type: 3}
+    length: 0.7796601
+    oneHanded: 0
+  - displayName: British BoltRifle
+    prefab: {fileID: 571615758397799231, guid: f3e7aca6fc59c2042a5712104c10e677, type: 3}
+    length: 1.0369334
+    oneHanded: 0
+  - displayName: British SMG
+    prefab: {fileID: 1281955101004322, guid: 099eb166e5ef2aa4bb3dbb751a27f4e5, type: 3}
+    length: 0.7527901
+    oneHanded: 0
+  - displayName: Chinese AssaultRifle
+    prefab: {fileID: 1038770775350868, guid: b816dadd3de761041a3187b3490466c1, type: 3}
+    length: 0.7517475
+    oneHanded: 0
+  - displayName: Chinese SMG
+    prefab: {fileID: 1048380681640718, guid: b06197d36bf67004ba0c2d94b775911a, type: 3}
+    length: 0.8717176
+    oneHanded: 0
+  - displayName: Czech Machinegun
+    prefab: {fileID: 1945884363585650, guid: 7f7324cf8f5b46e41a178a75c6443497, type: 3}
+    length: 0.99653465
+    oneHanded: 0
+  - displayName: French AssaultRifle
+    prefab: {fileID: 1125116017136886, guid: ef4867bb4ea35d040948c5d75da59462, type: 3}
+    length: 0.74261427
+    oneHanded: 0
+  - displayName: German AssaultRifle
+    prefab: {fileID: 1018204306638790, guid: 4d17af50669332046bb9b2d251e50895, type: 3}
+    length: 0.9881784
+    oneHanded: 0
+  - displayName: German BoltRifle
+    prefab: {fileID: 1350540066654160, guid: 231a5f640ef87564891a9cfd3828aa12, type: 3}
+    length: 1.0515606
+    oneHanded: 0
+  - displayName: German Heavy SMG
+    prefab: {fileID: 1234242520948138, guid: 976c4efc9df320d499ee8706ac863816, type: 3}
+    length: 0.6302734
+    oneHanded: 0
+  - displayName: German Machinegun
+    prefab: {fileID: 1009478727420002, guid: 704c708411989f54cbd375ccb709babf, type: 3}
+    length: 1.0088025
+    oneHanded: 0
+  - displayName: German Old AssaultRifle
+    prefab: {fileID: 1873652888872584, guid: 331ec3cb31051eb45bbd0bb77e6a96e7, type: 3}
+    length: 0.82865745
+    oneHanded: 0
+  - displayName: German Old SMG
+    prefab: {fileID: 1809287365044330, guid: 2371e255ae8f5ce448d5124c77a5c6b2, type: 3}
+    length: 0.62914675
+    oneHanded: 0
+  - displayName: German SMG
+    prefab: {fileID: 1899660637807686, guid: 26f5799355816aa47b4945775c6e7863, type: 3}
+    length: 0.60609424
+    oneHanded: 0
+  - displayName: Israeli SMG
+    prefab: {fileID: 1685171252543576, guid: de16df791b015014f87c9e4a2bd4ce31, type: 3}
+    length: 0.4505123
+    oneHanded: 0
+  - displayName: Russian AssaultRifle
+    prefab: {fileID: 1415592320102066, guid: 55e187f4ea6f8f6409d32a77be7e0e75, type: 3}
+    length: 0.99830353
+    oneHanded: 0
+  - displayName: Russian Light AssaultRifle
+    prefab: {fileID: 1297684774785524, guid: 46669dfad76328b4d83241cfd3c54402, type: 3}
+    length: 0.7302137
+    oneHanded: 0
+  - displayName: Russian Machinegun
+    prefab: {fileID: 1853270556229732, guid: 718b82b9a37d3764380015cec6237aa3, type: 3}
+    length: 0.9421175
+    oneHanded: 0
+  - displayName: Russian Sniper
+    prefab: {fileID: 1219241308312860112, guid: 9c42604e20970eb4881b2fd841568e2d, type: 3}
+    length: 1.088722
+    oneHanded: 0
+  - displayName: Soviet AssaultRifle
+    prefab: {fileID: 1561494467064424, guid: b556b38c469d4044b89d968d373a4750, type: 3}
+    length: 0.9484036
+    oneHanded: 0
+  - displayName: Soviet BoltRifle
+    prefab: {fileID: 340680266387864840, guid: a88048d79cd92c94681cf1e988dc37e4, type: 3}
+    length: 1.0448028
+    oneHanded: 0
+  - displayName: Soviet SMG
+    prefab: {fileID: 1594274537174774, guid: db88fb389d4320b48ae2c2f996acf2f7, type: 3}
+    length: 0.83505386
+    oneHanded: 0

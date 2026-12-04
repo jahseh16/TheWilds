@@ -21,6 +21,8 @@ namespace Wilds.EditorTools
                 string r = WaterBucketGenerator.Generate(src, true);
                 Debug.Log(r);
             }
+            if (GUILayout.Button("Borrar Agua"))
+                Debug.Log(WaterBucketGenerator.ClearWater(src));
             if (GUILayout.Button("Solo simular (informe, sin tocar la escena)"))
                 Debug.Log(WaterBucketGenerator.Generate(src, false));
             if (src.visual == null && GUILayout.Button("Crear balde visible"))
@@ -322,7 +324,7 @@ namespace Wilds.EditorTools
 
         /// <summary>One continuous ribbon for a river: smoothed gravity path, flat cross-sections riverDepth over the bed, sides buried
         /// in the channel walls. Returns the triangle count; 'floating' counts side vertices left above the ground (should be 0).</summary>
-        static int BuildRibbon(Body b, MeshBuild mb, List<(Vector3 p, float g)> wetPts, ref int floating)
+        static int BuildRibbon(Body b, System.Func<int, MeshBuild> MBf, int bodyIndex, List<(Vector3 p, float g)> wetPts, ref int floating)
         {
             // 1. smooth the D8 zig-zag into a curve (Laplacian, ends fixed), then resample every 1.5 m
             var pts = new List<Vector2>(); foreach (int pc in b.path) { var q = Pos(pc, 0); pts.Add(new Vector2(q.x, q.z)); }
@@ -380,21 +382,21 @@ namespace Wilds.EditorTools
                 for (int k = 0; k < n; k++) { float m = 0; for (int j = Mathf.Max(0, k - 2); j <= Mathf.Min(n - 1, k + 2); j++) m = Mathf.Max(m, hw[s, j]); mx[k] = m; }
                 for (int k = 0; k < n; k++) { float m = 0; int c = 0; for (int j = Mathf.Max(0, k - 2); j <= Mathf.Min(n - 1, k + 2); j++) { m += mx[j]; c++; } hw[s, k] = Mathf.Min(m / c, maxHalf + 0.6f); }
             }
-            // 4. white water where the surface drops steeply (falls, rapids) and 6 m below
-            var foam = new float[n]; float lastFall = -1e9f, along = 0f; var alongK = new float[n];
+            // 4. along-stream distance; a segment is a waterfall only where the surface truly drops (>= fallSlope m per m, a rock
+            // face), not on an ordinary mountain slope. Only those segments go to the separate white "Waterfall" object.
+            float along = 0f; var alongK = new float[n]; var isFall = new bool[n];
             for (int k = 0; k < n; k++)
             {
                 if (k > 0) along += Vector2.Distance(cs[k], cs[k - 1]); alongK[k] = along;
-                float slope = k > 0 ? (W[k - 1] - W[k]) / Step : 0f;
-                float f = Mathf.InverseLerp(S.fallSlope * 0.45f, S.fallSlope, slope);
-                if (f > 0.99f) { lastFall = along; b.falls++; }
-                foam[k] = Mathf.Max(f, 1f - Mathf.Clamp01((along - lastFall) / 6f));
+                isFall[k] = k > 0 && (W[k - 1] - W[k]) / Step >= S.fallSlope;
+                if (isFall[k]) b.falls++;
             }
             float total = along;
-            // 5. vertices: 5 per cross-section. y = min(W, ground + depth * (1 - t)): flat where the channel holds it, hugging the
-            // ground towards a side without a wall; the outer vertex always ends under the ground.
-            int baseV = mb.pos.Count, tris = 0;
+            // 5. cross-sections of 5 vertices. y = min(W, ground + depth * (1 - t)): flat where the channel holds it, hugging the
+            // ground towards a side without a wall; the outer vertex always ends under the ground. Colour r = a "visual" depth
+            // (at least 1.2 m in the middle, 0 at the sides) so the stream reads as clear forest blue, not as wet ground.
             float[] ts = { -1f, -0.5f, 0f, 0.5f, 1f };
+            var vp = new Vector3[n * 5]; var vc = new Color[n * 5]; var vu = new Vector2[n * 5];
             for (int k = 0; k < n; k++)
             {
                 var rt = new Vector2(tan[k].y, -tan[k].x);
@@ -403,10 +405,10 @@ namespace Wilds.EditorTools
                 if (b.lakeHit >= 0 || b.confluence) fade *= Mathf.Clamp01((total - alongK[k]) / 4f);
                 if (b.toSea) fade *= Mathf.Clamp01((W[k] - S.seaLevel) / 0.5f);
                 float slope = k > 0 ? Mathf.Max((W[k - 1] - W[k]) / Step, 0f) : 0f;
-                var flow = tan[k] * Mathf.Clamp(0.6f + 4f * slope, 0.6f, 3.5f);
-                foreach (float t in ts)
+                var flow = tan[k] * Mathf.Clamp(0.5f + 1.5f * slope, 0.5f, 2.5f);
+                for (int j2 = 0; j2 < 5; j2++)
                 {
-                    int s = t < 0 ? 1 : 0;
+                    float t = ts[j2]; int s = t < 0 ? 1 : 0;
                     float off = t * (t < 0 ? hw[1, k] : hw[0, k]);
                     float px = cs[k].x + rt.x * off, pz = cs[k].y + rt.y * off, g = HBil(px, pz);
                     float a = Mathf.Abs(t);
@@ -414,17 +416,40 @@ namespace Wilds.EditorTools
                     if (a > 0.99f && y > g - 0.1f) y = g - 0.1f;               // the side always ends inside the earth
                     float vfade = fade * (a > 0.99f && !wall[s, k] ? 0f : 1f);
                     if (a > 0.99f && y > g + 0.15f) floating++;
-                    mb.pos.Add(new Vector3(px, y, pz));
-                    mb.col.Add(new Color(Mathf.Clamp01(Mathf.Max(y - g, 0f) / 16f), foam[k], 0f, vfade));
-                    mb.uv.Add(flow); mb.nrm.Add(Vector3.up);
+                    float visDepth = Mathf.Max(y - g, 1.2f * (1f - a));
+                    vp[k * 5 + j2] = new Vector3(px, y, pz);
+                    vc[k * 5 + j2] = new Color(Mathf.Clamp01(visDepth / 16f), 0f, 0f, vfade);
+                    vu[k * 5 + j2] = flow;
                     if (y > g) wetPts.Add((new Vector3(px, y, pz), g));
                 }
-                if (k > 0)
-                {
-                    int a0 = baseV + 5 * (k - 1), a1 = baseV + 5 * k;
-                    for (int j = 0; j < 4; j++) { mb.tri.AddRange(new[] { a0 + j, a1 + j, a0 + j + 1, a0 + j + 1, a1 + j, a1 + j + 1 }); tris += 2; }
-                }
             }
+            // 6. segments into the river mesh or the waterfall mesh; each mesh shares its own vertices between neighbouring segments
+            int fallBody = -1, tris = 0;
+            var baseIn = new Dictionary<(int mesh, int k), int>();
+            int Section(MeshBuild m, int meshId, int k, bool fall)
+            {
+                if (baseIn.TryGetValue((meshId, k), out int bi)) return bi;
+                bi = m.pos.Count; baseIn[(meshId, k)] = bi;
+                for (int j2 = 0; j2 < 5; j2++)
+                {
+                    var c = vc[k * 5 + j2]; if (fall) { c.g = 1f; c.r = Mathf.Max(c.r, 0.15f); }
+                    m.pos.Add(vp[k * 5 + j2]); m.col.Add(c); m.uv.Add(vu[k * 5 + j2] * (fall ? 2f : 1f)); m.nrm.Add(Vector3.up);
+                }
+                return bi;
+            }
+            for (int k = 1; k < n; k++)
+            {
+                int meshId = bodyIndex;
+                if (isFall[k])
+                {
+                    if (fallBody < 0) { fallBody = bodies.Count; bodies.Add(new Body { name = Unique("Waterfall") }); }
+                    meshId = fallBody;
+                }
+                var m = MBf(meshId);
+                int a0 = Section(m, meshId, k - 1, isFall[k]), a1 = Section(m, meshId, k, isFall[k]);
+                for (int j2 = 0; j2 < 4; j2++) { m.tri.AddRange(new[] { a0 + j2, a1 + j2, a0 + j2 + 1, a0 + j2 + 1, a1 + j2, a1 + j2 + 1 }); tris += 2; }
+            }
+            if (fallBody >= 0) log.AppendLine($"  {b.name}: waterfall segments {b.falls} -> {bodies[fallBody].name}");
             return tris;
         }
 
@@ -606,8 +631,8 @@ namespace Wilds.EditorTools
             for (int bi = 0; bi < bodies.Count; bi++)
             {
                 if (bodies[bi].lake || bodies[bi].path == null) continue;
-                int tr = BuildRibbon(bodies[bi], MB(bi), ribbonWet, ref ribbonFloating);
-                log.AppendLine($"  {bodies[bi].name}: ribbon {tr} triangles, steep white-water points {bodies[bi].falls}");
+                int tr = BuildRibbon(bodies[bi], MB, bi, ribbonWet, ref ribbonFloating);
+                log.AppendLine($"  {bodies[bi].name}: ribbon {tr} triangles");
             }
             log.AppendLine($"  ribbon side vertices above the ground by > 15 cm: {ribbonFloating}");
 
@@ -643,10 +668,14 @@ namespace Wilds.EditorTools
                 if (mb.tri.Count == 0) continue;
                 string mp = OutDir + "/" + b.name + ".asset";
                 var m = AssetDatabase.LoadAssetAtPath<Mesh>(mp);
-                if (m == null) { m = new Mesh { name = b.name }; AssetDatabase.CreateAsset(m, mp); } else m.Clear();
+                bool isNew = m == null || m.vertexCount == 0;
+                if (isNew) { if (m != null) AssetDatabase.DeleteAsset(mp); m = new Mesh { name = b.name }; } else m.Clear();
                 m.indexFormat = mb.pos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 m.SetVertices(mb.pos); m.SetColors(mb.col); m.SetUVs(0, mb.uv); m.SetNormals(mb.nrm); m.SetTriangles(mb.tri, 0);
-                m.RecalculateBounds(); EditorUtility.SetDirty(m);
+                if (!b.lake) m.RecalculateNormals();          // rivers / falls: smooth normals over the shared vertices
+                m.RecalculateBounds();
+                if (isNew) AssetDatabase.CreateAsset(m, mp);   // the data first, then the asset (an empty asset filled later may not save)
+                EditorUtility.SetDirty(m);
                 var go = new GameObject("Water_" + b.name); go.transform.SetParent(root, false);
                 go.transform.position = Vector3.zero;
                 go.AddComponent<MeshFilter>().sharedMesh = m;
@@ -733,6 +762,30 @@ namespace Wilds.EditorTools
             EditorUtility.SetDirty(m);
             S.material = m;
             return m;
+        }
+
+        /// <summary>"Borrar Agua": removes every generated water object and mesh (the buckets stay) and the underwater level map.</summary>
+        public static string ClearWater(WaterSource src)
+        {
+            S = src;
+            var root = src != null && src.output != null ? src.output : GameObject.Find("Island2_Water")?.transform;
+            int n = 0;
+            if (root != null)
+                for (int i = root.childCount - 1; i >= 0; i--)
+                    if (root.GetChild(i).name.StartsWith("Water_")) { Undo.DestroyObjectImmediate(root.GetChild(i).gameObject); n++; }
+            if (Directory.Exists(OutDir))
+                foreach (var f in Directory.GetFiles(OutDir, "*.asset")) AssetDatabase.DeleteAsset(OutDir + "/" + Path.GetFileName(f));
+            var fx = Object.FindAnyObjectByType<UnderwaterEffect>();
+            if (fx != null) { fx.levelMap = null; fx.gridSize = 0; EditorUtility.SetDirty(fx); }    // only the sea is left
+            var tod = Object.FindAnyObjectByType<TimeOfDay>();
+            if (tod != null && tod.water != null)
+            {
+                var list = new List<Renderer>(); foreach (var r in tod.water) if (r != null) list.Add(r);
+                tod.water = list.ToArray(); EditorUtility.SetDirty(tod);
+            }
+            AssetDatabase.SaveAssets();
+            if (src != null) { src.lastReport = $"Agua borrada ({n} objetos)."; EditorUtility.SetDirty(src); UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(src.gameObject.scene); }
+            return $"Water cleared: {n} objects removed.";
         }
 
         // ---------------------------------------------------------------- underwater effect object

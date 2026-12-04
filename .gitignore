@@ -24,3 +24,7 @@ crashlytics-build.properties
 /[Aa]ssets/[Aa]ssets[Ss]tore[Tt]ools*
 .DS_Store
 .utmp/
+
+# Asset Store pack (licence: no redistribution in this public repo) - configured locally by Wilds/Armas
+/Assets/WeaponsPack (LowPoly)/
+/Assets/WeaponsPack (LowPoly).meta
