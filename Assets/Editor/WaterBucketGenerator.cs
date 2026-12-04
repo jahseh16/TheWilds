@@ -23,26 +23,30 @@ namespace Wilds.EditorTools
             }
             if (GUILayout.Button("Solo simular (informe, sin tocar la escena)"))
                 Debug.Log(WaterBucketGenerator.Generate(src, false));
+            if (src.visual == null && GUILayout.Button("Crear balde visible"))
+                WaterBucketGenerator.EnsureVisual(src);
         }
     }
 
     /// <summary>
-    /// The "water bucket". From a WaterSource:
-    ///  1. Priority-Flood (Barnes, Lehman &amp; Mulla 2014) over the terrain heights: F0 = height with every closed basin filled to its
-    ///     spill level, rcv = the D8 neighbour each cell drains to (flats inside basins drain towards their outlet, FIFO order).
-    ///  2. The water runs from the source along rcv. Surface = bed + depth, never rising downstream, never higher than the land at
-    ///     +-width/2 across the flow (so the edges always end inside the banks, nothing floats).
-    ///  3. A basin deeper than minLakeDepth becomes a lake at spill + lakeLevel. Every place where water at that level leaks out of
-    ///     the basin is an outlet: each one starts a new river (they may fill further basins, e.g. the pool under a waterfall).
-    ///  4. All bodies are written into ONE height grid (each vertex owned by one body), so lake -> river -> waterfall -> pool join
-    ///     without overlaps or gaps. Each quad with a wet corner becomes water; dry corners lie under the terrain (buried edges).
-    ///  5. Vertex colour: r = depth / 16 m, g = white water (falls), a = fade; UV0 = flow velocity (m/s) for the flow-map ripples.
-    ///     Deep flat lake blocks are merged into big quads. A water-level map (for the underwater effect) is saved next to the meshes.
+    /// The "water bucket". From every WaterSource in the scene (the one whose button was pressed gives the settings):
+    ///  1. Priority-Flood (Barnes, Lehman &amp; Mulla 2014) over the terrain heights (TerrainData.GetHeights): F0 = height with every
+    ///     closed basin filled to its spill level, rcv = the lowest neighbour each cell drains to (flats inside basins drain towards
+    ///     their outlet, FIFO order). Nothing else steers the water: dig a channel with the terrain brush and it follows it.
+    ///  2. From the bucket the water runs down rcv. A basin deeper than minLakeDepth is filled to its spill (+ lakeLevel) and becomes a
+    ///     lake; every place where it overflows starts a new river, down to the sea.
+    ///  3. Rivers are ONE continuous ribbon each: the gravity path is smoothed into a curve, resampled every 1.5 m, the surface sits
+    ///     riverDepth (0.15 - 0.35 m) over the channel bed and never rises downstream; the ribbon is as wide as the channel at that
+    ///     height plus a margin, so its sides end buried inside the earth walls. Steep stretches turn white (falls / rapids).
+    ///  4. Lakes are a flat height grid that runs on under their banks (exact shoreline = terrain contour).
+    ///  5. Vertex colour: r = depth / 16 m, g = white water, a = fade; UV0 = flow velocity (m/s) for the flow-map ripples.
+    ///     A water-level map (for the underwater effect) is saved next to the meshes.
     /// </summary>
     public static class WaterBucketGenerator
     {
         const string OutDir = "Assets/Art/Generated/Island2/Water/Bucket";
         const string MatPath = "Assets/Art/Generated/Island2/Island2_WaterBucket.mat";
+        const string GizmoMatPath = "Assets/Art/Generated/Island2/WaterBucket_Gizmo.mat";
 
         // ---------------------------------------------------------------- state of one run
         static int R;                 // heightmap resolution (cells per side)
@@ -53,12 +57,16 @@ namespace Wilds.EditorTools
         static int[] lakeOf;          // full-res lake id (-1 = none)
         static WaterSource S;
 
-        class Body { public string name; public bool lake; public float level; public int pts; public float len; public int falls; public int capped; }
-        class PathPt { public int c; public float w, foam, fade; public Vector2 flow; public int body; }
+        class Body
+        {
+            public string name; public bool lake; public float level; public int pts; public float len; public int falls;
+            public List<int> path; public bool fromLake; public int lakeHit = -1; public bool toSea, confluence;
+        }
+        class PathPt { public int c; public float foam; }
 
         static List<Body> bodies;
         static List<PathPt> seeds;    // all river path points of all rivers
-        static List<(int body, List<PathPt> pts)> fallRuns;   // each waterfall: its path points from the lip to the foot
+        static HashSet<int> riverCells;   // cells already carrying a river (a second stream joins it there)
         static List<int> lakeCells;   // full-res cells per lake (concatenated with lake ids in lakeOf)
         static List<float> lakeLevels;
         static StringBuilder log;
@@ -69,7 +77,55 @@ namespace Wilds.EditorTools
         [MenuItem("Wilds/Island 2/Water bucket - generate from all WaterSources")]
         static void MenuGenerate()
         {
-            foreach (var s in Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None)) Debug.Log(Generate(s, true));
+            var all = Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None);
+            if (all.Length > 0) Debug.Log(Generate(all[0], true));
+        }
+
+        /// <summary>Wilds -> Crear Balde de Agua: a new bucket where the Scene view is looking, standing on the terrain.</summary>
+        [MenuItem("Wilds/Crear Balde de Agua")]
+        static void MenuCreateBucket()
+        {
+            var terrain = GameObject.Find("Island2_Terrain")?.GetComponent<Terrain>();
+            if (terrain == null) terrain = Terrain.activeTerrain;
+            Vector3 p = SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
+            if (terrain != null) p.y = terrain.SampleHeight(p) + terrain.transform.position.y + 0.3f;
+            var go = new GameObject("WaterSource_" + (Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None).Length + 1));
+            go.transform.position = p;
+            var ws = go.AddComponent<WaterSource>(); ws.terrain = terrain;
+            var other = Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None);
+            foreach (var o in other) if (o != ws && o.material != null) { ws.material = o.material; ws.output = o.output; break; }
+            if (ws.output == null) ws.output = GameObject.Find("Island2_Water")?.transform;
+            EnsureVisual(ws);
+            Undo.RegisterCreatedObjectUndo(go, "Crear Balde de Agua");
+            Selection.activeGameObject = go;
+        }
+
+        /// <summary>The bucket's Scene-view body: a tilted bright blue bucket and a water ball (tagged EditorOnly: not in builds,
+        /// hidden in Play by WaterSource.Awake). Clicking it selects the bucket itself ([SelectionBase]).</summary>
+        public static void EnsureVisual(WaterSource ws)
+        {
+            if (ws.visual != null) return;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(GizmoMatPath);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                mat.SetColor("_BaseColor", new Color(0.10f, 0.55f, 1.00f));
+                AssetDatabase.CreateAsset(mat, GizmoMatPath);
+            }
+            var root = new GameObject("Balde (visual)"); root.tag = "EditorOnly";
+            root.transform.SetParent(ws.transform, false);
+            GameObject Part(PrimitiveType t, Vector3 pos, Vector3 rot, Vector3 scale)
+            {
+                var g = GameObject.CreatePrimitive(t); Object.DestroyImmediate(g.GetComponent<Collider>());
+                g.tag = "EditorOnly"; g.transform.SetParent(root.transform, false);
+                g.transform.localPosition = pos; g.transform.localEulerAngles = rot; g.transform.localScale = scale;
+                var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+                return g;
+            }
+            Part(PrimitiveType.Cylinder, new Vector3(0f, 1.6f, -0.3f), new Vector3(35f, 0f, 0f), new Vector3(1.4f, 0.7f, 1.4f)).name = "Balde";
+            Part(PrimitiveType.Sphere, new Vector3(0f, 0.5f, 0.6f), Vector3.zero, new Vector3(0.9f, 0.9f, 0.9f)).name = "Chorro";
+            ws.visual = root;
+            EditorUtility.SetDirty(ws);
         }
 
         public static string Generate(WaterSource src, bool apply)
@@ -80,33 +136,30 @@ namespace Wilds.EditorTools
             var t0 = System.DateTime.Now;
             ReadTerrain(terrain);
             PriorityFlood();
-            bodies = new List<Body>(); seeds = new List<PathPt>(); fallRuns = new List<(int, List<PathPt>)>(); lakeLevels = new List<float>();
+            bodies = new List<Body>(); seeds = new List<PathPt>(); riverCells = new HashSet<int>(); lakeLevels = new List<float>();
             rejected = new HashSet<int>(); lakeOf = new int[R * R]; for (int i = 0; i < lakeOf.Length; i++) lakeOf[i] = -1;
 
-            // ---- run the water: a work list of river starts (from the source, then from every lake outlet)
+            // ---- pour every bucket (this one first), then every lake overflow, all by gravity only
             var work = new Queue<(int cell, float startW, string name)>();
-            int sc = Cell(src.transform.position);
-            float sw = Mathf.Max(H[sc], src.transform.position.y) + S.riverDepth * 0.5f;
-            RunRiver(sc, sw, "Torrent", work, GuidePath(sc, src.guide));
+            var sources = new List<WaterSource> { src };
+            foreach (var o in Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None)) if (o != src && o.isActiveAndEnabled) sources.Add(o);
+            for (int i = 0; i < sources.Count; i++)
+            {
+                int sc = LowestNear(sources[i].transform.position, 3f);      // the bucket pours into the lowest ground under it
+                var sp = Pos(sc, H[sc]);
+                log.AppendLine($"  bucket '{sources[i].name}' pours at ({sp.x:F0}, {sp.y:F1}, {sp.z:F0})");
+                RunRiver(sc, "Torrent" + (i == 0 ? "" : "_" + (i + 1)), work, false);
+            }
             int guard = 0;
             while (work.Count > 0 && guard++ < 40)
             {
                 var job = work.Dequeue();
-                RunRiver(job.cell, job.startW, job.name, work, null);
+                RunRiver(job.cell, job.name, work, true);
             }
-            if (src.rivers != null)
-                foreach (var course in src.rivers)
-                {
-                    if (course == null || course.points == null || course.points.Length < 2) continue;
-                    int c0 = Cell(course.points[0]);
-                    float lw = NearLakeLevel(course.points[0]);
-                    if (float.IsNaN(lw)) { log.AppendLine($"  ({course.name}: its first point is not near a lake, skipped)"); continue; }
-                    RunRiver(c0, lw, course.name, work, GuidePath(c0, course.points));
-                }
             log.AppendLine($"  simulated in {(System.DateTime.Now - t0).TotalSeconds:F1} s");
             foreach (var b in bodies)
                 log.AppendLine(b.lake ? $"  {b.name}: lake level {b.level:F2} m, {b.pts} cells"
-                                      : $"  {b.name}: {b.len:F0} m, {b.pts} points, falls {b.falls}, banks lower than water (capped) {b.capped}");
+                                      : $"  {b.name}: {b.len:F0} m by gravity, ends in {(b.lakeHit >= 0 ? "a lake" : b.toSea ? "the sea" : b.confluence ? "another stream" : "a dead end")}");
             if (!apply) return log.ToString();
 
             BuildMeshes(terrain);
@@ -126,7 +179,7 @@ namespace Wilds.EditorTools
                 else if (F0[c] - H[c] > 0.3f) col = Color.Lerp(col, new Color(0.6f, 0.2f, 0.8f), 0.5f);
                 img.SetPixel(x, y, col);
             }
-            foreach (var p in seeds) { int x = Mathf.RoundToInt((p.c % R) / sc), y = Mathf.RoundToInt((p.c / R) / sc); img.SetPixel(x, y, p.foam > 0.9f ? Color.red : Color.yellow); }
+            foreach (var p in seeds) { int x = Mathf.RoundToInt((p.c % R) / sc), y = Mathf.RoundToInt((p.c / R) / sc); img.SetPixel(x, y, Color.yellow); }
             if (extra != null) foreach (var line in extra) foreach (var q in line) { int x = Mathf.RoundToInt((q.x - org.x) / cell / sc), y = Mathf.RoundToInt((q.z - org.z) / cell / sc); if (x >= 0 && y >= 0 && x < D && y < D) img.SetPixel(x, y, Color.green); }
             img.Apply(); File.WriteAllBytes(file, img.EncodeToPNG()); Object.DestroyImmediate(img);
         }
@@ -207,56 +260,28 @@ namespace Wilds.EditorTools
             }
         }
 
-        // ---------------------------------------------------------------- rivers
-        /// <summary>The source's guide line turned into a cell path along the lowest ground of the bed (thalweg), or null.</summary>
-        static List<int> GuidePath(int start, Vector3[] g)
+        // ---------------------------------------------------------------- rivers (gravity only)
+        static int LowestNear(Vector3 p, float radius)
         {
-            if (g == null || g.Length < 2) return null;
-            var pts = new List<Vector3> { Pos(start, 0) }; foreach (var p in g) pts.Add(p);
-            // samples every metre along the line, each snapped to the lowest cell across the bed
-            var off = new List<float>(); var at = new List<Vector3>(); var side = new List<Vector2>();
-            for (int i = 0; i + 1 < pts.Count; i++)
+            int c0 = Cell(p), cx = c0 % R, cz = c0 / R, r = Mathf.CeilToInt(radius / cell), best = c0;
+            for (int dz = -r; dz <= r; dz++) for (int dx = -r; dx <= r; dx++)
             {
-                Vector3 a = pts[i], b = pts[i + 1]; var d = new Vector2(b.x - a.x, b.z - a.z); float L = d.magnitude; if (L < 0.01f) continue; d /= L;
-                var rt = new Vector2(d.y, -d.x);
-                for (float s = 0; s < L; s += 1f)
-                {
-                    var p = Vector3.Lerp(a, b, s / L); float best = 0f, bh = float.MaxValue;
-                    for (float o = -S.guideWidth * 0.5f; o <= S.guideWidth * 0.5f; o += cell * 0.5f)
-                    { float h = HAt(p.x + rt.x * o, p.z + rt.y * o) + Mathf.Abs(o) * 0.02f; if (h < bh) { bh = h; best = o; } }
-                    off.Add(best); at.Add(p); side.Add(rt);
-                }
+                int x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= R || z >= R || dx * dx + dz * dz > r * r) continue;
+                int c = z * R + x; if (H[c] < H[best]) best = c;
             }
-            // smooth the offsets (no zig-zag), then rasterise into a connected cell path
-            var path = new List<int>(); int last = -1;
-            for (int i = 0; i < at.Count; i++)
-            {
-                float o = 0; int n = 0; for (int j = Mathf.Max(0, i - 4); j <= Mathf.Min(at.Count - 1, i + 4); j++) { o += off[j]; n++; } o /= n;
-                if (i == 0) o = 0f;
-                int c = Cell(new Vector3(at[i].x + side[i].x * o, 0, at[i].z + side[i].y * o));
-                if (c == last) continue;
-                if (last >= 0)
-                {
-                    int x0 = last % R, z0 = last / R, x1 = c % R, z1 = c / R;
-                    int steps = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(z1 - z0));
-                    for (int k = 1; k < steps; k++) { int cc = Mathf.RoundToInt(Mathf.Lerp(z0, z1, k / (float)steps)) * R + Mathf.RoundToInt(Mathf.Lerp(x0, x1, k / (float)steps)); if (cc != path[path.Count - 1]) path.Add(cc); }
-                }
-                path.Add(c); last = c;
-            }
-            log.AppendLine($"  guide: {g.Length} points -> {path.Count} cells along the lowest ground of the bed");
-            return path;
+            return best;
         }
 
-        static void RunRiver(int start, float startW, string name, Queue<(int, float, string)> work, List<int> prefix)
+        static void RunRiver(int start, string name, Queue<(int, float, string)> work, bool fromLake)
         {
-            // the path: (guided prefix, then) follow the receivers to the sea, stop in a lake (new or known)
-            var path = new List<int>(); int c = start; int lakeHit = -1; bool newLake = false;
+            // the path: always to the lowest neighbour (Priority-Flood receivers), into a lake (new or known), the sea or another stream
+            var path = new List<int>(); int c = start; int lakeHit = -1; bool newLake = false, toSea = false, confluence = false;
             var seen = new HashSet<int>();
-            if (prefix != null && prefix.Count > 1) { bool lead = true; foreach (int pc in prefix) { if (lead && lakeOf[pc] >= 0) continue; lead = false; if (seen.Add(pc)) path.Add(pc); } if (path.Count > 0) c = rcv[path[path.Count - 1]]; }
             while (c >= 0 && seen.Add(c))
             {
                 if (lakeOf[c] >= 0) { lakeHit = lakeOf[c]; break; }
-                if (H[c] < S.seaLevel - 0.3f && F0[c] <= S.seaLevel + 0.01f) break;         // reached the sea
+                if (H[c] < S.seaLevel - 0.3f && F0[c] <= S.seaLevel + 0.01f) { toSea = true; break; }
+                if (path.Count > 2 && riverCells.Contains(c)) { confluence = true; path.Add(c); break; }
                 if (F0[c] - H[c] > S.minLakeDepth && path.Count > 0 && !rejected.Contains(c))
                 {
                     // walk through the filled basin(s) to where the water really leaves them: a shore pit drains into the main bowl,
@@ -268,112 +293,139 @@ namespace Wilds.EditorTools
                 }
                 path.Add(c); c = rcv[c];
             }
-            if (path.Count < 2) { log.AppendLine($"  ({name}: too short, skipped)"); return; }
-
-            var body = new Body { name = Unique(name) };
-            int bodyId = bodies.Count; bodies.Add(body);
-            int fallId = -1;
-            int n = path.Count;
-            var w = new float[n]; var bed = new float[n]; var dir = new Vector2[n];
-            for (int k = 0; k < n; k++)
+            if (c < 0) toSea = true;
+            if (path.Count < 3) { log.AppendLine($"  ({name}: too short, skipped)"); return; }
+            var body = new Body { name = Unique(name), path = path, fromLake = fromLake, lakeHit = lakeHit, toSea = toSea, confluence = confluence };
+            bodies.Add(body);
+            for (int k = 0; k < path.Count; k++)
             {
-                bed[k] = H[path[k]];
-                Vector3 a = Pos(path[Mathf.Max(k - 3, 0)], 0), b = Pos(path[Mathf.Min(k + 3, n - 1)], 0);
-                var d = new Vector2(b.x - a.x, b.z - a.z); dir[k] = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.up;
+                if (k > 0) body.len += Vector3.Distance(Pos(path[k], 0), Pos(path[k - 1], 0));
+                riverCells.Add(path[k]); seeds.Add(new PathPt { c = path[k] });
             }
-            // surface: bed + depth, capped by the banks across the flow, never rising downstream
-            float half = S.riverWidth * 0.5f;
-            float endLevel = lakeHit >= 0 ? lakeLevels[lakeHit] : S.seaLevel;
-            for (int k = 0; k < n; k++)
-            {
-                Vector3 p = Pos(path[k], 0); var rt = new Vector2(dir[k].y, -dir[k].x);
-                float bankL = BankHeight(p, rt, half), bankR = BankHeight(p, -rt, half);
-                float wk = bed[k] + S.riverDepth;
-                float cap = Mathf.Min(bankL, bankR) - 0.05f;
-                if (cap < wk) { wk = cap; body.capped++; }
-                if (k == 0) wk = Mathf.Max(wk, Mathf.Min(startW, bed[k] + S.riverDepth));
-                else wk = Mathf.Min(wk, w[k - 1]);
-                wk = Mathf.Max(wk, bed[k] + 0.12f);
-                wk = Mathf.Max(wk, endLevel);                      // a river never ends below the lake / sea it flows into
-                w[k] = wk;
-            }
-            // the start of a lake outlet sits exactly at the lake level
-            if (startW > -1e5f && name != "Torrent") w[0] = Mathf.Min(w[0], startW);
-            float len = 0f;
-            for (int k = 0; k < n; k++)
-            {
-                float step = k > 0 ? Vector3.Distance(Pos(path[k], 0), Pos(path[k - 1], 0)) : 0f; len += step;
-                float drop = k > 0 ? (w[k - 1] - w[k]) / Mathf.Max(step, 0.01f) : 0f;
-                var pt = new PathPt { c = path[k], w = w[k], body = bodyId, fade = 1f };
-                float speed = Mathf.Clamp(0.6f + 4f * Mathf.Max(drop, 0f), 0.6f, 3.5f);
-                pt.flow = dir[k] * speed;
-                if (drop > S.fallSlope)
-                {
-                    if (fallId < 0) { fallId = bodies.Count; bodies.Add(new Body { name = Unique("Waterfall") }); }
-                    pt.foam = 1f; pt.body = fallId; bodies[fallId].pts++; body.falls++;
-                }
-                // reaching the sea: fade out over the last half metre of height
-                if (lakeHit < 0) pt.fade = Mathf.Clamp01((w[k] - S.seaLevel) / 0.5f);
-                seeds.Add(pt); body.pts++;
-            }
-            // waterfall curtains: each run of fall points, with the lip point before it and the foot point after it
-            for (int k = 0; k < n; k++)
-            {
-                if (seeds[seeds.Count - n + k].foam < 0.99f) continue;
-                int a = k; while (k + 1 < n && seeds[seeds.Count - n + k + 1].foam > 0.99f) k++;
-                var run = new List<PathPt>();
-                for (int j = Mathf.Max(a - 1, 0); j <= Mathf.Min(k + 1, n - 1); j++) run.Add(seeds[seeds.Count - n + j]);
-                if (run.Count >= 2) fallRuns.Add((fallId, run));
-            }
-            // plunge: white water for 6 m below each fall
-            for (int k = 1; k < n; k++)
-            {
-                var pk = seeds[seeds.Count - n + k];
-                if (pk.foam > 0.99f) continue;
-                for (int j = k - 1; j >= 0 && j >= k - 6; j--)
-                    if (seeds[seeds.Count - n + j].foam > 0.99f) { pk.foam = Mathf.Max(pk.foam, 1f - (k - j) / 6f); break; }
-            }
-            body.len = len;
+            body.pts = path.Count;
             if (Verbose)
             {
                 var sbv = new StringBuilder("    path:");
-                for (int k = 0; k < n; k += Mathf.Max(1, n / 12)) { var pp = Pos(path[k], 0); sbv.Append($" ({pp.x:F0},{pp.z:F0} bed {bed[k]:F1} w {w[k]:F1} F0 {F0[path[k]]:F1})"); }
-                var pe = Pos(path[n - 1], 0); int nx = rcv[path[n - 1]];
-                sbv.Append($" END ({pe.x:F0},{pe.z:F0}) bed {bed[n - 1]:F1} next {(nx >= 0 ? H[nx].ToString("F1") : "border")} lakeHit {lakeHit}");
+                for (int k = 0; k < path.Count; k += Mathf.Max(1, path.Count / 12)) { var pp = Pos(path[k], 0); sbv.Append($" ({pp.x:F0},{pp.z:F0} bed {H[path[k]]:F1})"); }
                 log.AppendLine(sbv.ToString());
             }
-            if (newLake) log.AppendLine($"  {name} fills lake #{lakeHit}");
+            if (newLake) log.AppendLine($"  {body.name} fills lake #{lakeHit}");
         }
 
-        /// <summary>Highest ground across the flow up to 'half' m away (the bank), sampled outward; the lowest of the outer samples.</summary>
-        static float BankHeight(Vector3 p, Vector2 side, float half)
+        // terrain height between samples (bilinear), world metres
+        static float HBil(float wx, float wz)
         {
-            float best = float.MaxValue;
-            for (float d = half * 0.7f; d <= half + 0.01f; d += half * 0.15f)
-                best = Mathf.Min(best, Lakeish(p.x + side.x * d, p.z + side.y * d));
-            return best;
-        }
-        // ground height, but a lake / the sea counts as a high bank (the river may open into it)
-        static float Lakeish(float wx, float wz)
-        {
-            int x = Mathf.Clamp(Mathf.RoundToInt((wx - org.x) / cell), 0, R - 1), z = Mathf.Clamp(Mathf.RoundToInt((wz - org.z) / cell), 0, R - 1);
-            int c = z * R + x;
-            if (lakeOf[c] >= 0 || H[c] < S.seaLevel) return float.MaxValue;
-            return H[c];
+            float fx = Mathf.Clamp((wx - org.x) / cell, 0f, R - 1.001f), fz = Mathf.Clamp((wz - org.z) / cell, 0f, R - 1.001f);
+            int x = (int)fx, z = (int)fz; float tx = fx - x, tz = fz - z; int c = z * R + x;
+            return Mathf.Lerp(Mathf.Lerp(H[c], H[c + 1], tx), Mathf.Lerp(H[c + R], H[c + R + 1], tx), tz);
         }
 
-        /// <summary>Level of the lake within 30 m of a point, NaN if none.</summary>
-        static float NearLakeLevel(Vector3 p)
+        /// <summary>One continuous ribbon for a river: smoothed gravity path, flat cross-sections riverDepth over the bed, sides buried
+        /// in the channel walls. Returns the triangle count; 'floating' counts side vertices left above the ground (should be 0).</summary>
+        static int BuildRibbon(Body b, MeshBuild mb, List<(Vector3 p, float g)> wetPts, ref int floating)
         {
-            int c = Cell(p), cx = c % R, cz = c / R, r = Mathf.CeilToInt(30f / cell);
-            for (int d = 0; d <= r; d++)
-                for (int dz = -d; dz <= d; dz++) for (int dx = -d; dx <= d; dx++)
+            // 1. smooth the D8 zig-zag into a curve (Laplacian, ends fixed), then resample every 1.5 m
+            var pts = new List<Vector2>(); foreach (int pc in b.path) { var q = Pos(pc, 0); pts.Add(new Vector2(q.x, q.z)); }
+            for (int it = 0; it < 8; it++)
+            {
+                var sm = new List<Vector2>(pts);
+                for (int k = 1; k < pts.Count - 1; k++) sm[k] = pts[k - 1] * 0.25f + pts[k] * 0.5f + pts[k + 1] * 0.25f;
+                pts = sm;
+            }
+            const float Step = 1.5f;
+            var cs = new List<Vector2> { pts[0] }; float carry = 0f;
+            for (int k = 1; k < pts.Count; k++)
+            {
+                Vector2 a = pts[k - 1], d = pts[k] - a; float L = d.magnitude; if (L < 1e-4f) continue;
+                float t = Step - carry;
+                while (t <= L) { cs.Add(a + d * (t / L)); t += Step; }
+                carry = L - (t - Step);
+            }
+            if ((cs[cs.Count - 1] - pts[pts.Count - 1]).sqrMagnitude > 0.25f) cs.Add(pts[pts.Count - 1]);
+            int n = cs.Count; if (n < 2) return 0;
+            var tan = new Vector2[n]; var bed = new float[n]; var W = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                var d = cs[Mathf.Min(k + 1, n - 1)] - cs[Mathf.Max(k - 1, 0)]; tan[k] = d.sqrMagnitude > 1e-8f ? d.normalized : Vector2.up;
+                var rt = new Vector2(tan[k].y, -tan[k].x);
+                float lo = float.MaxValue;                          // channel bottom: lowest ground within 1.2 m across
+                for (float o = -1.2f; o <= 1.21f; o += 0.4f) lo = Mathf.Min(lo, HBil(cs[k].x + rt.x * o, cs[k].y + rt.y * o));
+                bed[k] = lo;
+            }
+            // 2. surface riverDepth (0.15 - 0.35) over the bed, never rising downstream (but never under the bed + 0.15), smoothed
+            float depth = Mathf.Clamp(S.riverDepth, 0.15f, 0.35f);
+            for (int k = 0; k < n; k++) W[k] = bed[k] + depth;
+            for (int k = 1; k < n; k++) W[k] = Mathf.Min(W[k], W[k - 1]);
+            for (int it = 0; it < 2; it++)
+            {
+                var sm = (float[])W.Clone();
+                for (int k = 1; k < n - 1; k++) sm[k] = W[k - 1] * 0.25f + W[k] * 0.5f + W[k + 1] * 0.25f;
+                W = sm;
+            }
+            for (int k = 0; k < n; k++) W[k] = Mathf.Clamp(W[k], bed[k] + 0.15f, bed[k] + 0.35f);
+            // 3. half-widths per side: out to where the wall rises over the water, plus 0.6 m buried in it (max-then-mean smoothing)
+            float maxHalf = S.riverWidth * 0.5f;
+            var hw = new float[2, n]; var wall = new bool[2, n];
+            for (int k = 0; k < n; k++)
+                for (int s = 0; s < 2; s++)
                 {
-                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != d) continue;
-                    int x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= R || z >= R) continue;
-                    int l = lakeOf[z * R + x]; if (l >= 0) return lakeLevels[l];
+                    var side = s == 0 ? new Vector2(tan[k].y, -tan[k].x) : new Vector2(-tan[k].y, tan[k].x);
+                    float d = 0.5f; bool found = false;
+                    for (; d <= maxHalf; d += 0.25f) if (HBil(cs[k].x + side.x * d, cs[k].y + side.y * d) >= W[k] + 0.05f) { found = true; break; }
+                    hw[s, k] = found ? Mathf.Max(d + 0.6f, 0.9f) : maxHalf; wall[s, k] = found;
                 }
-            return float.NaN;
+            for (int s = 0; s < 2; s++)
+            {
+                var mx = new float[n];
+                for (int k = 0; k < n; k++) { float m = 0; for (int j = Mathf.Max(0, k - 2); j <= Mathf.Min(n - 1, k + 2); j++) m = Mathf.Max(m, hw[s, j]); mx[k] = m; }
+                for (int k = 0; k < n; k++) { float m = 0; int c = 0; for (int j = Mathf.Max(0, k - 2); j <= Mathf.Min(n - 1, k + 2); j++) { m += mx[j]; c++; } hw[s, k] = Mathf.Min(m / c, maxHalf + 0.6f); }
+            }
+            // 4. white water where the surface drops steeply (falls, rapids) and 6 m below
+            var foam = new float[n]; float lastFall = -1e9f, along = 0f; var alongK = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                if (k > 0) along += Vector2.Distance(cs[k], cs[k - 1]); alongK[k] = along;
+                float slope = k > 0 ? (W[k - 1] - W[k]) / Step : 0f;
+                float f = Mathf.InverseLerp(S.fallSlope * 0.45f, S.fallSlope, slope);
+                if (f > 0.99f) { lastFall = along; b.falls++; }
+                foam[k] = Mathf.Max(f, 1f - Mathf.Clamp01((along - lastFall) / 6f));
+            }
+            float total = along;
+            // 5. vertices: 5 per cross-section. y = min(W, ground + depth * (1 - t)): flat where the channel holds it, hugging the
+            // ground towards a side without a wall; the outer vertex always ends under the ground.
+            int baseV = mb.pos.Count, tris = 0;
+            float[] ts = { -1f, -0.5f, 0f, 0.5f, 1f };
+            for (int k = 0; k < n; k++)
+            {
+                var rt = new Vector2(tan[k].y, -tan[k].x);
+                float fade = 1f;
+                if (b.fromLake) fade *= Mathf.Clamp01(alongK[k] / 4f);
+                if (b.lakeHit >= 0 || b.confluence) fade *= Mathf.Clamp01((total - alongK[k]) / 4f);
+                if (b.toSea) fade *= Mathf.Clamp01((W[k] - S.seaLevel) / 0.5f);
+                float slope = k > 0 ? Mathf.Max((W[k - 1] - W[k]) / Step, 0f) : 0f;
+                var flow = tan[k] * Mathf.Clamp(0.6f + 4f * slope, 0.6f, 3.5f);
+                foreach (float t in ts)
+                {
+                    int s = t < 0 ? 1 : 0;
+                    float off = t * (t < 0 ? hw[1, k] : hw[0, k]);
+                    float px = cs[k].x + rt.x * off, pz = cs[k].y + rt.y * off, g = HBil(px, pz);
+                    float a = Mathf.Abs(t);
+                    float y = Mathf.Min(W[k], g + (W[k] - bed[k]) * (1f - a));
+                    if (a > 0.99f && y > g - 0.1f) y = g - 0.1f;               // the side always ends inside the earth
+                    float vfade = fade * (a > 0.99f && !wall[s, k] ? 0f : 1f);
+                    if (a > 0.99f && y > g + 0.15f) floating++;
+                    mb.pos.Add(new Vector3(px, y, pz));
+                    mb.col.Add(new Color(Mathf.Clamp01(Mathf.Max(y - g, 0f) / 16f), foam[k], 0f, vfade));
+                    mb.uv.Add(flow); mb.nrm.Add(Vector3.up);
+                    if (y > g) wetPts.Add((new Vector3(px, y, pz), g));
+                }
+                if (k > 0)
+                {
+                    int a0 = baseV + 5 * (k - 1), a1 = baseV + 5 * k;
+                    for (int j = 0; j < 4; j++) { mb.tri.AddRange(new[] { a0 + j, a1 + j, a0 + j + 1, a0 + j + 1, a1 + j, a1 + j + 1 }); tris += 2; }
+                }
+            }
+            return tris;
         }
 
         /// <summary>True if at least 6 of the 8 neighbours are also under the water level (not a 1-2 cell wide groove).</summary>
@@ -442,7 +494,6 @@ namespace Wilds.EditorTools
             }
             Vector3 centre = Vector3.zero; foreach (int a in region) centre += Pos(a, 0); centre /= region.Count;
             log.AppendLine($"  lake #{id} '{lname}': spill {spill:F2} m, level {L:F2} m, area {area:F0} m2, {groups.Count} outlet(s)");
-            if (S.rivers != null && S.rivers.Length > 0) { log.AppendLine("    (rivers follow the WaterSource courses; free outlets not used)"); groups.Clear(); }
             foreach (var g in groups)
             {
                 int low = g[0]; foreach (int a in g) if (F0[a] < F0[low]) low = a;
@@ -501,46 +552,6 @@ namespace Wilds.EditorTools
                 }
                 ring = next;
             }
-            // rivers: multi-source BFS from every path point (nearest point wins), flooding the channel up to its banks
-            var q = new Queue<int>(); var src = new int[GN]; var dist = new int[GN];
-            for (int i = 0; i < GN; i++) src[i] = -1;
-            for (int s = 0; s < seeds.Count; s++)
-            {
-                var p = seeds[s]; int x = (p.c % R + st / 2) / st, z = (p.c / R + st / 2) / st; int gi = Mathf.Clamp(z, 0, G - 1) * G + Mathf.Clamp(x, 0, G - 1);
-                if (owner[gi] >= 0 && bodies[owner[gi]].lake && wet[gi]) continue;    // inside a lake: the lake surface is there already
-                if (src[gi] >= 0 && seeds[src[gi]].w >= p.w) continue;
-                if (src[gi] < 0) q.Enqueue(gi);
-                src[gi] = s; dist[gi] = 0;
-            }
-            int maxR = Mathf.CeilToInt(S.riverWidth * 0.5f / gs) + 1;
-            while (q.Count > 0)
-            {
-                int gi = q.Dequeue(); var p = seeds[src[gi]];
-                if (owner[gi] >= 0 && bodies[owner[gi]].lake) continue;
-                // never more than the river depth over this vertex's own ground (a steep torrent: the vertex below a seed must
-                // not inherit the seed's level and hang in the air)
-                Wv[gi] = Mathf.Min(p.w, HV(gi) + S.riverDepth); owner[gi] = p.body; foam[gi] = p.foam; fade[gi] = p.fade; flow[gi] = p.flow;
-                wet[gi] = HV(gi) < Wv[gi];
-                // ground that falls away below the bed (the downhill side of a channel cut across a slope) is not flooded
-                // (only sideways from the stream: straight downstream - a fall, a rapid - the ground is meant to drop)
-                if (dist[gi] > 0 && HV(gi) < H[p.c] - 0.5f)
-                {
-                    Vector3 sp = Pos(p.c, 0), vp = new Vector3(org.x + (gi % G) * gs, 0f, org.z + (gi / G) * gs);
-                    var off = new Vector2(vp.x - sp.x, vp.z - sp.z); var fd = p.flow.sqrMagnitude > 1e-6f ? p.flow.normalized : Vector2.zero;
-                    float along = Vector2.Dot(off, fd), across = Mathf.Abs(off.x * fd.y - off.y * fd.x);
-                    if (across > along) { wet[gi] = false; owner[gi] = -1; continue; }
-                }
-                if (!wet[gi] || dist[gi] >= maxR) continue;
-                int gx = gi % G, gz = gi / G;
-                for (int k = 0; k < 8; k++)
-                {
-                    int x = gx + DX[k], z = gz + DZ[k]; if (x < 0 || z < 0 || x >= G || z >= G) continue;
-                    int m = z * G + x; if (src[m] >= 0) continue;
-                    if (owner[m] >= 0 && bodies[owner[m]].lake) continue;
-                    src[m] = src[gi]; dist[m] = dist[gi] + 1; q.Enqueue(m);
-                }
-            }
-
             // ---- seal the edges: where the water region ends while still above the ground (a low bank, the spread limit), the edge
             // vertex is pulled just under the ground, so the surface dips into the soil instead of ending in the air
             int sealedN = 0;
@@ -554,7 +565,6 @@ namespace Wilds.EditorTools
                 if (Wv[gi] > hv - 0.1f)
                 {
                     Wv[gi] = hv - 0.1f; wet[gi] = false; sealedN++;
-                    if (!bodies[owner[gi]].lake) fade[gi] = 0f;        // the river fades out towards its sealed edge: a soft bank, not a 2 m saw-tooth
                 }
             }
             log.AppendLine($"  edge vertices sealed under the ground: {sealedN}");
@@ -591,30 +601,15 @@ namespace Wilds.EditorTools
                     int a = mb.V(i0, G, gs, Wv, HV, foam, fade, flow), b = mb.V(i1, G, gs, Wv, HV, foam, fade, flow), c = mb.V(i2, G, gs, Wv, HV, foam, fade, flow), d = mb.V(i3, G, gs, Wv, HV, foam, fade, flow);
                     mb.tri.AddRange(new[] { a, c, b, b, c, d });
                 }
-            // ---- waterfall curtains: a heightfield cannot hold a vertical sheet, so every fall gets its own ribbon down the rock face
-            // (just in front of it, as wide as the stream, white water), the usual way games build falls
-            int curtainTris = 0;
-            foreach (var fr in fallRuns)
+            // ---- rivers: one continuous ribbon each
+            var ribbonWet = new List<(Vector3 p, float g)>(); int ribbonFloating = 0;
+            for (int bi = 0; bi < bodies.Count; bi++)
             {
-                var mb = MB(fr.body); var run = fr.pts; float halfW = Mathf.Min(S.riverWidth * 0.3f, 3f);
-                int baseV = mb.pos.Count;
-                for (int k = 0; k < run.Count; k++)
-                {
-                    var pt = run[k]; Vector3 p = Pos(pt.c, 0f);
-                    var fd = pt.flow.sqrMagnitude > 1e-6f ? pt.flow.normalized : Vector2.up; var rt = new Vector2(fd.y, -fd.x);
-                    float y = Mathf.Max(pt.w, H[pt.c] + 0.25f);
-                    // lift each point clear of the rock under it and of the rock just in front (the face)
-                    for (float o = -halfW; o <= halfW; o += 1f) y = Mathf.Max(y, HAt(p.x + rt.x * o, p.z + rt.y * o) + 0.2f);
-                    if (k == run.Count - 1) y = Mathf.Min(y, pt.w + 0.3f);
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        mb.pos.Add(new Vector3(p.x + rt.x * halfW * side + fd.x * 0.3f, y, p.z + rt.y * halfW * side + fd.y * 0.3f));
-                        mb.col.Add(new Color(0.6f, 1f, 0f, 1f)); mb.uv.Add(fd * 3.5f); mb.nrm.Add(new Vector3(fd.x, 0.3f, fd.y).normalized);
-                    }
-                    if (k > 0) { int a = baseV + 2 * (k - 1); mb.tri.AddRange(new[] { a, a + 2, a + 1, a + 1, a + 2, a + 3 }); curtainTris += 2; }
-                }
+                if (bodies[bi].lake || bodies[bi].path == null) continue;
+                int tr = BuildRibbon(bodies[bi], MB(bi), ribbonWet, ref ribbonFloating);
+                log.AppendLine($"  {bodies[bi].name}: ribbon {tr} triangles, steep white-water points {bodies[bi].falls}");
             }
-            if (fallRuns.Count > 0) log.AppendLine($"  waterfall curtains: {fallRuns.Count}, {curtainTris} triangles");
+            log.AppendLine($"  ribbon side vertices above the ground by > 15 cm: {ribbonFloating}");
 
             // edge check: a vertex on the border of the water (some neighbour quad missing) must lie under the ground
             for (int gi = 0; gi < GN; gi++)
@@ -630,7 +625,7 @@ namespace Wilds.EditorTools
                     floating++;
                 }
             }
-            log.AppendLine($"  grid {G}x{G} at {gs:F2} m; water edge vertices {edgeVerts}, of them above the ground by > 15 cm: {floating}");
+            log.AppendLine($"  lake grid {G}x{G} at {gs:F2} m; lake edge vertices {edgeVerts}, of them above the ground by > 15 cm: {floating}");
 
             // ---- write assets and scene objects
             Directory.CreateDirectory(OutDir);
@@ -662,6 +657,10 @@ namespace Wilds.EditorTools
                 log.AppendLine($"  Water_{b.name}: {mb.pos.Count} vertices, {mb.tri.Count / 3} triangles");
             }
             log.AppendLine($"  total {totalTris} triangles");
+            // meshes of bodies that no longer exist (an earlier run) go away
+            var keep = new HashSet<string>(); foreach (var kv in builders) keep.Add(bodies[kv.Key].name + ".asset");
+            foreach (var f in Directory.GetFiles(OutDir, "*.asset"))
+                if (!keep.Contains(Path.GetFileName(f))) AssetDatabase.DeleteAsset(OutDir + "/" + Path.GetFileName(f));
             // remove the old ribbon meshes that this replaces (the cave stream Torrent_Cave stays)
             foreach (var old in new[] { "River_Left", "River_Right", "River_Centre_Upper", "River_Centre_Pool", "Waterfall", "Torrent", "Island2_Lake" })
                 AssetDatabase.DeleteAsset("Assets/Art/Generated/Island2/Water/" + old + ".asset");
@@ -675,6 +674,14 @@ namespace Wilds.EditorTools
                 else if (HV(gi) < S.seaLevel) lvl = S.seaLevel;
                 ushort v = float.IsNaN(lvl) ? (ushort)0 : (ushort)Mathf.Clamp(Mathf.RoundToInt((lvl + 100f) * 100f), 1, 65535);
                 bytes[2 * gi] = (byte)(v & 255); bytes[2 * gi + 1] = (byte)(v >> 8);
+            }
+            foreach (var wp in ribbonWet)
+            {
+                int gx = Mathf.RoundToInt((wp.p.x - org.x) / gs), gz = Mathf.RoundToInt((wp.p.z - org.z) / gs);
+                if (gx < 0 || gz < 0 || gx >= G || gz >= G) continue;
+                int gi = gz * G + gx; ushort v = (ushort)Mathf.Clamp(Mathf.RoundToInt((wp.p.y + 100f) * 100f), 1, 65535);
+                ushort old = (ushort)(bytes[2 * gi] | (bytes[2 * gi + 1] << 8));
+                if (v > old) { bytes[2 * gi] = (byte)(v & 255); bytes[2 * gi + 1] = (byte)(v >> 8); }
             }
             string lp = OutDir + "/Island2_WaterLevels.bytes";
             File.WriteAllBytes(lp, bytes); AssetDatabase.ImportAsset(lp);

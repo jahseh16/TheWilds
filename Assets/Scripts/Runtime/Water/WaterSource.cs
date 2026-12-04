@@ -9,32 +9,20 @@ namespace Wilds
     /// one seamless water surface (rivers, waterfalls, lakes). Depth below the surface is stored per vertex, so the water shader
     /// needs no Camera Depth Texture. This component only holds the settings; it does nothing at runtime.
     /// </summary>
+    [SelectionBase]
     public class WaterSource : MonoBehaviour
     {
+        [Tooltip("The bucket's Scene-view body (EditorOnly; hidden in Play, stripped from builds).")]
+        public GameObject visual;
+
         [Tooltip("Terrain the water runs over (heights are read, never written).")]
         public Terrain terrain;
 
-        [Header("Course (optional)")]
-        [Tooltip("Points of the bed the water must keep (e.g. a carved channel that runs across a slope, whose downhill bank is lower than the water). " +
-                 "The water takes the lowest ground within guideWidth of this line, then falls freely by gravity after its last point. Empty = pure gravity.")]
-        public Vector3[] guide;
-        [Min(2f)] public float guideWidth = 10f;
-
-        [System.Serializable]
-        public class Course
-        {
-            public string name = "River";
-            [Tooltip("Bed of a river that leaves a lake: first point at the lake shore, last point near the sea.")]
-            public Vector3[] points;
-        }
-        [Tooltip("Optional courses for the rivers that leave the lakes. Empty = the lakes spill wherever the ground lets them.")]
-        public Course[] rivers;
-
         [Header("Water")]
-        [Tooltip("Widest a river may spread (m). The water fills the channel up to its banks, never wider than this.")]
+        [Tooltip("Widest a river may spread (m). The water fills the channel up to its walls, never wider than this.")]
         [Min(1f)] public float riverWidth = 10f;
-        [Tooltip("Water depth over the channel bed (m).")]
-        [Min(0.2f)] public float riverDepth = 1.6f;
+        [Tooltip("Water surface over the bottom of the channel (m).")]
+        [Range(0.15f, 0.35f)] public float riverDepth = 0.25f;
         [Tooltip("Lake level above the lowest point where it spills (m). 0 = the lake just reaches its outlet sill.")]
         public float lakeLevel = 1.6f;
         [Tooltip("Basins shallower than this (m) are not lakes: the river runs through them.")]
@@ -56,5 +44,35 @@ namespace Wilds
 
         [Header("Result (read only)")]
         [TextArea(4, 20)] public string lastReport;
+
+        void Awake()
+        {
+            if (Application.isPlaying && visual != null) visual.SetActive(false);   // only a Scene-view helper
+        }
+
+#if UNITY_EDITOR
+        void OnDrawGizmos()
+        {
+            Vector3 p = transform.position;
+            Gizmos.color = new Color(0.15f, 0.6f, 1f, 0.9f);
+            Gizmos.DrawWireSphere(p, 2.5f);
+            Gizmos.DrawWireSphere(p, 2.55f);
+            // arrow: the way the water will start to run (downhill on the terrain)
+            var t = terrain != null ? terrain : Terrain.activeTerrain;
+            if (t != null)
+            {
+                var td = t.terrainData; Vector3 lp = p - t.transform.position;
+                var nrm = td.GetInterpolatedNormal(lp.x / td.size.x, lp.z / td.size.z);
+                var down = new Vector3(nrm.x, 0f, nrm.z);
+                if (down.sqrMagnitude > 1e-4f)
+                {
+                    down.Normalize();
+                    UnityEditor.Handles.color = new Color(0.15f, 0.6f, 1f, 1f);
+                    UnityEditor.Handles.ArrowHandleCap(0, p + Vector3.up * 0.5f, Quaternion.LookRotation(down), 6f, EventType.Repaint);
+                }
+            }
+            UnityEditor.Handles.Label(p + Vector3.up * 3.5f, "Balde de agua");
+        }
+#endif
     }
 }
