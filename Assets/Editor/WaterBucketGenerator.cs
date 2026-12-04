@@ -715,6 +715,7 @@ namespace Wilds.EditorTools
             string lp = OutDir + "/Island2_WaterLevels.bytes";
             File.WriteAllBytes(lp, bytes); AssetDatabase.ImportAsset(lp);
             SetupUnderwater(AssetDatabase.LoadAssetAtPath<TextAsset>(lp), G, gs);
+            RiverSplineBuilder.UpdateLevelMap();                 // + the hand-placed rivers (Ríos por Puntos)
             // the day cycle tints the sky reflection of these materials
             var tod = Object.FindAnyObjectByType<TimeOfDay>();
             if (tod != null)
@@ -783,6 +784,7 @@ namespace Wilds.EditorTools
                 var list = new List<Renderer>(); foreach (var r in tod.water) if (r != null) list.Add(r);
                 tod.water = list.ToArray(); EditorUtility.SetDirty(tod);
             }
+            RiverSplineBuilder.UpdateLevelMap();                 // the hand-placed rivers stay
             AssetDatabase.SaveAssets();
             if (src != null) { src.lastReport = $"Agua borrada ({n} objetos)."; EditorUtility.SetDirty(src); UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(src.gameObject.scene); }
             return $"Water cleared: {n} objects removed.";
