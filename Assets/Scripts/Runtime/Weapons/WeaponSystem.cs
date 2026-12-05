@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -28,12 +29,29 @@ namespace Wilds
         Transform viewSocket;
         float kick;
         bool firstPerson;
+        bool remote;
 
+        /// <summary>Raised with the new index (-1 = empty hands) every time a weapon is equipped (the network copies it).</summary>
+        public event Action<int> Equipped;
+        public int Index => index;
         public int Count => library != null ? library.weapons.Count : 0;
         public string CurrentName => index >= 0 && index < Count ? library.weapons[index].displayName : "";
 
+        /// <summary>
+        /// Another player's copy (multiplayer): no camera, no view model, no ARMA button; the weapon always sits in the hand.
+        /// Call before the component is first enabled. `weapon` = the weapon that player already holds.
+        /// </summary>
+        public void SetRemote(int weapon)
+        {
+            remote = true;
+            startWeapon = weapon;
+            rig = null;
+            showButton = false;
+        }
+
         void Start()
         {
+            if (remote) { Equip(startWeapon); return; }
             if (rig == null) rig = FindAnyObjectByType<CameraRig>();
             if (actions == null) actions = GetComponent<PlayerActions>();
             var cam = rig != null ? rig.transform : Camera.main != null ? Camera.main.transform : null;
@@ -61,6 +79,7 @@ namespace Wilds
             if (current != null) Destroy(current);
             current = null;
             index = i >= 0 && i < Count && library.weapons[i].prefab != null ? i : -1;
+            Equipped?.Invoke(index);
             if (index < 0) return;
             current = Instantiate(library.weapons[index].prefab);
             current.name = "Weapon_" + library.weapons[index].displayName;

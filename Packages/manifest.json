@@ -49,6 +49,9 @@
     "com.unity.cinemachine": "3.1.8",
     "com.unity.services.authentication": "3.9.0",
     "com.unity.remote-config": "4.3.0",
-    "com.unity.services.cloudsave": "3.4.2"
+    "com.unity.services.cloudsave": "3.4.2",
+    "com.unity.netcode.gameobjects": "2.14.0",
+    "com.unity.services.multiplayer": "2.5.1",
+    "com.unity.transport": "2.7.5"
   }
 }

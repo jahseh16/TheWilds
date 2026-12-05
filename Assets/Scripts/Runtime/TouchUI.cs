@@ -40,7 +40,7 @@ namespace Wilds
         void OnEnable()
         {
             inventory.Changed += RefreshInventory;
-            actions.Message += ShowMessage;
+            if (actions != null) actions.Message += ShowMessage;
             build.Message += ShowMessage;
             build.PreviewChanged += OnPreviewChanged;
             loop.StateChanged += OnState;
@@ -49,7 +49,7 @@ namespace Wilds
         void OnDisable()
         {
             inventory.Changed -= RefreshInventory;
-            actions.Message -= ShowMessage;
+            if (actions != null) actions.Message -= ShowMessage;
             build.Message -= ShowMessage;
             build.PreviewChanged -= OnPreviewChanged;
             loop.StateChanged -= OnState;
@@ -65,6 +65,15 @@ namespace Wilds
         }
 
         void OnDestroy() { if (rig != null) rig.ViewChanged -= OnViewChanged; }
+
+        /// <summary>Multiplayer: the local survivor spawns after the HUD is built; its messages go to this HUD from then on.</summary>
+        public void BindActions(PlayerActions a)
+        {
+            if (actions == a) return;
+            if (actions != null && isActiveAndEnabled) actions.Message -= ShowMessage;
+            actions = a;
+            if (actions != null && isActiveAndEnabled) actions.Message += ShowMessage;
+        }
 
         void OnViewChanged(bool firstPerson) { if (viewText != null) viewText.text = "VISTA\n" + (firstPerson ? "1ª" : "3ª"); }
 

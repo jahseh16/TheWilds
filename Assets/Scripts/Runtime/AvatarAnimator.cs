@@ -14,6 +14,8 @@ namespace Wilds
         public PlayerController controller;
         public PlayerActions actions;
         public float airborneAfter = 0.12f;      // s off the ground before the jump/fall pose (small bumps stay on foot)
+        [Tooltip("Multiplayer: triggers go through it so the other players see the swing / pick up (owner authority).")]
+        public Unity.Netcode.Components.NetworkAnimator netAnimator;
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
         static readonly int AirborneId = Animator.StringToHash("Airborne");
@@ -39,12 +41,18 @@ namespace Wilds
         {
             if (animator == null) return;
             // an axe swing at a tree or rock, a jab at the air
-            animator.SetTrigger(actions.LastSwingHadTarget ? ChopId : PunchId);
+            Trigger(actions.LastSwingHadTarget ? ChopId : PunchId);
         }
 
         void OnPickup()
         {
-            if (animator != null) animator.SetTrigger(PickupId);
+            if (animator != null) Trigger(PickupId);
+        }
+
+        void Trigger(int id)
+        {
+            if (netAnimator != null && netAnimator.IsSpawned) netAnimator.SetTrigger(id);
+            else animator.SetTrigger(id);
         }
 
         void Update()

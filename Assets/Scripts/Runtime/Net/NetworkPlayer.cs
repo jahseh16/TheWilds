@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEngine;
+
+namespace Wilds
+{
+    /// <summary>
+    /// The survivor as a network player (Netcode for GameObjects, co-op 2-4 players, owner authoritative):
+    ///  - owner (this device's survivor): moves, jumps, hits and picks up locally with no input lag. The scene's single
+    ///    camera (CameraRig), InputBridge, touch HUD and build system are bound to it when it spawns;
+    ///  - remote copies: no input, no camera, no HUD. NetworkTransform (owner authority) moves them, NetworkAnimator
+    ///    (owner authority) poses them, and the weapon in the hand follows the `weapon` NetworkVariable.
+    /// The prefab keeps PlayerController, PlayerActions, AvatarAnimator and WeaponSystem disabled; this component turns on
+    /// the right ones in OnNetworkSpawn, so nothing runs with unbound references.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class NetworkPlayer : NetworkBehaviour
+    {
+        [SerializeField] PlayerController controller;
+        [SerializeField] PlayerActions actions;
+        [SerializeField] AvatarAnimator avatar;
+        [SerializeField] WeaponSystem weapons;
+        [SerializeField] NetworkTransform netTransform;
+        [Tooltip("Height of the name above the feet (m).")]
+        [SerializeField] float nameHeight = 2.05f;
+
+        readonly NetworkVariable<int> weapon = new NetworkVariable<int>(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkVariable<FixedString64Bytes> playerName = new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        /// <summary>The local survivor (null until it spawns).</summary>
+        public static NetworkPlayer Local { get; private set; }
+        public static event System.Action<NetworkPlayer> LocalSpawned;
+        /// <summary>Every survivor spawned on this device (local and remote), at most 4.</summary>
+        public static readonly List<NetworkPlayer> All = new List<NetworkPlayer>(4);
+        /// <summary>The name typed in the room menu; the owner publishes it on spawn.</summary>
+        public static string PendingName = "Sobreviviente";
+
+        public string DisplayName => playerName.Value.ToString();
+
+        NamePlate plate;
+        CharacterController cc;
+        float nextGroundCheck;
+
+        public override void OnNetworkSpawn()
+        {
+            cc = GetComponent<CharacterController>();
+            if (!All.Contains(this)) All.Add(this);
+            if (IsOwner) BindLocal(); else BindRemote();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            weapon.OnValueChanged -= OnWeaponChanged;
+            playerName.OnValueChanged -= OnNameChanged;
+            if (weapons != null) weapons.Equipped -= OnLocalEquipped;
+            if (Local == this) Local = null;
+            All.Remove(this);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { All.Clear(); Local = null; LocalSpawned = null; }
+
+        // ---------- this device's survivor ----------
+
+        void BindLocal()
+        {
+            Local = this;
+            var input = FindAnyObjectByType<InputBridge>();
+            var rig = FindAnyObjectByType<CameraRig>(FindObjectsInactive.Include);
+            var inventory = FindAnyObjectByType<Inventory>();
+            if (input != null)
+            {
+                // keys typed into the menu (E, F, space, V) must not fire as soon as the survivor appears
+                input.ConsumeHit(); input.ConsumePickup(); input.ConsumeJump(); input.ConsumeToggleView();
+            }
+
+            controller.input = input; controller.rig = rig;
+            actions.input = input; actions.inventory = inventory;
+            controller.enabled = true;
+            actions.enabled = true;
+            avatar.enabled = true;
+
+            if (rig != null)
+            {
+                // the scene camera waits disabled (its Start caches the body to hide in first person): bind, then enable
+                rig.target = transform; rig.input = input;
+                rig.Yaw = transform.eulerAngles.y;
+                rig.enabled = true;
+            }
+            var hud = FindAnyObjectByType<TouchUI>();
+            if (hud != null) hud.BindActions(actions);
+            var build = FindAnyObjectByType<BuildSystem>();
+            if (build != null) { build.player = transform; build.rig = rig; }
+            var trees = FindAnyObjectByType<TreeField>();
+            if (trees != null) trees.player = transform;
+            var wildlife = FindAnyObjectByType<WildlifeField>();
+            if (wildlife != null) wildlife.player = transform;
+
+            playerName.Value = CleanName(PendingName);
+
+            weapons.Equipped += OnLocalEquipped;
+            weapons.enabled = true;                    // Start equips startWeapon and builds the ARMA button
+            LocalSpawned?.Invoke(this);
+        }
+
+        /// <summary>A name that fits the 64-byte network string (61 UTF-8 bytes): trimmed, at most 20 letters.</summary>
+        public static string CleanName(string n)
+        {
+            n = string.IsNullOrWhiteSpace(n) ? "Sobreviviente" : n.Trim();
+            if (n.Length > 20) n = n.Substring(0, 20);
+            while (System.Text.Encoding.UTF8.GetByteCount(n) > 60) n = n.Substring(0, n.Length - 1);
+            return n;
+        }
+
+        void OnLocalEquipped(int i) { if (IsSpawned && IsOwner) weapon.Value = i; }
+
+        void Update()
+        {
+            if (!IsSpawned || !IsOwner || Time.time < nextGroundCheck) return;
+            nextGroundCheck = Time.time + 0.5f;
+            // safety net: never stay under the terrain (a bad spawn, a hole in the collider): back on top of the ground
+            var ter = Terrain.activeTerrain;
+            if (ter == null) return;
+            Vector3 p = transform.position;
+            float ground = ter.SampleHeight(p) + ter.transform.position.y;
+            if (p.y > ground - 1.5f) return;
+            p.y = ground + 0.3f;
+            if (cc != null) cc.enabled = false;
+            if (netTransform != null) netTransform.Teleport(p, transform.rotation, transform.localScale);
+            else transform.position = p;
+            if (cc != null) cc.enabled = true;
+        }
+
+        // ---------- another player's survivor ----------
+
+        void BindRemote()
+        {
+            controller.enabled = false;
+            actions.enabled = false;
+            avatar.enabled = false;                    // NetworkAnimator drives the Animator from the owner's parameters
+            weapons.SetRemote(weapon.Value);
+            weapons.enabled = true;
+            weapon.OnValueChanged += OnWeaponChanged;
+
+            plate = NamePlate.Create(transform, nameHeight);
+            plate.SetText(DisplayName);
+            playerName.OnValueChanged += OnNameChanged;
+        }
+
+        void OnWeaponChanged(int previous, int current) { if (weapons != null) weapons.Equip(current); }
+
+        void OnNameChanged(FixedString64Bytes previous, FixedString64Bytes current) { if (plate != null) plate.SetText(current.ToString()); }
+    }
+}
