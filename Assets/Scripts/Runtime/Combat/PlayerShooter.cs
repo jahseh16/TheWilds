@@ -1,5 +1,6 @@
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Wilds
 {
@@ -24,10 +25,12 @@ namespace Wilds
         float nextShot;
         Camera cam;
         ShotFx fx;
+        AvatarAnimator avatar;
 
         public override void OnNetworkSpawn()
         {
             fx = new ShotFx(transform, fxMaterial, IsOwner);
+            avatar = GetComponent<AvatarAnimator>();
             if (IsOwner && actions != null) actions.FireOverride = HandleFire;
         }
 
@@ -38,6 +41,13 @@ namespace Wilds
         }
 
         void LateUpdate() => fx?.Tick(Time.deltaTime);
+
+        void Update()
+        {
+            // R: reload pose (no ammo yet, only the animation)
+            if (IsOwner && avatar != null && weapons != null && weapons.Index >= 0 && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+                avatar.Reload();
+        }
 
         /// <summary>PlayerActions asks every frame; true = a firearm is out and the press belongs to it.</summary>
         bool HandleFire(bool pressed)
@@ -77,6 +87,7 @@ namespace Wilds
 
             Vector3 muzzle = weapons.MuzzlePosition ?? (transform.position + Vector3.up * 1.4f);
             weapons.Kick();
+            if (avatar != null) avatar.Shoot();
             fx.Play(muzzle, end, hitSomething);
             ShootRpc(muzzle, end, targetPlayer, targetDummy, hitSomething);
         }

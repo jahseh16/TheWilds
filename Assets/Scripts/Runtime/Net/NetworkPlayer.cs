@@ -132,6 +132,9 @@ namespace Wilds
             TeleportTo(p);
         }
 
+        /// <summary>Owner only: the survivor stops answering to the controls while it lies dead.</summary>
+        public void SetControl(bool on) { if (IsOwner && controller != null) controller.enabled = on; }
+
         /// <summary>Owner only: moves the survivor at once (no interpolation on the other devices).</summary>
         public void TeleportTo(Vector3 p)
         {

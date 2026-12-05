@@ -15,6 +15,7 @@ namespace Wilds
     public class PlayerHealth : NetworkBehaviour
     {
         public const int Max = 100;
+        const float DeathSeconds = 2.5f;
 
         readonly NetworkVariable<int> hp = new NetworkVariable<int>(Max, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -45,6 +46,13 @@ namespace Wilds
             Vector3 spot = menu != null ? menu.RespawnPoint(OwnerClientId) : transform.position + Vector3.up;
             string by = "";
             if (NetworkManager.SpawnManager.GetPlayerNetworkObject(attacker) is NetworkObject a && a.TryGetComponent(out NetworkPlayer np)) by = np.DisplayName;
+            StartCoroutine(RespawnAfterDeath(spot, by));
+        }
+
+        /// <summary>The survivor lies dead for a moment (Death01 plays on every device), then comes back with full life.</summary>
+        System.Collections.IEnumerator RespawnAfterDeath(Vector3 spot, string by)
+        {
+            yield return new WaitForSeconds(DeathSeconds);
             RespawnRpc(spot, new FixedString64Bytes(by));
             hp.Value = Max;
         }
@@ -54,7 +62,9 @@ namespace Wilds
         {
             string killer = killerName.ToString();
             var np = GetComponent<NetworkPlayer>();
-            if (np != null) np.TeleportTo(spot);
+            if (np != null) { np.TeleportTo(spot); np.SetControl(true); }
+            var av = GetComponent<AvatarAnimator>();
+            if (av != null) av.Revive();
             flashAlpha = 0.8f;
             var actions = GetComponent<PlayerActions>();
             if (actions != null) actions.Say(string.IsNullOrEmpty(killer) ? "Has muerto: reapareces en el inicio" : "Te eliminó " + killer + ": reapareces en el inicio");
@@ -63,8 +73,15 @@ namespace Wilds
         void OnHpChanged(int previous, int current)
         {
             if (!IsOwner) return;
-            if (current < previous && current > 0) flashAlpha = 0.45f;
-            else if (current <= 0) flashAlpha = 0.8f;
+            var av = GetComponent<AvatarAnimator>();
+            if (current < previous && current > 0) { flashAlpha = 0.45f; if (av != null) av.Hit(); }
+            else if (current <= 0)
+            {
+                flashAlpha = 0.8f;
+                if (av != null) av.Die();
+                var np = GetComponent<NetworkPlayer>();
+                if (np != null) np.SetControl(false);
+            }
             RefreshBar();
         }
 
