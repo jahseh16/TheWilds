@@ -38,6 +38,8 @@ namespace Wilds
         public static string PendingName = "Sobreviviente";
 
         public string DisplayName => playerName.Value.ToString();
+        /// <summary>The weapon this survivor holds (-1 = empty hands), as every device sees it.</summary>
+        public int WeaponIndex => weapon.Value;
 
         NamePlate plate;
         CharacterController cc;
@@ -127,8 +129,14 @@ namespace Wilds
             float ground = ter.SampleHeight(p) + ter.transform.position.y;
             if (p.y > ground - 1.5f) return;
             p.y = ground + 0.3f;
+            TeleportTo(p);
+        }
+
+        /// <summary>Owner only: moves the survivor at once (no interpolation on the other devices).</summary>
+        public void TeleportTo(Vector3 p)
+        {
             if (cc != null) cc.enabled = false;
-            if (netTransform != null) netTransform.Teleport(p, transform.rotation, transform.localScale);
+            if (netTransform != null && IsSpawned) netTransform.Teleport(p, transform.rotation, transform.localScale);
             else transform.position = p;
             if (cc != null) cc.enabled = true;
         }

@@ -13,6 +13,10 @@ namespace Wilds
         public Vector2 UiLook;
         bool hit, pickup, jump, toggleView;
         public bool Run { get; private set; }
+        /// <summary>The GOLPEAR / DISPARAR button is held down (touch), for automatic weapons.</summary>
+        public bool UiHitHeld;
+        /// <summary>The hit / fire key or button is held down right now.</summary>
+        public bool HitHeld => UiHitHeld || (Keyboard.current != null && Keyboard.current.fKey.isPressed);
 
         public void RequestHit() { hit = true; }
         public void RequestPickup() { pickup = true; }

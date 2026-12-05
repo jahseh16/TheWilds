@@ -1,13 +1,12 @@
 using System;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Wilds
 {
     /// <summary>
     /// Carries one weapon of the WeaponLibrary. In first person it is a view model on the camera (bottom right, no shadows);
-    /// in third person it sits in the right hand (hand_r) pointing where the survivor faces. An "ARMA" button cycles
-    /// empty hands -> weapon 1 -> ... -> empty hands. GOLPEAR still hits (PlayerActions); with a weapon out it adds a recoil kick.
+    /// in third person it sits in the right hand (hand_r) pointing where the survivor faces. The local player picks weapons
+    /// from the Hotbar (6 slots + the ARMAS (40) panel); PlayerShooter fires them.
     /// The weapon copies are visual only: colliders, rigidbodies and the pack's demo scripts are removed.
     /// </summary>
     public class WeaponSystem : MonoBehaviour
@@ -36,6 +35,13 @@ namespace Wilds
         public int Index => index;
         public int Count => library != null ? library.weapons.Count : 0;
         public string CurrentName => index >= 0 && index < Count ? library.weapons[index].displayName : "";
+        public WeaponLibrary Library => library;
+        public WeaponEntry Current => index >= 0 && index < Count ? library.weapons[index] : null;
+        /// <summary>The barrel's tip of the weapon in hand (null with empty hands), for the muzzle flash.</summary>
+        public Vector3? MuzzlePosition => current != null && Current != null
+            ? current.transform.position + current.transform.forward * Current.length * 0.55f : (Vector3?)null;
+        /// <summary>Recoil kick of the weapon in hand (a shot).</summary>
+        public void Kick() { if (current != null) kick = 1f; }
 
         /// <summary>
         /// Another player's copy (multiplayer): no camera, no view model, no ARMA button; the weapon always sits in the hand.
@@ -63,7 +69,7 @@ namespace Wilds
             }
             if (rig != null) { firstPerson = rig.FirstPerson; rig.ViewChanged += OnViewChanged; }
             if (actions != null) actions.Swung += OnSwung;
-            if (showButton && Count > 0) BuildButton();
+            if (showButton && Count > 0) { var bar = gameObject.AddComponent<Hotbar>(); bar.Bind(this); }   // 6 slots + ARMAS (40)
             Equip(startWeapon);
         }
 
@@ -123,25 +129,6 @@ namespace Wilds
                 var rot = Quaternion.LookRotation(transform.forward, Vector3.up) * Quaternion.Euler(-8f * kick, 0f, 0f);
                 current.transform.SetPositionAndRotation(handSocket.position + rot * handOffset, rot);
             }
-        }
-
-        void BuildButton()
-        {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var cgo = new GameObject("WeaponCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            cgo.transform.SetParent(transform, false);
-            var canvas = cgo.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 1;
-            var scaler = cgo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 0.5f;
-            var go = new GameObject("Arma", typeof(RectTransform), typeof(Image), typeof(Button));
-            var r = (RectTransform)go.transform; r.SetParent(cgo.transform, false);
-            r.anchorMin = r.anchorMax = new Vector2(1, 0); r.anchoredPosition = new Vector2(-440, 540); r.sizeDelta = new Vector2(170, 90);
-            go.GetComponent<Image>().color = new Color(0.30f, 0.30f, 0.28f, 0.85f);
-            var label = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            var lr = (RectTransform)label.transform; lr.SetParent(r, false); lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = lr.offsetMax = Vector2.zero;
-            var t = label.GetComponent<Text>(); t.font = font; t.fontSize = 28; t.fontStyle = FontStyle.Bold; t.alignment = TextAnchor.MiddleCenter;
-            t.color = Color.white; t.raycastTarget = false; t.text = "ARMA";
-            go.GetComponent<Button>().onClick.AddListener(() => { Next(); t.text = index < 0 ? "ARMA" : "ARMA\n" + (index + 1) + "/" + Count; });
         }
     }
 }

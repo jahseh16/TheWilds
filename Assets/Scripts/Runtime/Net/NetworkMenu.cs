@@ -50,6 +50,7 @@ namespace Wilds
 
         void Awake()
         {
+            Instance = this;
             if (network == null) network = FindAnyObjectByType<NetworkManager>();
             if (hud == null) hud = FindAnyObjectByType<TouchUI>();
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -192,6 +193,12 @@ namespace Wilds
             response.Position = SpawnPoint(slot);
             response.Rotation = Quaternion.Euler(0f, spawnYaw, 0f);
         }
+
+        /// <summary>The room menu of this scene (null before it wakes).</summary>
+        public static NetworkMenu Instance { get; private set; }
+
+        /// <summary>Where a survivor reappears after dying: its own start spot on the island.</summary>
+        public Vector3 RespawnPoint(ulong clientId) => SpawnPoint((int)(clientId % (ulong)SpawnOffsets.Length));
 
         Vector3 SpawnPoint(int slot)
         {
@@ -354,7 +361,7 @@ namespace Wilds
             var bar = Rect(root, "RoomBar", new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             bar.anchorMin = Vector2.zero; bar.anchorMax = Vector2.one; bar.offsetMin = bar.offsetMax = Vector2.zero;
             roomBar = bar.gameObject;
-            var pill = Rect(bar, "Info", new Vector2(0.5f, 0f), new Vector2(0, 16), new Vector2(900, 50));
+            var pill = Rect(bar, "Info", new Vector2(0.5f, 0f), new Vector2(0, 146), new Vector2(900, 50));   // above the 6-slot hotbar
             pill.pivot = new Vector2(0.5f, 0f);
             var pimg = pill.gameObject.AddComponent<Image>(); pimg.color = new Color(0.04f, 0.05f, 0.06f, 0.55f); pimg.raycastTarget = false;
             roomText = Label(pill, "", 26, FontStyle.Bold, Vector2.zero, new Vector2(880, 46));

@@ -13,11 +13,18 @@ namespace Wilds
         public event Action Swung;
         public event Action PickedUp;                  // an item was collected (the survivor's pick-up gesture)
         public bool LastSwingHadTarget { get; private set; }   // valid inside Swung: a tree or rock is being hit
+        /// <summary>With a firearm out, GOLPEAR fires instead of chopping (PlayerShooter). Returns true when it handled the press.</summary>
+        public Func<bool, bool> FireOverride;
         float nextHit;
+
+        /// <summary>Shows a short message on the HUD.</summary>
+        public void Say(string m) => Message?.Invoke(m);
 
         void Update()
         {
-            if (input.ConsumeHit() && Time.time >= nextHit) { nextHit = Time.time + hitCooldown; DoHit(); }
+            bool pressed = input.ConsumeHit();
+            if (FireOverride != null && FireOverride(pressed)) { }
+            else if (pressed && Time.time >= nextHit) { nextHit = Time.time + hitCooldown; DoHit(); }
             if (input.ConsumePickup()) DoPickup();
         }
 

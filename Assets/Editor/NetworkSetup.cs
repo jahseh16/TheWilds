@@ -85,9 +85,131 @@ namespace Wilds.EditorTools
             var build = Object.FindAnyObjectByType<BuildSystem>(FindObjectsInactive.Include);
             if (build != null) { Undo.RecordObject(build, "BuildSystem"); build.player = null; }
 
+            AddCombat(prefab);
+            BuildRange(Object.FindAnyObjectByType<NetworkMenu>(FindObjectsInactive.Include));
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("[Red] Escena lista: NetworkManager + NetworkMenu, prefab " + PrefabPath + ", aparición en " + spawn);
+        }
+
+        const string FxDir = "Assets/Art/Generated/FX";
+
+        /// <summary>Wilds -> Multijugador -> Añadir combate: vida + disparo en el prefab y el campo de tiro en la escena.</summary>
+        [MenuItem("Wilds/Multijugador/Añadir combate (vida, disparos, campo de tiro)")]
+        public static void SetupCombat()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab == null) { Debug.LogError("[Red] Falta " + PrefabPath + ": usa antes Configurar escena"); return; }
+            AddCombat(prefab);
+            BuildRange(Object.FindAnyObjectByType<NetworkMenu>(FindObjectsInactive.Include));
+            var scene = EditorSceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[Red] Combate listo: PlayerHealth + PlayerShooter en el prefab, campo de tiro en la escena");
+        }
+
+        static void AddCombat(GameObject prefab)
+        {
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                var health = root.GetComponent<PlayerHealth>(); if (health == null) health = root.AddComponent<PlayerHealth>();
+                var shooter = root.GetComponent<PlayerShooter>(); if (shooter == null) shooter = root.AddComponent<PlayerShooter>();
+                var so = new SerializedObject(shooter);
+                so.FindProperty("weapons").objectReferenceValue = root.GetComponent<WeaponSystem>();
+                so.FindProperty("actions").objectReferenceValue = root.GetComponent<PlayerActions>();
+                so.FindProperty("health").objectReferenceValue = health;
+                so.FindProperty("player").objectReferenceValue = root.GetComponent<NetworkPlayer>();
+                so.FindProperty("fxMaterial").objectReferenceValue = FxMaterial();
+                so.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        /// <summary>URP Particles/Unlit, additive, with the built-in soft particle dot: muzzle flash, tracer and spark.</summary>
+        static Material FxMaterial()
+        {
+            string path = FxDir + "/ShotFx.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Generated")) AssetDatabase.CreateFolder("Assets/Art", "Generated");
+            if (!AssetDatabase.IsValidFolder(FxDir)) AssetDatabase.CreateFolder("Assets/Art/Generated", "FX");
+            m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            m.SetTexture("_BaseMap", AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd"));
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 2f);              // transparent, additive
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        static Material TargetMaterial()
+        {
+            string path = FxDir + "/ShootingTarget.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            m.SetColor("_BaseColor", new Color(0.86f, 0.80f, 0.68f));
+            m.SetFloat("_Smoothness", 0.15f);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        /// <summary>Three practice targets 14 m in front of the spawn spot, on the ground (rebuilt when run again).</summary>
+        static void BuildRange(NetworkMenu menu)
+        {
+            var old = GameObject.Find("CampoDeTiro");
+            if (old != null) Undo.DestroyObjectImmediate(old);
+            Vector3 c = new Vector3(560f, 3f, 150f); float yaw = 0f;
+            if (menu != null)
+            {
+                var so = new SerializedObject(menu);
+                c = so.FindProperty("spawnCenter").vector3Value; yaw = so.FindProperty("spawnYaw").floatValue;
+            }
+            var range = new GameObject("CampoDeTiro");
+            Undo.RegisterCreatedObjectUndo(range, "CampoDeTiro");
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            var mat = TargetMaterial();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 p = c + rot * new Vector3((i - 1) * 3.5f, 0f, 14f);
+                var ter = Terrain.activeTerrain;
+                if (ter != null) p.y = ter.SampleHeight(p) + ter.transform.position.y;
+                var t = new GameObject("Diana " + (i + 1));
+                t.transform.SetParent(range.transform, false);
+                t.transform.SetPositionAndRotation(p, rot * Quaternion.Euler(0f, 180f, 0f));   // faces the spawn spot
+                var pivot = new GameObject("Pivot").transform; pivot.SetParent(t.transform, false);
+                var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                post.name = "Poste"; post.transform.SetParent(pivot, false);
+                post.transform.localPosition = new Vector3(0f, 0.55f, 0f); post.transform.localScale = new Vector3(0.12f, 0.55f, 0.12f);
+                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "Cuerpo"; body.transform.SetParent(pivot, false);
+                body.transform.localPosition = new Vector3(0f, 1.45f, 0f); body.transform.localScale = new Vector3(0.55f, 0.5f, 0.3f);
+                foreach (var r in new[] { post.GetComponent<Renderer>(), body.GetComponent<Renderer>() }) r.sharedMaterial = mat;
+                var lgo = new GameObject("Puntos"); lgo.transform.SetParent(t.transform, false);
+                lgo.transform.localPosition = new Vector3(0f, 2.25f, 0f); lgo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                var tm = lgo.AddComponent<TextMesh>(); tm.font = font; tm.fontSize = 48; tm.characterSize = 0.04f;
+                tm.anchor = TextAnchor.LowerCenter; tm.alignment = TextAlignment.Center; tm.text = "0 / 100";
+                var lr = lgo.GetComponent<MeshRenderer>(); lr.sharedMaterial = font.material;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var st = t.AddComponent<ShootingTarget>();
+                st.Id = i;
+                var sso = new SerializedObject(st);
+                sso.FindProperty("pivot").objectReferenceValue = pivot;
+                sso.FindProperty("label").objectReferenceValue = tm;
+                var arr = sso.FindProperty("flashRenderers"); arr.arraySize = 2;
+                arr.GetArrayElementAtIndex(0).objectReferenceValue = post.GetComponent<Renderer>();
+                arr.GetArrayElementAtIndex(1).objectReferenceValue = body.GetComponent<Renderer>();
+                sso.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         static GameObject MakePrefab(GameObject player)

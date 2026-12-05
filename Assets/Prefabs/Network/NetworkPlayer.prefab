@@ -658,6 +658,8 @@ GameObject:
   - component: {fileID: 1314283960561197349}
   - component: {fileID: 7285445423147432223}
   - component: {fileID: 6144482003811754263}
+  - component: {fileID: 8856775755812460483}
+  - component: {fileID: 5268309540328934404}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -915,6 +917,37 @@ MonoBehaviour:
   weapons: {fileID: 7683216260495398897}
   netTransform: {fileID: 1314283960561197349}
   nameHeight: 2.05
+--- !u!114 &8856775755812460483
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2078642736268145521}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee7a6ba5ff627ff15aa02c52476d60ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.PlayerHealth
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &5268309540328934404
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2078642736268145521}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da79060108b8606b78c20a3813ffcda4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.PlayerShooter
+  ShowTopMostFoldoutHeaderGroup: 1
+  weapons: {fileID: 7683216260495398897}
+  actions: {fileID: 6205129407523730060}
+  health: {fileID: 8856775755812460483}
+  player: {fileID: 6144482003811754263}
+  fxMaterial: {fileID: 2100000, guid: a216686b4d1ebd7c892c6efb5cefe707, type: 2}
 --- !u!1 &2157862728627526035
 GameObject:
   m_ObjectHideFlags: 0
