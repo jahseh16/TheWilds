@@ -37,15 +37,16 @@ jobs:
           restore-keys: |
             Library-Android-
 
-      - uses: game-ci/unity-builder@v4
+      # Unity Personal se activa solo con la cuenta (sin UNITY_LICENSE: Unity ya no da el .ulf para Personal)
+      # y la plaza se devuelve al terminar. Versiones fijas porque reciben la contraseña.
+      - uses: game-ci/unity-builder@v6.0.1
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
+          cliVersion: v0.1.86
           targetPlatform: Android
           unityVersion: auto                  # lee ProjectSettings/ProjectVersion.txt
-          containerRegistryImageVersion: '4'  # para 6000.3.29f1 no existe la imagen "3" que usa v4 por defecto
           buildMethod: Wilds.EditorTools.BuildScript.BuildCloud
           customParameters: -wildsScene ${{ inputs.scene }}
           versioning: None
