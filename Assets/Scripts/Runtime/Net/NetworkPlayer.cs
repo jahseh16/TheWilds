@@ -123,9 +123,9 @@ namespace Wilds
             if (!IsSpawned || !IsOwner || Time.time < nextGroundCheck) return;
             nextGroundCheck = Time.time + 0.5f;
             // safety net: never stay under the terrain (a bad spawn, a hole in the collider): back on top of the ground
-            var ter = Terrain.activeTerrain;
-            if (ter == null) return;
             Vector3 p = transform.position;
+            var ter = WildsTerrain.At(p);
+            if (ter == null) return;
             float ground = ter.SampleHeight(p) + ter.transform.position.y;
             if (p.y > ground - 1.5f) return;
             p.y = ground + 0.3f;

@@ -215,7 +215,7 @@ namespace Wilds
         /// <summary>Copy of the terrain heights (read only: the heightmap is never written) for the line-of-sight test.</summary>
         void CacheTerrain()
         {
-            var t = Terrain.activeTerrain;
+            var t = WildsTerrain.Main;
             if (t == null || t.terrainData == null) return;
             var td = t.terrainData;
             terrainRes = td.heightmapResolution;
@@ -414,7 +414,7 @@ namespace Wilds
             int cx = (int)((p.x - origin.x) / chunkSize), cz = (int)((p.z - origin.y) / chunkSize);
             RefreshChunk(cx, cz, viewCamera != null ? viewCamera.transform.position : p);     // gone this very frame
             float r = TrunkRadius(i);
-            var ter = Terrain.activeTerrain;
+            var ter = WildsTerrain.At(p);
             float Ground(Vector3 q) => ter != null ? ter.SampleHeight(q) + ter.transform.position.y : q.y;
             // stump
             if (stumpMeshes != null && stumpMeshes.Length > 0)
@@ -445,7 +445,7 @@ namespace Wilds
         /// <summary>The fallen trunk hit the ground: chips along it and the cut logs in a row where it lies.</summary>
         void Landed(Vector3 foot, Vector3 dir, float height, GameObject prefab, int count)
         {
-            var ter = Terrain.activeTerrain;
+            var ter = WildsTerrain.At(foot);
             float Ground(Vector3 q) => ter != null ? ter.SampleHeight(q) + ter.transform.position.y : q.y;
             var side = new Vector3(-dir.z, 0f, dir.x);
             for (int b = 1; b <= 3; b++)

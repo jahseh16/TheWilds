@@ -7,7 +7,7 @@ namespace Wilds.EditorTools
 {
     public static class BuildScript
     {
-        const string ApkPath = "Builds/TheWilds_v0.5.apk";
+        const string ApkPath = "Builds/TheWilds_v0.6.apk";
 
         // unity -batchmode -quit -executeMethod Wilds.EditorTools.BuildScript.BuildAndroid
         public static void BuildAndroid()
@@ -28,7 +28,7 @@ namespace Wilds.EditorTools
             Directory.CreateDirectory("Builds");
             var opts = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/Main.unity" },
+                scenes = new[] { "Assets/Scenes/Island2_Pines.unity", "Assets/Scenes/Main.unity" },
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
                 options = BuildOptions.None

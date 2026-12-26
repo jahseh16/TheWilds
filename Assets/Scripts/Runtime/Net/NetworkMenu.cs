@@ -205,7 +205,7 @@ namespace Wilds
             var o = SpawnOffsets[slot % SpawnOffsets.Length] * spawnSpacing;
             Vector3 p = spawnCenter + Quaternion.Euler(0f, spawnYaw, 0f) * new Vector3(o.x, 0f, o.y);
             float ground = float.NegativeInfinity;
-            var ter = Terrain.activeTerrain;
+            var ter = WildsTerrain.At(p);
             if (ter != null) ground = ter.SampleHeight(p) + ter.transform.position.y;
             // rocks, logs or buildings on that spot: stand on top of them
             if (Physics.Raycast(new Vector3(p.x, Mathf.Max(p.y, ground) + 40f, p.z), Vector3.down, out var hit, 80f, ~0, QueryTriggerInteraction.Ignore))

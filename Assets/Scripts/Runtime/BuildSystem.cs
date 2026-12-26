@@ -87,7 +87,7 @@ namespace Wilds
                 yaw = Mathf.Round(yaw / 90f) * 90f;
             }
             float h = 0f; Vector3 normal = Vector3.up;
-            var ter = Terrain.activeTerrain;
+            var ter = WildsTerrain.At(p);
             if (ter != null)
             {
                 Vector3 lp = p - ter.transform.position;

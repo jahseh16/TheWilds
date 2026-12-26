@@ -81,7 +81,7 @@ namespace Wilds
 
         void Start()
         {
-            terrain = Terrain.activeTerrain;
+            terrain = WildsTerrain.Main;
             if (terrain != null) { td = terrain.terrainData; terrainY = terrain.transform.position.y; }
             if (viewCamera == null) viewCamera = Camera.main;
         }

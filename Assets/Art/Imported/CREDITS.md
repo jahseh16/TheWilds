@@ -93,3 +93,13 @@ fusionadas (cornamenta del venado), pelaje de tarjetas del conejo descartado, es
 
 Las capas "Tierra", "Arena" y "Roca" reutilizan texturas ya registradas arriba (`Terrain/forest_ground_*`, `CC0/Terrain/forrest_sand_01_*`,
 `CC0/Terrain/aerial_rocks_02_*`). `Generated/Island2/Island2_Palette.png` solo contiene los 10 colores planos de los propios materiales de Kenney.
+
+## Río de la extensión - tierra mojada (descargado el 2026-12-21, CC0 1.0)
+
+Poly Haven, licencia CC0 (https://polyhaven.com/license). Texturas de 1k; el color se oscureció (y el de las piedras de río se desaturó hacia gris) en nuestra copia
+para el aspecto mojado, y los mask maps se empaquetaron igual que en la Fase 3A (R = 0, G = AO, B = desplazamiento normalizado, A = 1 - rugosidad).
+
+| Uso | Archivos | Origen | Autor/es |
+|---|---|---|---|
+| Capa piedra de río lisa y mojada (`Floor_RiverStone`) | `Terrain/river_small_rocks_*` | [Poly Haven - River Small Rocks](https://polyhaven.com/a/river_small_rocks) | Rob Tuytel (fotografía y proceso), Rico Cilliers (ajuste menor) |
+| Capa grava y tierra lavada de orilla (`Floor_WetGravel`) | `Terrain/rocks_ground_02_*` | [Poly Haven - Rocks Ground 02](https://polyhaven.com/a/rocks_ground_02) | Rob Tuytel |

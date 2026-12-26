@@ -26,7 +26,7 @@ namespace Wilds
             {
                 Vector2 o = Random.insideUnitCircle * 1.4f;
                 Vector3 p = transform.position + new Vector3(o.x, 0, o.y);
-                var ter = Terrain.activeTerrain;
+                var ter = WildsTerrain.At(p);
                 if (ter != null) p.y = ter.SampleHeight(p) + ter.transform.position.y + 0.15f;
                 Instantiate(dropPrefab, p, Quaternion.Euler(0, Random.Range(0, 360f), 0));
             }

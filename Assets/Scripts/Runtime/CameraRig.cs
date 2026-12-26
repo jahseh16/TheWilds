@@ -85,7 +85,7 @@ namespace Wilds
                 want = Mathf.Max(0.6f, hit.distance - 0.05f);
             camDist = want < camDist ? want : Mathf.MoveTowards(camDist, want, 5f * Time.deltaTime);   // in at once, out gently
             Vector3 third = pivot + back * camDist;
-            var ter = Terrain.activeTerrain;
+            var ter = WildsTerrain.At(third);
             if (ter != null)
             {
                 float ground = ter.SampleHeight(third) + ter.transform.position.y + 0.35f;
