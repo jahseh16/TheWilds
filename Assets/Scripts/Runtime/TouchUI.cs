@@ -15,20 +15,23 @@ namespace Wilds
         public BuildSystem build;
         public GameLoop loop;
 
+        /// <summary>White line icons (Assets/Art/UI/Icons). A button whose icon is missing shows its name instead.</summary>
+        [System.Serializable]
+        public class HudIcons { public Sprite hit, shoot, jump, pickup, build, sun, moon, view1st, view3rd, log; }
+        public HudIcons icons = new HudIcons();
+
         Font font;
-        Text inventoryText, goalText, messageText, horaText, viewText;
-        static string[] horaLabels;                      // "HORA: Día" ... built once: no string garbage in Update
+        Text inventoryText, goalText, messageText;
+        Image hitIcon, horaIcon, viewIcon;
         CameraRig rig;
         TimeOfDay tod;
         float labelTimer;
         GameObject actionGroup, buildMenu, previewGroup, winPanel;
         Coroutine msgRoutine;
-        Sprite circle;
 
         void Awake()
         {
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            circle = MakeCircle();
             if (FindFirstObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -59,18 +62,23 @@ namespace Wilds
         {
             RefreshInventory();
             tod = FindFirstObjectByType<TimeOfDay>();
-            if (horaLabels == null) { horaLabels = new string[TimeOfDay.MomentNames.Length]; for (int i = 0; i < horaLabels.Length; i++) horaLabels[i] = "HORA: " + TimeOfDay.MomentNames[i]; }
             RefreshLabels();
             if (rig != null) { rig.ViewChanged += OnViewChanged; OnViewChanged(rig.FirstPerson); }
         }
 
         void OnDestroy() { if (rig != null) rig.ViewChanged -= OnViewChanged; }
 
-        /// <summary>Multiplayer: the local survivor spawns after the HUD is built; its messages go to this HUD from then on.</summary>
-        Text hitLabel;
-        /// <summary>GOLPEAR with empty hands, DISPARAR with a firearm out.</summary>
-        public void SetHitLabel(string t) { if (hitLabel != null && hitLabel.text != t) hitLabel.text = t; }
+        /// <summary>GOLPEAR with empty hands (an axe), DISPARAR with a firearm out (a sight).</summary>
+        public void SetHitLabel(string t)
+        {
+            SetIcon(hitIcon, t == "DISPARAR" ? icons.shoot : icons.hit);
+            var caption = hitIcon == null ? actionGroup.transform.Find("Golpear/Label") : null;      // no icons in this scene
+            if (caption != null) caption.GetComponent<Text>().text = t;
+        }
 
+        static void SetIcon(Image im, Sprite s) { if (im != null && s != null && im.sprite != s) im.sprite = s; }
+
+        /// <summary>Multiplayer: the local survivor spawns after the HUD is built; its messages go to this HUD from then on.</summary>
         public void BindActions(PlayerActions a)
         {
             if (actions == a) return;
@@ -79,7 +87,7 @@ namespace Wilds
             if (actions != null && isActiveAndEnabled) actions.Message += ShowMessage;
         }
 
-        void OnViewChanged(bool firstPerson) { if (viewText != null) viewText.text = "VISTA\n" + (firstPerson ? "1ª" : "3ª"); }
+        void OnViewChanged(bool firstPerson) { SetIcon(viewIcon, firstPerson ? icons.view1st : icons.view3rd); }
 
         void Update()
         {
@@ -90,10 +98,11 @@ namespace Wilds
 
         void RefreshLabels()
         {
-            if (horaText != null && tod != null && horaLabels != null) { var l = horaLabels[tod.Moment]; if (!ReferenceEquals(horaText.text, l)) horaText.text = l; }
+            if (tod != null) SetIcon(horaIcon, tod.Moment >= 3 ? icons.moon : icons.sun);      // 3 = Anochecer, 4 = Noche
+            if (rig != null) OnViewChanged(rig.FirstPerson);      // the rig may load the saved view after this HUD starts
         }
 
-        void RefreshInventory() { inventoryText.text = "Troncos: " + inventory.Logs; }
+        void RefreshInventory() { inventoryText.text = inventory.Logs.ToString(); }
 
         void OnPreviewChanged(bool on)
         {
@@ -105,7 +114,7 @@ namespace Wilds
 
         void OnState(RunState s)
         {
-            if (s == RunState.Running) goalText.text = "Meta: reúne 5 troncos, abre Construir y enciende una fogata";
+            if (s == RunState.Running) goalText.text = "";
             if (s == RunState.Won) { goalText.text = "¡Fogata encendida!"; winPanel.SetActive(true); }
         }
 
@@ -136,16 +145,22 @@ namespace Wilds
             var look = Panel(root, "LookArea", new Vector2(0.4f, 0), new Vector2(1, 1), new Color(0, 0, 0, 0.02f));
             look.gameObject.AddComponent<LookArea>().input = input;
 
-            // joystick: bottom-left
-            var jbase = Img(root, "Joystick", circle, new Color(1, 1, 1, 0.22f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(300, 300), new Vector2(110, 110));
-            jbase.pivot = Vector2.zero;
-            var knob = Img(jbase, "Knob", circle, new Color(1, 1, 1, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(130, 130), Vector2.zero);
+            // joystick: bottom-left. The pivot is the centre: VirtualJoystick measures the finger from it
+            var jbase = Img(root, "Joystick", null, Color.white, Vector2.zero, Vector2.zero, new Vector2(300, 300), new Vector2(260, 260));
+            HudStyle.Paint(jbase.GetComponent<Image>(), HudStyle.Fill);
+            var knob = Img(jbase, "Knob", null, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(130, 130), Vector2.zero);
+            HudStyle.Paint(knob.GetComponent<Image>(), new Color(0.90f, 0.92f, 0.95f, 0.38f));
             knob.GetComponent<Image>().raycastTarget = false;
             var joy = jbase.gameObject.AddComponent<VirtualJoystick>();
             joy.input = input; joy.knob = knob; joy.radius = 110f;
 
-            // HUD
-            inventoryText = Label(root, "Inventory", 40, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -30), new Vector2(900, 60));
+            // HUD. Logs: a small icon and the count
+            var logs = Img(root, "Logs", null, Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(124, 60), new Vector2(102, -62));
+            HudStyle.Paint(logs.GetComponent<Image>(), HudStyle.Fill);
+            logs.GetComponent<Image>().raycastTarget = false;
+            if (icons.log != null) Icon(logs, icons.log, 42, new Vector2(-30, 0));
+            inventoryText = Label(logs, "Count", 30, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60, 0), new Vector2(60, 60));
+            inventoryText.color = Color.white;
             goalText = Label(root, "Goal", 30, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -90), new Vector2(1100, 90));
             messageText = Label(root, "Message", 38, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(1200, 70));
             messageText.rectTransform.pivot = new Vector2(0.5f, 1);
@@ -154,16 +169,18 @@ namespace Wilds
             actionGroup = new GameObject("Actions", typeof(RectTransform));
             var ag = (RectTransform)actionGroup.transform; ag.SetParent(root, false);
             Stretch(ag);
-            hitLabel = Button(ag, "Golpear", "GOLPEAR", new Vector2(1, 0), new Vector2(-170, 190), new Vector2(240, 240), new Color(0.80f, 0.40f, 0.20f, 0.85f), 34, () => input.RequestHit());
-            var golpear = ag.Find("Golpear");
-            if (golpear != null) golpear.gameObject.AddComponent<HoldButton>().input = input;   // held = automatic fire
-            Button(ag, "Saltar", "SALTAR", new Vector2(1, 0), new Vector2(-440, 330), new Vector2(190, 190), new Color(0.35f, 0.50f, 0.78f, 0.85f), 28, () => input.RequestJump());
-            Button(ag, "Recoger", "RECOGER", new Vector2(1, 0), new Vector2(-440, 120), new Vector2(190, 190), new Color(0.35f, 0.62f, 0.35f, 0.85f), 28, () => input.RequestPickup());
-            Button(ag, "Construir", "CONSTRUIR", new Vector2(1, 1), new Vector2(-150, -70), new Vector2(260, 90), new Color(0.30f, 0.45f, 0.70f, 0.85f), 30, () => buildMenu.SetActive(!buildMenu.activeSelf));
+            hitIcon = IconButton(ag, "Golpear", icons.hit, 112, new Vector2(1, 0), new Vector2(-170, 190), new Vector2(240, 240), () => input.RequestHit());
+            ag.Find("Golpear").gameObject.AddComponent<HoldButton>().input = input;            // held = automatic fire
+            IconButton(ag, "Saltar", icons.jump, 88, new Vector2(1, 0), new Vector2(-440, 330), new Vector2(190, 190), () => input.RequestJump());
+            IconButton(ag, "Recoger", icons.pickup, 88, new Vector2(1, 0), new Vector2(-440, 120), new Vector2(190, 190), () => input.RequestPickup());
 
-            // atmosphere (top row, left of CONSTRUIR): HORA jumps to the next of the 5 moments. No quality button: always High.
-            horaText = Button(root, "Hora", "HORA", new Vector2(1, 1), new Vector2(-470, -70), new Vector2(300, 90), new Color(0.55f, 0.38f, 0.62f, 0.85f), 26,
-                              () => { if (tod != null) { tod.NextMoment(); ShowMessage(tod.MomentName); RefreshLabels(); } });
+            // top centre: HORA (next of the 5 moments), VISTA (1st / 3rd person), CONSTRUIR (build menu)
+            var top = new Vector2(0.5f, 1); var pillSize = new Vector2(132, 76);
+            horaIcon = IconButton(root, "Hora", icons.sun, 44, top, new Vector2(-156, -62), pillSize,
+                                  () => { if (tod != null) { tod.NextMoment(); ShowMessage(tod.MomentName); RefreshLabels(); } });
+            rig = FindFirstObjectByType<CameraRig>();
+            viewIcon = IconButton(root, "Vista", icons.view3rd, 44, top, new Vector2(0, -62), pillSize, () => { if (input != null) input.RequestToggleView(); });
+            IconButton(ag, "Construir", icons.build, 44, top, new Vector2(156, -62), pillSize, () => buildMenu.SetActive(!buildMenu.activeSelf));
 
             // FPS counter: bottom-left corner, under the joystick, small and quiet
             var pill = Panel(root, "FpsCounter", Vector2.zero, Vector2.zero, new Color(0.04f, 0.05f, 0.06f, 0.55f));
@@ -174,28 +191,17 @@ namespace Wilds
             fps.msText = Label(pill, "Ms", 24, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(112, -4), new Vector2(136, 36));
             fps.fpsText.text = "-- FPS"; fps.msText.text = "| -- ms";
 
-            // camera view (1st / 3rd person): a small dark round button above GOLPEAR, clear of the joystick, the action buttons
-            // and CONFIRMAR/CANCELAR; always visible
-            rig = FindFirstObjectByType<CameraRig>();
-            var ring = Img(root, "VistaRing", circle, new Color(1f, 1f, 1f, 0.30f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(142, 142), new Vector2(-170, 475));
-            ring.GetComponent<Image>().raycastTarget = false;                    // a thin light rim around the dark disc
-            viewText = Button(root, "Vista", "VISTA\n3ª", new Vector2(1, 0), new Vector2(-170, 475), new Vector2(134, 134), new Color(0.06f, 0.07f, 0.08f, 0.88f), 26,
-                              () => { if (input != null) input.RequestToggleView(); });
-            var vb = viewText.GetComponentInParent<UnityEngine.UI.Button>();
-            var cb = vb.colors; cb.highlightedColor = Color.white; cb.selectedColor = Color.white; cb.pressedColor = new Color(0.55f, 0.75f, 0.95f); vb.colors = cb;
-            viewText.lineSpacing = 0.85f; viewText.color = new Color(0.92f, 0.95f, 0.97f);
-
             // build menu
             buildMenu = new GameObject("BuildMenu", typeof(RectTransform), typeof(Image));
             var bm = (RectTransform)buildMenu.transform; bm.SetParent(root, false);
-            bm.anchorMin = bm.anchorMax = new Vector2(1, 1); bm.pivot = new Vector2(1, 1);
-            bm.anchoredPosition = new Vector2(-40, -180); bm.sizeDelta = new Vector2(520, 60 + 110 * build.defs.Length);
-            buildMenu.GetComponent<Image>().color = new Color(0.08f, 0.1f, 0.08f, 0.8f);
+            bm.anchorMin = bm.anchorMax = bm.pivot = new Vector2(0.5f, 1);            // under the top buttons
+            bm.anchoredPosition = new Vector2(0, -130); bm.sizeDelta = new Vector2(520, 60 + 110 * build.defs.Length);
+            buildMenu.GetComponent<Image>().color = new Color(HudStyle.Fill.r, HudStyle.Fill.g, HudStyle.Fill.b, 0.8f);
             for (int i = 0; i < build.defs.Length; i++)
             {
                 int idx = i; var d = build.defs[i];
                 string cost = (d.logs > 0 ? d.logs + " troncos" : "") + (d.logs > 0 && d.stones > 0 ? ", " : "") + (d.stones > 0 ? d.stones + " piedras" : "");
-                Button(bm, "Opt" + i, d.label + "\n" + cost, new Vector2(0.5f, 1), new Vector2(0, -70 - 110 * i), new Vector2(460, 95), new Color(0.35f, 0.5f, 0.3f, 0.95f), 28, () => build.BeginPreview(idx));
+                Button(bm, "Opt" + i, d.label + "\n" + cost, new Vector2(0.5f, 1), new Vector2(0, -70 - 110 * i), new Vector2(460, 95), 28, () => build.BeginPreview(idx));
             }
             buildMenu.SetActive(false);
 
@@ -203,8 +209,8 @@ namespace Wilds
             previewGroup = new GameObject("PreviewButtons", typeof(RectTransform));
             var pg = (RectTransform)previewGroup.transform; pg.SetParent(root, false);
             Stretch(pg);
-            Button(pg, "Confirmar", "CONFIRMAR", new Vector2(1, 0), new Vector2(-190, 190), new Vector2(280, 130), new Color(0.2f, 0.65f, 0.25f, 0.9f), 34, () => build.Confirm());
-            Button(pg, "Cancelar", "CANCELAR", new Vector2(1, 0), new Vector2(-190, 340), new Vector2(280, 90), new Color(0.7f, 0.25f, 0.2f, 0.9f), 30, () => build.EndPreview());
+            Button(pg, "Confirmar", "CONFIRMAR", new Vector2(1, 0), new Vector2(-190, 190), new Vector2(280, 130), 34, () => build.Confirm());
+            Button(pg, "Cancelar", "CANCELAR", new Vector2(1, 0), new Vector2(-190, 340), new Vector2(280, 90), 30, () => build.EndPreview());
             previewGroup.SetActive(false);
 
             // win panel
@@ -214,8 +220,8 @@ namespace Wilds
             winPanel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.05f, 0.9f);
             var wt = Label(wp, "WinText", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(700, 100));
             wt.text = "¡Fogata encendida!\nSobreviviste la primera noche";
-            Button(wp, "Seguir", "SEGUIR JUGANDO", new Vector2(0.5f, 0), new Vector2(-190, 80), new Vector2(330, 90), new Color(0.3f, 0.55f, 0.3f, 1), 28, () => winPanel.SetActive(false));
-            Button(wp, "Reiniciar", "REINICIAR", new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(330, 90), new Color(0.6f, 0.4f, 0.2f, 1), 28, () => loop.Restart());
+            Button(wp, "Seguir", "SEGUIR JUGANDO", new Vector2(0.5f, 0), new Vector2(-190, 80), new Vector2(330, 90), 28, () => winPanel.SetActive(false));
+            Button(wp, "Reiniciar", "REINICIAR", new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(330, 90), 28, () => loop.Restart());
             winPanel.SetActive(false);
         }
 
@@ -252,37 +258,48 @@ namespace Wilds
             return t;
         }
 
-        Text Button(RectTransform parent, string name, string label, Vector2 anchor, Vector2 pos, Vector2 size, Color c, int fontSize, UnityEngine.Events.UnityAction onClick)
+        RectTransform Pressable(RectTransform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(UnityEngine.UI.Button));
             var r = (RectTransform)go.transform; r.SetParent(parent, false);
             r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f);
             r.anchoredPosition = pos; r.sizeDelta = size;
-            var im = go.GetComponent<Image>(); im.sprite = circle.texture.width > 0 && size.x == size.y ? circle : null; im.color = c;
-            go.GetComponent<UnityEngine.UI.Button>().onClick.AddListener(onClick);
-            var tgo = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            var tr = (RectTransform)tgo.transform; tr.SetParent(r, false); Stretch(tr);
-            var t = tgo.GetComponent<Text>();
-            t.font = font; t.text = label; t.fontSize = fontSize; t.alignment = TextAnchor.MiddleCenter;
-            t.color = Color.white; t.fontStyle = FontStyle.Bold; t.raycastTarget = false;
-            return t;
+            var b = go.GetComponent<UnityEngine.UI.Button>(); b.targetGraphic = go.GetComponent<Image>();
+            b.onClick.AddListener(onClick);
+            HudStyle.Paint(b);
+            return r;
         }
 
-        static Sprite MakeCircle()
+        /// <summary>A button with only an icon. The compact ones take touches a little outside their shape (48 dp minimum).</summary>
+        Image IconButton(RectTransform parent, string name, Sprite icon, float iconSize, Vector2 anchor, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick)
         {
-            const int n = 128;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-            var px = new Color32[n * n];
-            float c = (n - 1) / 2f;
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                    byte a = (byte)(Mathf.Clamp01(c - d + 1f) * 255f);
-                    px[y * n + x] = new Color32(255, 255, 255, a);
-                }
-            tex.SetPixels32(px); tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            var r = Pressable(parent, name, anchor, pos, size, onClick);
+            float extra = Mathf.Max(0f, (120f - size.y) * 0.5f);
+            r.GetComponent<Image>().raycastPadding = new Vector4(0f, -extra, 0f, -extra);      // negative = larger
+            if (icon == null) { Caption(r, name.ToUpperInvariant(), size.y < 100f ? 20 : 28); return null; }
+            return Icon(r, icon, iconSize, Vector2.zero);
+        }
+
+        Image Icon(RectTransform parent, Sprite s, float size, Vector2 pos)
+        {
+            var c = new Vector2(0.5f, 0.5f);
+            var im = Img(parent, "Icon", s, Color.white, c, c, new Vector2(size, size), pos).GetComponent<Image>();
+            im.raycastTarget = false;
+            return im;
+        }
+
+        void Button(RectTransform parent, string name, string label, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, UnityEngine.Events.UnityAction onClick)
+        {
+            Caption(Pressable(parent, name, anchor, pos, size, onClick), label, fontSize);
+        }
+
+        void Caption(RectTransform parent, string label, int fontSize)
+        {
+            var go = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            var r = (RectTransform)go.transform; r.SetParent(parent, false); Stretch(r);
+            var t = go.GetComponent<Text>();
+            t.font = font; t.text = label; t.fontSize = fontSize; t.alignment = TextAnchor.MiddleCenter;
+            t.color = Color.white; t.fontStyle = FontStyle.Bold; t.raycastTarget = false;
         }
     }
 }

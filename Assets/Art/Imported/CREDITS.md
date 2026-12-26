@@ -103,3 +103,13 @@ para el aspecto mojado, y los mask maps se empaquetaron igual que en la Fase 3A 
 |---|---|---|---|
 | Capa piedra de río lisa y mojada (`Floor_RiverStone`) | `Terrain/river_small_rocks_*` | [Poly Haven - River Small Rocks](https://polyhaven.com/a/river_small_rocks) | Rob Tuytel (fotografía y proceso), Rico Cilliers (ajuste menor) |
 | Capa grava y tierra lavada de orilla (`Floor_WetGravel`) | `Terrain/rocks_ground_02_*` | [Poly Haven - Rocks Ground 02](https://polyhaven.com/a/rocks_ground_02) | Rob Tuytel |
+
+## Montañas nevadas del horizonte (2026-12-26, CC0)
+Fotos reales de Wikimedia Commons, licencia CC0 1.0. Recortadas (cielo a transparente, laderas laterales perfiladas) y reducidas en `Assets/Art/Skyline/`.
+- `Alps_Panorama.png`: "View of the Mont Blanc massif from Grande Épaule, Saint-Gervais-les-Bains, 2025", DimiTalen. https://commons.wikimedia.org/wiki/File:View_of_the_Mont_Blanc_massif_from_Grande_%C3%89paule,_Saint-Gervais-les-Bains,_2025.jpg
+- `Alps_Peak_01.png` y `Alps_Peak_03.png`: "Zermatt, Switzerland (Unsplash FwD7A9EQJ2c)", Pawel Kilinski. Borrado el cable del helicóptero. https://commons.wikimedia.org/wiki/File:Zermatt,_Switzerland_(Unsplash_FwD7A9EQJ2c).jpg
+- `Alps_Peak_02.png`: "Gornergrat ridge under patchy clouds (Unsplash)", Samuel Zeller. Tono y contraste igualados a los otros picos. https://commons.wikimedia.org/wiki/File:Gornergrat_ridge_under_patchy_clouds_(Unsplash).jpg
+
+## Iconos del HUD (2026-12-26, MIT)
+`Assets/Art/UI/Icons/*.png`: Tabler Icons 3.31.0, © Paweł Kuna, licencia MIT (`Assets/Art/UI/Icons/LICENSE-Tabler.txt`). https://tabler.io/icons
+Pasados a PNG en blanco puro con trazo más fino (1.5–1.6 en vez de 2): axe, focus-2, arrow-big-up, hand-grab, hammer, sun, moon, eye y camera. `Icon_Log.png` es un dibujo propio en el mismo estilo.
