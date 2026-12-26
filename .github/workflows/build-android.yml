@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:              # solo manual (pestaña Actions): así nadie de fuera puede usar los secretos
+    inputs:
+      scene:
+        description: Escena que abre el APK
+        type: choice
+        default: Main
+        options: [Main, Island2_Pines]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK (${{ inputs.scene }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      # La imagen de Unity con Android no cabe en el disco libre del runner
+      - name: Liberar disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto                  # lee ProjectSettings/ProjectVersion.txt
+          containerRegistryImageVersion: '4'  # para 6000.3.29f1 no existe la imagen "3" que usa v4 por defecto
+          buildMethod: Wilds.EditorTools.BuildScript.BuildCloud
+          customParameters: -wildsScene ${{ inputs.scene }}
+          versioning: None
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheWilds-${{ inputs.scene }}-${{ github.run_number }}
+          path: build/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
