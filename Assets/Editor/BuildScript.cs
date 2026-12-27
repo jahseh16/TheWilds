@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEngine;
 
 namespace Wilds.EditorTools
 {
@@ -51,9 +52,44 @@ namespace Wilds.EditorTools
                 target = BuildTarget.Android,
                 options = BuildOptions.None
             };
-            var report = BuildPipeline.BuildPlayer(opts);
+            BuildReport report;
+            using (new KeepFogVariants()) report = BuildPipeline.BuildPlayer(opts);
             Console.WriteLine("BUILD RESULT: " + report.summary.result + " size=" + report.summary.totalSize);
             return report;
+        }
+
+        /// <summary>
+        /// TimeOfDay and WildsWater switch the fog on from script, but Main.unity is saved with it off, and the default "Automatic" fog
+        /// stripping only looks at the saved scenes: the APK would lose the day haze and the underwater fog. During the build the
+        /// Exponential Squared variants are kept explicitly; the project setting is put back afterwards.
+        /// </summary>
+        sealed class KeepFogVariants : IDisposable
+        {
+            static readonly string[] Names = { "m_FogStripping", "m_FogKeepLinear", "m_FogKeepExp", "m_FogKeepExp2" };
+            readonly SerializedObject settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
+            readonly int[] before = new int[4];
+
+            public KeepFogVariants()
+            {
+                for (int i = 0; i < 4; i++) before[i] = Get(i);
+                Set(new[] { 1, 0, 0, 1 });                                  // 1 = Custom, keep only Exponential Squared
+            }
+
+            public void Dispose() => Set(before);
+
+            int Get(int i) { var p = settings.FindProperty(Names[i]); return p.propertyType == SerializedPropertyType.Boolean ? (p.boolValue ? 1 : 0) : p.intValue; }
+
+            void Set(int[] v)
+            {
+                settings.Update();
+                for (int i = 0; i < 4; i++)
+                {
+                    var p = settings.FindProperty(Names[i]);
+                    if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v[i] != 0; else p.intValue = v[i];
+                }
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+            }
         }
     }
 }

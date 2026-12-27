@@ -144,13 +144,11 @@ namespace Wilds.EditorTools
 
             var sun = RenderSettings.sun != null ? RenderSettings.sun : Object.FindObjectsByType<Light>(FindObjectsSortMode.None).FirstOrDefault(l => l.type == LightType.Directional);
             var skyMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Sky.mat");
-            var water = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
-                              .Where(r => r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "Wilds/Water").Cast<Renderer>().ToArray();
 
             var go = GameObject.Find("Atmosphere");
             if (go == null) go = new GameObject("Atmosphere");
             var tod = go.GetComponent<TimeOfDay>() ?? go.AddComponent<TimeOfDay>();
-            tod.sun = sun; tod.skyMaterial = skyMat; tod.water = water; tod.dayLengthSeconds = 1200f; tod.running = true;
+            tod.sun = sun; tod.skyMaterial = skyMat; tod.dayLengthSeconds = 1200f; tod.running = true;
             GameObjectUtility.RemoveMonoBehavioursWithMissingScript(go);      // the old QualityPresets component
             var hq = go.GetComponent<HighQuality>() ?? go.AddComponent<HighQuality>();
             hq.asset = urp[0];
@@ -158,7 +156,6 @@ namespace Wilds.EditorTools
 
             if (sun != null) { sun.shadows = LightShadows.Hard; sun.shadowStrength = 1f; }
             tod.Preview(TimeOfDay.MomentTimes[1]);       // the scene opens in the forest day (sun at 35 deg)
-            foreach (var r in water) if (r.sharedMaterial != null) EditorUtility.SetDirty(r.sharedMaterial);
             if (skyMat != null) EditorUtility.SetDirty(skyMat);
             EditorUtility.SetDirty(go);
             AssetDatabase.SaveAssets();

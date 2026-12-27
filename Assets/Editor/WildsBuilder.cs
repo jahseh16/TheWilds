@@ -30,7 +30,7 @@ namespace Wilds.EditorTools
         public static void Build()
         {
             AssetDatabase.DeleteAsset(Gen);                        // everything in Generated is rebuilt from code
-            foreach (var old in new[] { Prefabs + "/Pine.prefab", Mats + "/LakeWater.mat", Mats + "/Trunk.mat", Mats + "/Skin.mat", Mats + "/Cloth.mat" })
+            foreach (var old in new[] { Prefabs + "/Pine.prefab", Mats + "/Trunk.mat", Mats + "/Skin.mat", Mats + "/Cloth.mat" })
                 AssetDatabase.DeleteAsset(old);
             foreach (var guid in AssetDatabase.FindAssets("Foliage_", new[] { Prefabs, Mats })) AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
             Directory.CreateDirectory(Gen); Directory.CreateDirectory(Mats); Directory.CreateDirectory(Prefabs);
@@ -44,8 +44,7 @@ namespace Wilds.EditorTools
             var mFire = LitMat("Fire", new Color(1f, 0.55f, 0.15f), true);
             var ghostOk = Ghost("GhostOK", new Color(0.2f, 1f, 0.3f, 0.5f));
             var ghostBad = Ghost("GhostBad", new Color(1f, 0.2f, 0.2f, 0.5f));
-            var seaMat = ShaderMat("Sea", "Wilds/Water");
-            var lakeMat = ShaderMat("LakeWater", "Wilds/Water");
+            var seaMat = AssetDatabase.LoadAssetAtPath<Material>(WaterShoreBaker.Dir + "/Water_Sea.mat");
             var skyMat = ShaderMat("Sky", "Wilds/GradientSky");
             var avatarMat = ShaderMat("Survivor", "Wilds/VertexColorLit");
 
@@ -125,15 +124,12 @@ namespace Wilds.EditorTools
             var cam = Camera.main; var sun = Object.FindFirstObjectByType<Light>();
 
             var terrain = IslandTerrain.Create();
-            // the water maps are baked first: importing them reloads the terrain asset from disk
-            var sea = IslandTerrain.Sea(terrain, seaMat);
-            IslandTerrain.LakeWater(terrain, lakeMat);
+            var sea = IslandTerrain.Sea(seaMat);
             var coverData = ScriptableObject.CreateInstance<Wilds.CoverFieldData>();
             IslandTerrain.PlaceCover(terrain, cover.ToArray(), coverData);
             AssetDatabase.CreateAsset(coverData, Gen + "/CoverField.asset");
             EditorUtility.SetDirty(terrain.terrainData);
             AssetDatabase.SaveAssetIfDirty(terrain.terrainData);
-            foreach (var m in new[] { seaMat, lakeMat }) { m.SetColor("_SkyColor", new Color(0.45f, 0.65f, 0.85f)); EditorUtility.SetDirty(m); }
 
             // light, sky and fog: the sky's horizon IS the fog colour, so the sea and the far island fade into it
             sun.transform.rotation = Quaternion.Euler(42, -35, 0);

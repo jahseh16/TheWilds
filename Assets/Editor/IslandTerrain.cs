@@ -481,30 +481,6 @@ namespace Wilds.EditorTools
 
         // ---------------- water ----------------
 
-        static Texture2D BakeDepthMap(Terrain t, string name, Vector2 min, float span, int res, float level)
-        {
-            var img = new Texture2D(res, res, TextureFormat.RGBA32, false, true);
-            for (int zi = 0; zi < res; zi++)
-                for (int xi = 0; xi < res; xi++)
-                {
-                    float x = min.x + (xi + 0.5f) / res * span, z = min.y + (zi + 0.5f) / res * span;
-                    float inside = x >= 0 && z >= 0 && x <= Size && z <= Size ? 1 : 0;
-                    float depth = inside > 0 ? level - WorldHeight(t, x, z) : 7f;
-                    float v = Mathf.Clamp01(depth / 16f + 0.5f);
-                    img.SetPixel(xi, zi, new Color(v, v, v, 1));
-                }
-            img.Apply();
-            string p = Gen + "/" + name + ".png";
-            File.WriteAllBytes(p, img.EncodeToPNG());
-            Object.DestroyImmediate(img);
-            AssetDatabase.ImportAsset(p);
-            var ti = (TextureImporter)AssetImporter.GetAtPath(p);
-            ti.sRGBTexture = false; ti.mipmapEnabled = false; ti.wrapMode = TextureWrapMode.Clamp; ti.textureCompression = TextureImporterCompression.Uncompressed;
-            ti.npotScale = TextureImporterNPOTScale.None; ti.maxTextureSize = 512;
-            ti.SaveAndReimport();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
-        }
-
         static GameObject Quad(string name, float half, Material mat)
         {
             var mesh = new Mesh { name = name };
@@ -519,43 +495,13 @@ namespace Wilds.EditorTools
             return go;
         }
 
-        // Every water parameter set explicitly and saved at once: importing the next baked map reloads unsaved materials from disk.
-        static void WaterDefaults(Material mat)
+        /// <summary>The sea sheet with its component; the shore map is baked by Wilds -> Agua -> Rehornear orillas.</summary>
+        public static GameObject Sea(Material mat)
         {
-            mat.SetFloat("_DepthRange", 16f); mat.SetFloat("_Absorption", 0.62f); mat.SetFloat("_Detail", 1f);
-            mat.SetColor("_ShallowColor", new Color(0.09f, 0.50f, 0.52f)); mat.SetColor("_DeepColor", new Color(0.012f, 0.085f, 0.165f));
-            mat.SetColor("_LakeShallow", new Color(0.14f, 0.17f, 0.11f)); mat.SetColor("_LakeDeep", new Color(0.02f, 0.035f, 0.03f));
-            mat.SetColor("_FoamColor", new Color(0.86f, 0.90f, 0.91f)); mat.SetColor("_SkyColor", new Color(0.45f, 0.65f, 0.85f));
-            EditorUtility.SetDirty(mat);
-            AssetDatabase.SaveAssetIfDirty(mat);
-        }
-
-        public static GameObject Sea(Terrain t, Material mat)
-        {
-            // 2 m per texel over the island; beyond it the clamped border reads as open deep sea
-            var map = BakeDepthMap(t, "SeaDepthMap", Vector2.zero, Size, 350, 0f);
-            mat.SetTexture("_ShoreMap", map);
-            mat.SetVector("_ShoreRect", new Vector4(0, 0, 1f / Size, 1f / Size));
-            mat.SetFloat("_Calm", 0f);
-            WaterDefaults(mat);
             var go = Quad("SeaQuad", 1400f, mat);
             go.name = "Sea";
             go.AddComponent<Wilds.OceanFollow>();
-            return go;
-        }
-
-        public static GameObject LakeWater(Terrain t, Material mat)
-        {
-            const float ext = 40f;
-            var min = Lake - new Vector2(ext, ext);
-            var map = BakeDepthMap(t, "LakeDepthMap", min, ext * 2f, 128, LakeLevel);
-            mat.SetTexture("_ShoreMap", map);
-            mat.SetVector("_ShoreRect", new Vector4(min.x, min.y, 1f / (ext * 2f), 1f / (ext * 2f)));
-            mat.SetFloat("_Calm", 1f);
-            WaterDefaults(mat);
-            var go = Quad("LakeQuad", ext, mat);
-            go.name = "Lake";
-            go.transform.position = new Vector3(Lake.x, LakeLevel, Lake.y);
+            go.AddComponent<Wilds.WildsWater>();
             return go;
         }
     }
