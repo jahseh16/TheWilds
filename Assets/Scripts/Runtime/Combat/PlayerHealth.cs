@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Wilds
 {
     /// <summary>
-    /// A survivor's life (100 HP), server authoritative: only the server changes `hp` (PlayerShooter asks it to), every
+    /// A survivor's life (100 HP), server authoritative: only the server changes `hp` (through ServerDamage), every
     /// device reads it. The owner sees a health bar (top left) and a red flash when hit. At 0 HP the server refills it
     /// and tells the owner to respawn at the island's start spot (the owner moves its own survivor: NetworkTransform is
     /// owner authoritative).

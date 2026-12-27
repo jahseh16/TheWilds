@@ -11,8 +11,8 @@ namespace Wilds
     ///  - owner (this device's survivor): moves, jumps, hits and picks up locally with no input lag. The scene's single
     ///    camera (CameraRig), InputBridge, touch HUD and build system are bound to it when it spawns;
     ///  - remote copies: no input, no camera, no HUD. NetworkTransform (owner authority) moves them, NetworkAnimator
-    ///    (owner authority) poses them, and the weapon in the hand follows the `weapon` NetworkVariable.
-    /// The prefab keeps PlayerController, PlayerActions, AvatarAnimator and WeaponSystem disabled; this component turns on
+    ///    (owner authority) poses them.
+    /// The prefab keeps PlayerController, PlayerActions and AvatarAnimator disabled; this component turns on
     /// the right ones in OnNetworkSpawn, so nothing runs with unbound references.
     /// </summary>
     [DisallowMultipleComponent]
@@ -21,12 +21,10 @@ namespace Wilds
         [SerializeField] PlayerController controller;
         [SerializeField] PlayerActions actions;
         [SerializeField] AvatarAnimator avatar;
-        [SerializeField] WeaponSystem weapons;
         [SerializeField] NetworkTransform netTransform;
         [Tooltip("Height of the name above the feet (m).")]
         [SerializeField] float nameHeight = 2.05f;
 
-        readonly NetworkVariable<int> weapon = new NetworkVariable<int>(-1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString64Bytes> playerName = new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         /// <summary>The local survivor (null until it spawns).</summary>
@@ -38,8 +36,6 @@ namespace Wilds
         public static string PendingName = "Sobreviviente";
 
         public string DisplayName => playerName.Value.ToString();
-        /// <summary>The weapon this survivor holds (-1 = empty hands), as every device sees it.</summary>
-        public int WeaponIndex => weapon.Value;
 
         NamePlate plate;
         CharacterController cc;
@@ -54,9 +50,7 @@ namespace Wilds
 
         public override void OnNetworkDespawn()
         {
-            weapon.OnValueChanged -= OnWeaponChanged;
             playerName.OnValueChanged -= OnNameChanged;
-            if (weapons != null) weapons.Equipped -= OnLocalEquipped;
             if (Local == this) Local = null;
             All.Remove(this);
         }
@@ -102,8 +96,6 @@ namespace Wilds
 
             playerName.Value = CleanName(PendingName);
 
-            weapons.Equipped += OnLocalEquipped;
-            weapons.enabled = true;                    // Start equips startWeapon and builds the ARMA button
             LocalSpawned?.Invoke(this);
         }
 
@@ -115,8 +107,6 @@ namespace Wilds
             while (System.Text.Encoding.UTF8.GetByteCount(n) > 60) n = n.Substring(0, n.Length - 1);
             return n;
         }
-
-        void OnLocalEquipped(int i) { if (IsSpawned && IsOwner) weapon.Value = i; }
 
         void Update()
         {
@@ -151,16 +141,11 @@ namespace Wilds
             controller.enabled = false;
             actions.enabled = false;
             avatar.enabled = false;                    // NetworkAnimator drives the Animator from the owner's parameters
-            weapons.SetRemote(weapon.Value);
-            weapons.enabled = true;
-            weapon.OnValueChanged += OnWeaponChanged;
 
             plate = NamePlate.Create(transform, nameHeight);
             plate.SetText(DisplayName);
             playerName.OnValueChanged += OnNameChanged;
         }
-
-        void OnWeaponChanged(int previous, int current) { if (weapons != null) weapons.Equip(current); }
 
         void OnNameChanged(FixedString64Bytes previous, FixedString64Bytes current) { if (plate != null) plate.SetText(current.ToString()); }
     }

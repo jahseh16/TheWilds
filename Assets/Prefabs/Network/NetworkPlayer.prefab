@@ -653,13 +653,11 @@ GameObject:
   - component: {fileID: 4306662684941174774}
   - component: {fileID: 6205129407523730060}
   - component: {fileID: 8188153285637678386}
-  - component: {fileID: 7683216260495398897}
   - component: {fileID: 2542211133332674273}
   - component: {fileID: 1314283960561197349}
   - component: {fileID: 7285445423147432223}
   - component: {fileID: 6144482003811754263}
   - component: {fileID: 8856775755812460483}
-  - component: {fileID: 5268309540328934404}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -757,26 +755,6 @@ MonoBehaviour:
   actions: {fileID: 6205129407523730060}
   airborneAfter: 0.12
   netAnimator: {fileID: 7285445423147432223}
---- !u!114 &7683216260495398897
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2078642736268145521}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 995b38420251c5f8797e6475d9a7bbb6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Wilds.WeaponSystem
-  library: {fileID: 11400000, guid: 0fe48f8f1e0b487d5a4695f47fecb688, type: 2}
-  handSocket: {fileID: 7747407593203205804}
-  rig: {fileID: 0}
-  actions: {fileID: 6205129407523730060}
-  startWeapon: -1
-  showButton: 1
-  viewOffset: {x: 0.2, y: -0.17, z: 0.5}
-  handOffset: {x: 0, y: 0.02, z: 0.06}
 --- !u!114 &2542211133332674273
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -914,7 +892,6 @@ MonoBehaviour:
   controller: {fileID: 4306662684941174774}
   actions: {fileID: 6205129407523730060}
   avatar: {fileID: 8188153285637678386}
-  weapons: {fileID: 7683216260495398897}
   netTransform: {fileID: 1314283960561197349}
   nameHeight: 2.05
 --- !u!114 &8856775755812460483
@@ -930,24 +907,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.PlayerHealth
   ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &5268309540328934404
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2078642736268145521}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: da79060108b8606b78c20a3813ffcda4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Wilds.PlayerShooter
-  ShowTopMostFoldoutHeaderGroup: 1
-  weapons: {fileID: 7683216260495398897}
-  actions: {fileID: 6205129407523730060}
-  health: {fileID: 8856775755812460483}
-  player: {fileID: 6144482003811754263}
-  fxMaterial: {fileID: 2100000, guid: a216686b4d1ebd7c892c6efb5cefe707, type: 2}
 --- !u!1 &2157862728627526035
 GameObject:
   m_ObjectHideFlags: 0

@@ -31,7 +31,9 @@ namespace Wilds
         static readonly int DieId = Animator.StringToHash("Die");
         static readonly int ReviveId = Animator.StringToHash("Revive");
 
-        WeaponSystem weapons;
+        /// <summary>A firearm is in the hand (aim pose). Set by the weapon; the game has none yet.</summary>
+        public bool Armed { get; set; }
+
         PlayerHealth health;
         Camera cam;
 
@@ -82,9 +84,8 @@ namespace Wilds
             animator.SetBool(AirborneId, !controller.Grounded && controller.AirTime > airborneAfter);
 
             // a firearm out (and alive): the upper body holds the aim pose, pitched with where the camera looks
-            if (weapons == null) weapons = GetComponent<WeaponSystem>();
             if (health == null) health = GetComponent<PlayerHealth>();
-            bool aim = weapons != null && weapons.Index >= 0 && (health == null || health.Alive);
+            bool aim = Armed && (health == null || health.Alive);
             animator.SetBool(AimId, aim);
             if (aim)
             {

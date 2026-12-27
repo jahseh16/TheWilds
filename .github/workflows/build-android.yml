@@ -7,7 +7,7 @@ on:
         description: Escena que abre el APK
         type: choice
         default: Main
-        options: [Main, Island2_Pines]
+        options: [Main]
 
 permissions:
   contents: read

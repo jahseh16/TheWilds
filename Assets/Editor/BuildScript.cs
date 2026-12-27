@@ -9,7 +9,7 @@ namespace Wilds.EditorTools
     public static class BuildScript
     {
         const string ApkPath = "Builds/TheWilds_v0.6.apk";
-        static readonly string[] LocalScenes = { "Assets/Scenes/Island2_Pines.unity", "Assets/Scenes/Main.unity" };
+        static readonly string[] LocalScenes = { "Assets/Scenes/Main.unity" };
 
         // unity -batchmode -quit -executeMethod Wilds.EditorTools.BuildScript.BuildAndroid
         public static void BuildAndroid()

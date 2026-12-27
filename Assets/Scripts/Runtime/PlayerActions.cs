@@ -13,7 +13,7 @@ namespace Wilds
         public event Action Swung;
         public event Action PickedUp;                  // an item was collected (the survivor's pick-up gesture)
         public bool LastSwingHadTarget { get; private set; }   // valid inside Swung: a tree or rock is being hit
-        /// <summary>With a firearm out, GOLPEAR fires instead of chopping (PlayerShooter). Returns true when it handled the press.</summary>
+        /// <summary>A weapon can take over GOLPEAR instead of chopping; returns true when it handled the press. None yet.</summary>
         public Func<bool, bool> FireOverride;
         float nextHit;
 

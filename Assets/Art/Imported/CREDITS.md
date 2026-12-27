@@ -120,3 +120,15 @@ Pasados a PNG en blanco puro con trazo más fino (1.5–1.6 en vez de 2): axe, f
 
 ## Nubes (2026-12-26, propia)
 - `Assets/Art/Sky/Sky_Clouds.png`: generada por código (ruido Perlin-Worley repetible). Sin licencias de terceros.
+
+## Estilo alpino (`Assets/Art/Imported/Alpine/`)
+
+| Uso | Archivos | Fuente | Autor | Licencia |
+|---|---|---|---|---|
+| Rocas grises (7), reducidas a 384-512 / 128 triángulos; color desaturado | `Rocks/` | [Poly Haven - Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | CC0 |
+| Cantos rodados de orilla, 1K; máscara G=AO, B=altura, A=1-rugosidad | `Pebbles/` | [Poly Haven - Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles) | Amal Kumar | CC0 |
+| Tarjeta genciana: fotos recortadas y compuestas | `Flowers/` | [obs. 119645999](https://www.inaturalist.org/observations/119645999), [obs. 81872332](https://www.inaturalist.org/observations/81872332) | pieterhuy, rouk1_mal1 (iNaturalist) | CC0 |
+| Tarjeta edelweiss: fotos recortadas y compuestas | `Flowers/` | [obs. 214780928](https://www.inaturalist.org/observations/214780928) | thierrya (iNaturalist) | CC0 |
+| Tarjeta flor_amarilla (Trollius europaeus): fotos recortadas y compuestas | `Flowers/` | [obs. 166587297](https://www.inaturalist.org/observations/166587297), [obs. 65077656](https://www.inaturalist.org/observations/65077656), [obs. 163436771](https://www.inaturalist.org/observations/163436771) | denispeace, eliooblomoff, terolinjama (iNaturalist) | CC0 |
+| Tarjeta helecho_montana: fotos recortadas y compuestas | `Flowers/` | [obs. 239416445](https://www.inaturalist.org/observations/239416445) | alexanderwieser (iNaturalist) | CC0 |
+| Briznas de hierba al pie de las tarjetas | `Flowers/*.png` | ambientCG Foliage 005 (ya registrado arriba) | ambientCG | CC0 |
