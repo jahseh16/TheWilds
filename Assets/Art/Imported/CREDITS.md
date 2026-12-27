@@ -113,3 +113,10 @@ Fotos reales de Wikimedia Commons, licencia CC0 1.0. Recortadas (cielo a transpa
 ## Iconos del HUD (2026-12-26, MIT)
 `Assets/Art/UI/Icons/*.png`: Tabler Icons 3.31.0, © Paweł Kuna, licencia MIT (`Assets/Art/UI/Icons/LICENSE-Tabler.txt`). https://tabler.io/icons
 Pasados a PNG en blanco puro con trazo más fino (1.5–1.6 en vez de 2): axe, focus-2, arrow-big-up, hand-grab, hammer, sun, moon, eye y camera. `Icon_Log.png` es un dibujo propio en el mismo estilo.
+
+## Agua (2026-12-26, propia)
+- `Assets/Art/Water/Water_Waves.png` y `Water_Foam.png`: texturas teselables generadas por código para este proyecto (espectro de olas y ruido celular). Sin material de terceros.
+- `Water_ShoreMap.png`: horneada desde el terreno con Wilds -> Agua -> Rehornear orillas.
+
+## Nubes (2026-12-26, propia)
+- `Assets/Art/Sky/Sky_Clouds.png`: generada por código (ruido Perlin-Worley repetible). Sin licencias de terceros.

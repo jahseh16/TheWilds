@@ -237,7 +237,7 @@ namespace Wilds
             float night = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-2f, -14f, elev));
             if (sky != null)
             {
-                sky.SetColor("_Zenith", env.zenith); sky.SetColor("_Horizon", env.horizon); sky.SetColor("_Ground", env.horizon);
+                sky.SetColor("_Zenith", SkyClouds.WarmZenith(env.zenith, elev)); sky.SetColor("_Horizon", env.horizon); sky.SetColor("_Ground", env.horizon);
                 sky.SetVector("_SunDir", sunDir); sky.SetColor("_SunColor", Color.Lerp(env.sun, Color.white, 0.25f));
                 sky.SetColor("_GlowColor", env.glow);
                 sky.SetVector("_MoonDir", moonDir); sky.SetColor("_MoonColor", new Color(0.80f, 0.86f, 1.0f)); sky.SetFloat("_NightAmount", night);

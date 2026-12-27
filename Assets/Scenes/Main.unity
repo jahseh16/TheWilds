@@ -5269,7 +5269,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: c05e7c9cebf1eec34948e2afa5fe712f, type: 2}
+  - {fileID: 2100000, guid: 745199243a3968d55b9f4ddeada65093, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -33984,6 +33984,7 @@ GameObject:
   - component: {fileID: 1582535302}
   - component: {fileID: 1582535304}
   - component: {fileID: 1582535305}
+  - component: {fileID: 1582535306}
   m_Layer: 0
   m_Name: Atmosphere
   m_TagString: Untagged
@@ -34005,9 +34006,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.TimeOfDay
   sun: {fileID: 1251268620}
   skyMaterial: {fileID: 2100000, guid: fc4b81c73248f5e0680654430a7aeb81, type: 2}
-  water:
-  - {fileID: 1989879859}
-  - {fileID: 243505595}
+  water: []
   time: 0.3643
   dayLengthSeconds: 1200
   running: 1
@@ -34081,6 +34080,48 @@ MonoBehaviour:
   step: 0.05
   raiseHeadroom: 0.8
   raiseAfter: 4
+--- !u!114 &1582535306
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582535300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c00918e865f21eebfa584fe56f2c0a8a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.SkyClouds
+  clock: {fileID: 1582535302}
+  cloudMap: {fileID: 2800000, guid: b343274547e53aa2da020f169a6a79b4, type: 3}
+  speed: 1.5
+  windDirection: 65
+  evolution: 1
+  dayDensity: 0.42
+  sunsetDensity: 0.66
+  nightDensity: 0.4
+  densityDrift: 0.08
+  size: 1.25
+  softness: 0.27
+  detail: 0.26
+  opacity: 0.96
+  highWisps: 0.35
+  selfShadow: 0.75
+  dayLight: {r: 0.98, g: 0.97, b: 0.95, a: 1}
+  dayShade: {r: 0.56, g: 0.63, b: 0.72, a: 1}
+  sunsetLight: {r: 0.72, g: 0.565, b: 0.45, a: 1}
+  sunsetShade: {r: 0.365, g: 0.335, b: 0.335, a: 1}
+  sunsetGlow: {r: 1, g: 0.8, b: 0.5, a: 1}
+  sunsetGlowStrength: 1.6
+  sunsetSky: {r: 0.43, g: 0.41, b: 0.385, a: 1}
+  sunsetSkyAmount: 0.9
+  sunsetHaze: {r: 0.7, g: 0.52, b: 0.42, a: 1}
+  sunsetHazeAmount: 1
+  dawnLight: {r: 0.97, g: 0.74, b: 0.64, a: 1}
+  dawnShade: {r: 0.45, g: 0.43, b: 0.52, a: 1}
+  dawnGlow: {r: 1, g: 0.76, b: 0.58, a: 1}
+  nightLight: {r: 0.2, g: 0.24, b: 0.34, a: 1}
+  nightShade: {r: 0.05, g: 0.062, b: 0.105, a: 1}
 --- !u!1 &1590341191
 GameObject:
   m_ObjectHideFlags: 0
@@ -43972,6 +44013,7 @@ GameObject:
   - component: {fileID: 1989879860}
   - component: {fileID: 1989879859}
   - component: {fileID: 1989879858}
+  - component: {fileID: 1989879862}
   m_Layer: 0
   m_Name: Sea
   m_TagString: Untagged
@@ -44019,7 +44061,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5d22aa71315fa64418161ec5ea17febb, type: 2}
+  - {fileID: 2100000, guid: a2534965c77f2db2bbc20ad63dcb642a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -44066,6 +44108,30 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1989879862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1989879857}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b04abcdc1f4b34ac5a7ac9b315be0b73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.WildsWater
+  seaLevel: 0
+  lakes:
+  - {fileID: 243505596}
+  fogColor: {r: 0.07, g: 0.4, b: 0.44, a: 1}
+  fogDensity: 0.12
+  darkenPerMetre: 0.06
+  blur: 1.4
+  sway: 0.0022
+  tint: {r: 0.45, g: 0.95, b: 0.92, a: 1}
+  tintAmount: 0.5
+  vignette: 0.35
+  screenShader: {fileID: 4800000, guid: 05afbc7a46638f07192138ea33e89de1, type: 3}
 --- !u!1 &1991369922
 GameObject:
   m_ObjectHideFlags: 0

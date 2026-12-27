@@ -1,6 +1,6 @@
 Shader "Wilds/GradientSky"
 {
-    // Procedural day/night sky, ALU only (no textures), driven every frame by TimeOfDay:
+    // Procedural day/night sky driven every frame by TimeOfDay, with moving clouds (WildsClouds.hlsl, driven by SkyClouds):
     //  - zenith -> horizon gradient. The horizon colour IS the fog colour, and everything below the horizon is that same colour,
     //    so the sea (which fades into the fog) and the far island meet the sky without a seam;
     //  - a twilight band (sunrise pink/gold, sunset orange) hugging the horizon around the sun, fading to ZERO exactly at the
@@ -30,6 +30,7 @@ Shader "Wilds/GradientSky"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "WildsGrade.hlsl"
+            #include "WildsClouds.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Zenith, _Horizon, _Ground, _SunColor, _GlowColor, _MoonColor;
                 float4 _SunDir, _MoonDir;
@@ -75,6 +76,8 @@ Shader "Wilds/GradientSky"
                 float side = pow(saturate(dot(hd, hs) * 0.5 + 0.5), 3.0);
                 float band = smoothstep(0.0, 0.07, up) * (1.0 - smoothstep(0.07, 0.50, up));
                 col += _GlowColor.rgb * (_GlowColor.a * band * side);
+                col = WildsSunsetHaze(col, _Zenith.rgb, (half)up, (half)side);
+                half3 haze = lerp(lerp(_Horizon.rgb, col, 0.5h), col, _WildsCloudHaze.a);          // what the distant clouds melt into
 
                 // sun: wide glow, tight halo and a hard disc; hidden as it sinks under the horizon
                 float s = saturate(dot(d, sd));
@@ -105,6 +108,7 @@ Shader "Wilds/GradientSky"
                     col += _MoonColor.rgb * pow(saturate(m), 140.0) * 0.13 * moonVis;           // halo
                     col = lerp(col, _MoonColor.rgb * shade * 1.15, disc * moonVis);
                 }
+                UNITY_BRANCH if (_WildsCloudLight.a > 0.01h) col = WildsClouds(col, haze, d);                     // in front of the sun, the moon and the stars
                 return half4(WildsTonemap(col), 1);
             }
             ENDHLSL

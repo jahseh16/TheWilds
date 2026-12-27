@@ -85,6 +85,7 @@ namespace Wilds
                 var r = asset.scriptableRenderer as UniversalRenderer;
                 var o = r.depthPrimingMode; r.depthPrimingMode = DepthPrimingMode.Disabled; undo.Add(() => r.depthPrimingMode = o); return;
             }
+            if (tok == "clouds0") { SkyClouds.Off = true; undo.Add(() => SkyClouds.Off = false); return; }
             if (tok == "sky0") { var o = cam.clearFlags; cam.clearFlags = CameraClearFlags.SolidColor; undo.Add(() => cam.clearFlags = o); return; }
             if (tok == "water0")
             {
