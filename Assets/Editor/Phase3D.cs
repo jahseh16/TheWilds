@@ -86,7 +86,7 @@ namespace Wilds.EditorTools
             var hq = Object.FindFirstObjectByType<HighQuality>();
             if (hq != null)
             {
-                var rock = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Imported/CC0/Terrain/aerial_rocks_02_diff.png");
+                var rock = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Imported/CC0/Terrain/rock023_diff.png");
                 hq.farRock = rock;
                 if (rock != null) hq.farRockMeanLuma = MeanLuma(rock);
                 EditorUtility.SetDirty(hq);

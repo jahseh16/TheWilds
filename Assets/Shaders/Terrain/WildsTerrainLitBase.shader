@@ -8,6 +8,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
         _MainTex("Albedo(RGB), Smoothness(A)", 2D) = "white" {}
         _MetallicTex ("Metallic (R)", 2D) = "black" {}
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
+        [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
     }
 
     HLSLINCLUDE
@@ -76,6 +77,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
             #pragma fragment SplatmapFragment
 
             #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local_fragment _WILDS_CLIFF
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
             #define TERRAIN_SPLAT_BASEPASS 1

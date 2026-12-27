@@ -7,15 +7,15 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Floor_MossyRock
-  m_DiffuseTexture: {fileID: 2800000, guid: 2fef8e5ce16555ea1b8871dff648f0d9, type: 3}
-  m_NormalMapTexture: {fileID: 2800000, guid: 9c9e18337cac445b3a9e7c8cb85f8da3, type: 3}
-  m_MaskMapTexture: {fileID: 2800000, guid: 256e29f1816a37b1783f46a589829abb, type: 3}
+  m_DiffuseTexture: {fileID: 2800000, guid: d136908dcf316250a94623812ba75d59, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: d84360f365a41f1de8ebfd97e76fce81, type: 3}
+  m_MaskMapTexture: {fileID: 2800000, guid: e92f7560b58bbd33e881248bed5ec768, type: 3}
   m_TileSize: {x: 14, y: 14}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0
   m_Smoothness: 0
-  m_NormalScale: 1
+  m_NormalScale: 0.6
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_DiffuseRemapMax: {x: 1, y: 1, z: 1, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}

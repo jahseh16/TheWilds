@@ -38,6 +38,7 @@ Shader "Wilds/Terrain Lit"
         [HideInInspector] _BaseColor("Main Color", Color) = (1,1,1,1)
 
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
+        [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
 
         [ToggleUI] _EnableInstancedPerPixelNormal("Enable Instanced per-pixel normal", Float) = 1.0
     }
@@ -106,6 +107,7 @@ Shader "Wilds/Terrain Lit"
             #pragma shader_feature_local_fragment _TERRAIN_BLEND_HEIGHT
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local_fragment _MASKMAP
+            #pragma shader_feature_local_fragment _WILDS_CLIFF
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
 

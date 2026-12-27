@@ -181,7 +181,7 @@ namespace Wilds.EditorTools
             {
                 Layer("Floor_Litter", "forest_leaves_04", 3.0f, 0.00f, 0.32f),
                 Layer("Floor_Moss", "ground037", 3.2f, 0.00f, 0.26f),
-                Layer("Floor_MossyRock", "aerial_rocks_02", 14f, 0.00f, 0.30f),
+                Layer("Floor_MossyRock", "rock023", 14f, 0.00f, 0.30f),
                 Layer("Floor_Sand", "forrest_sand_01", 2.5f, 0.00f, 0.22f),
             };
         }

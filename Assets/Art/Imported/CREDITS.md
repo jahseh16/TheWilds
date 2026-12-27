@@ -132,3 +132,14 @@ Pasados a PNG en blanco puro con trazo más fino (1.5–1.6 en vez de 2): axe, f
 | Tarjeta flor_amarilla (Trollius europaeus): fotos recortadas y compuestas | `Flowers/` | [obs. 166587297](https://www.inaturalist.org/observations/166587297), [obs. 65077656](https://www.inaturalist.org/observations/65077656), [obs. 163436771](https://www.inaturalist.org/observations/163436771) | denispeace, eliooblomoff, terolinjama (iNaturalist) | CC0 |
 | Tarjeta helecho_montana: fotos recortadas y compuestas | `Flowers/` | [obs. 239416445](https://www.inaturalist.org/observations/239416445) | alexanderwieser (iNaturalist) | CC0 |
 | Briznas de hierba al pie de las tarjetas | `Flowers/*.png` | ambientCG Foliage 005 (ya registrado arriba) | ambientCG | CC0 |
+
+## Terreno alpino de las dos islas (2026-12-27, CC0)
+Capas de `Island_Extension` en `Assets/Art/Imported/Alpine/Layers/`; `Island` usa `Generated/Floor/`. Los `_diff` de esta
+lista están corregidos de color (menos saturados, grises fríos / verde oliva) a partir del original.
+
+| Uso | Archivos | Fuente | Autor | Licencia |
+|---|---|---|---|---|
+| Roca de las dos islas (`Floor_MossyRock`, `Floor_AlpineRock`, pared proyectada y roca lejana). Sustituye a Aerial Rocks 02. El color lleva horneados AO y una luz desde arriba | `CC0/Terrain/rock023_*` | [ambientCG - Rock 023](https://ambientcg.com/a/Rock023) | ambientCG | CC0 |
+| Derrubio y conos (`Floor_Scree`) | `CC0/Terrain/rock_ground_*` | [Poly Haven - Rock Ground](https://polyhaven.com/a/rock_ground) | Rob Tuytel | CC0 |
+| Pradera (`Floor_AlpineGrass`); normal original | `CC0/Terrain/grass004_alpino_diff.jpg` | ambientCG Grass 004 (ya registrado) | ambientCG | CC0 |
+| Cantos de orilla (`Floor_Pebbles`); normal y máscara originales | `Alpine/Pebbles/ganges_river_pebbles_gris_diff.jpg` | Poly Haven Ganges River Pebbles (ya registrado) | Amal Kumar | CC0 |

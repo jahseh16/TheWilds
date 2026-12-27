@@ -8,7 +8,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
 
-// Far terrain (base pass, beyond basemapDistance): the baked basemap is only colour, so a real rock scan (aerial_rocks_02,
+// Far terrain (base pass, beyond basemapDistance): the baked basemap is only colour, so a real rock scan (the limestone,
 // one fetch) is projected vertically along the slope - horizontal strata on the cliffs - and steep faces are shaded a little
 // darker. Flat ground is left as the basemap paints it.
 TEXTURE2D(_WildsFarRock); SAMPLER(sampler_WildsFarRock);
@@ -21,6 +21,92 @@ half3 WildsFarRock(half3 albedo, float3 positionWS, half3 normalWS)
     half d = dot(SAMPLE_TEXTURE2D(_WildsFarRock, sampler_WildsFarRock, uv).rgb, half3(0.30h, 0.59h, 0.11h)) * (half)_WildsFarRock_ST.z;
     return albedo * lerp(1.0h, d * (1.0h - 0.18h * slope), k);
 }
+
+#ifdef _WILDS_CLIFF
+// Alpine look, shared by both islands.
+// - Steep rock: the terrain projects its layers from above, which smears them down a cliff, so the limestone scan is
+//   projected from the two sides instead (world ZY and XY). It is read at two scales (14 m and 53 m) to break the repeat.
+//   Those fetches are branched: flat ground pays nothing for them.
+// - Ground: low-frequency patches (drier/greener grass, lighter/darker gravel), ALU only.
+// - Snow by height and slope on top of everything, no fifth terrain layer.
+TEXTURE2D(_WildsCliffTex); SAMPLER(sampler_WildsCliffTex);
+#define WILDS_ROCK_MEAN 0.17h       // linear luminance of the rock scan
+#define WILDS_SNOW_START 98.0       // world height (m) where the first patches appear
+#define WILDS_SNOW_FULL 134.0
+
+half WildsLuma(half3 c) { return dot(c, half3(0.21h, 0.72h, 0.07h)); }
+
+half3 WildsRockAt(float2 uv, float2 dx, float2 dy)
+{
+    return SAMPLE_TEXTURE2D_GRAD(_WildsCliffTex, sampler_WildsCliffTex, uv, dx, dy).rgb;
+}
+
+// splat weights do not exist beyond basemapDistance: there, grey ground on a slope is rock
+half WildsRockFromBasemap(half3 albedo)
+{
+    half hi = max(albedo.r, max(albedo.g, albedo.b)), lo = min(albedo.r, min(albedo.g, albedo.b));
+    return 1.0h - smoothstep(0.20h, 0.38h, (hi - lo) / max(hi, 0.001h));
+}
+
+float WildsStrata(float3 p)
+{
+    return sin(p.y * 0.55 + sin(p.x * 0.045 + p.z * 0.031) * 2.5 + sin(p.x * 0.013 - p.z * 0.019) * 4.0);
+}
+
+half3 WildsAlpine(half3 albedo, float3 p, half3 n, half rock)
+{
+    const float kNear = 1.0 / 14.0, kFar = 1.0 / 53.0;
+    float3 dx = ddx(p), dy = ddy(p);
+
+    // ground patches: two slow waves warp the three patterns, so none of them reads as a grid
+    float wx = sin(p.x * 0.037), wz = sin(p.z * 0.053);
+    half v1 = (half)(sin(p.x * 0.071 + wz * 2.3) * sin(p.z * 0.089 + wx * 2.1));
+    half v2 = (half)(sin(p.x * 0.19 + wz * 2.0) * sin(p.z * 0.23 + wx * 2.0));
+    half gMax = max(albedo.g, 0.001h);
+    half green = saturate((albedo.g - albedo.b) / gMax * 2.5h - 0.1h) * saturate((albedo.g - albedo.r) / gMax * 10.0h + 0.3h);
+    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), half3(1.12h, 1.04h, 0.90h), saturate(v1) * green);     // dry, straw coloured
+    albedo *= 1.0h - 0.16h * saturate(-v1) * green + 0.07h * (v1 + v2);
+    // bare gravel and pebbles also get metre-sized patches, which hide the repeat of their small tiles
+    half v3 = (half)(sin(p.x * 0.61 + p.z * 0.47 + wz * 6.0) * sin(p.z * 0.83 - p.x * 0.38 + wx * 7.0));
+    albedo *= 1.0h + 0.11h * v3 * (1.0h - green);
+
+    half k = saturate((0.80h - n.y) * 5.0h) * rock;    // starts at ~37 degrees, full from ~53
+    half2 w = n.xz * n.xz;
+    w *= w;
+    w /= max(w.x + w.y, 1e-4h);
+    UNITY_BRANCH if (k > 0.01h)
+    {
+        half3 c = WildsRockAt(p.zy * kNear, dx.zy * kNear, dy.zy * kNear) * w.x
+                + WildsRockAt(p.xy * kNear, dx.xy * kNear, dy.xy * kNear) * w.y;
+        half3 m = WildsRockAt(p.zy * kFar + 0.37, dx.zy * kFar, dy.zy * kFar) * w.x
+                + WildsRockAt(p.xy * kFar + 0.61, dx.xy * kFar, dy.xy * kFar) * w.y;
+        c *= lerp(1.0h, WildsLuma(m) / WILDS_ROCK_MEAN, 0.7h);
+        float u = p.x * w.y + p.z * w.x;                   // metres along the face
+        half streak = smoothstep(0.45h, 1.0h, (half)sin(u * 0.23 + sin(u * 0.061) * 3.0 + p.y * 0.02));    // dark water runs
+        c *= (1.0h + 0.07h * (half)WildsStrata(p)) * (1.0h - 0.25h * streak);
+        albedo = lerp(albedo, c, k);
+    }
+    // gentle rock keeps its top-down layer and only gets the second scale
+    half top = (rock - k) * saturate((0.95h - n.y) * 8.0h);
+    UNITY_BRANCH if (top > 0.01h)
+    {
+        half3 m = WildsRockAt(p.xz * kFar, dx.xz * kFar, dy.xz * kFar);
+        albedo *= lerp(1.0h, WildsLuma(m) / WILDS_ROCK_MEAN, 0.7h * top);
+    }
+
+    // snow: a wavy line in height; it lies on gentle ground and on the lit ledges of the rock, never on sheer faces
+    UNITY_BRANCH if (p.y > WILDS_SNOW_START - 14.0)
+    {
+        float wave = p.y + 8.0 * sin(p.x * 0.061 + wz * 2.0) + 5.0 * sin(p.z * 0.097 - p.x * 0.029);
+        half high = (half)smoothstep(WILDS_SNOW_START, WILDS_SNOW_FULL, wave);
+        half relief = WildsLuma(albedo) - 0.2h;
+        half lies = smoothstep(0.50h, 0.80h, n.y + relief * 0.9h + v2 * 0.08h);
+        half ledge = smoothstep(0.80h, 1.0h, (half)WildsStrata(p)) * smoothstep(0.15h, 0.45h, n.y) * 0.8h;
+        albedo = lerp(albedo, half3(0.66h, 0.71h, 0.78h) * (1.0h + 0.05h * v2), high * max(lies, ledge));
+    }
+    return albedo;
+}
+#endif
 
 // Terrain lighting matched to the rest of the forest (Wilds/Vegetation): Lambert + the trilight ambient + a cheap Blinn-Phong
 // sheen driven by the layer smoothness (wet mud, sand), instead of URP's PBR path (GGX, per-pixel SH, reflection cubemap),
@@ -524,7 +610,13 @@ void SplatmapFragment(
     return PackGBuffersBRDFData(brdfData, inputData, smoothness, color.rgb, occlusion);
 #else
 
+#ifdef _WILDS_CLIFF
 #ifdef TERRAIN_SPLAT_BASEPASS
+    albedo = WildsAlpine(albedo, inputData.positionWS, inputData.normalWS, WildsRockFromBasemap(albedo));
+#else
+    albedo = WildsAlpine(albedo, inputData.positionWS, inputData.normalWS, splatControl.b);    // layer 2 = rock on both islands
+#endif
+#elif defined(TERRAIN_SPLAT_BASEPASS)
     albedo = WildsFarRock(albedo, inputData.positionWS, inputData.normalWS);
 #endif
     // The Wilds lighting instead of URP's PBR (measured -6 ms on an Adreno 610, the same matte forest floor)

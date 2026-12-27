@@ -5366,7 +5366,7 @@ Terrain:
   m_StaticShadowCaster: 0
   m_IgnoreQualitySettings: 0
   m_ReflectionProbeUsage: 1
-  m_MaterialTemplate: {fileID: 2100000, guid: 1fd6e2fa36b22565ebf0046ce523e0f8, type: 2}
+  m_MaterialTemplate: {fileID: 2100000, guid: 8de798c8b2c8cdb4388d0fe202172b8d, type: 2}
   m_BakeLightProbesForTrees: 1
   m_PreserveTreePrototypeLayers: 0
   m_DeringLightProbesForTrees: 1
@@ -34054,10 +34054,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.HighQuality
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   targetFrameRate: 60
-  farRock: {fileID: 2800000, guid: 2fef8e5ce16555ea1b8871dff648f0d9, type: 3}
+  farRock: {fileID: 2800000, guid: d136908dcf316250a94623812ba75d59, type: 3}
   farRockTile: 14
   farRockStrength: 0.85
-  farRockMeanLuma: 0.13006698
+  farRockMeanLuma: 0.17
   altitudeFogStart: 20
   altitudeFogEnd: 140
   altitudeFogFactor: 0.3
