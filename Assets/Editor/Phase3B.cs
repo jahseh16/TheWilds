@@ -147,6 +147,9 @@ namespace Wilds.EditorTools
             return m;
         }
 
+        // conifer trunks stand in the shade of their own crown and do not receive shadows: less direct sun, a harder wrap
+        static void ShadeBark(Material m) { m.SetFloat("_SunScale", 0.65f); m.SetFloat("_Wrap", 0.25f); }
+
         static Vector4 Band(float a, float b) { return new Vector4(a, b, 0, 0); }
 
         static Mesh Save(Mesh m)
@@ -188,7 +191,7 @@ namespace Wilds.EditorTools
                 { Form.Spruce, (T("Trees/spruce_bark_diff.jpg"), T("Trees/spruce_bark_nor.jpg")) },
                 { Form.Bush, (T("Trees/bush_bark_diff.jpg"), T("Trees/bush_bark_nor.jpg")) },
             };
-            var barkTint = new Dictionary<Form, Color> { { Form.Broadleaf, new Color(0.78f, 0.80f, 0.78f) }, { Form.Pine, new Color(1f, 0.90f, 0.84f) }, { Form.Spruce, new Color(0.95f, 0.92f, 0.88f) }, { Form.Bush, new Color(0.9f, 0.88f, 0.84f) } };
+            var barkTint = new Dictionary<Form, Color> { { Form.Broadleaf, new Color(0.78f, 0.80f, 0.78f) }, { Form.Pine, new Color(0.80f, 0.70f, 0.62f) }, { Form.Spruce, new Color(0.86f, 0.83f, 0.79f) }, { Form.Bush, new Color(0.9f, 0.88f, 0.84f) } };
             var leafTex = new Dictionary<Form, Texture2D> { { Form.Broadleaf, beechLeaf }, { Form.Pine, conLeaf }, { Form.Spruce, conLeaf } };
             var leafTint = new Dictionary<Form, Color> { { Form.Broadleaf, new Color(0.58f, 0.70f, 0.50f) }, { Form.Pine, new Color(0.98f, 1.04f, 0.80f) }, { Form.Spruce, new Color(0.80f, 0.90f, 0.80f) } };
 
@@ -210,6 +213,7 @@ namespace Wilds.EditorTools
                 for (int l = 0; l < 3; l++)
                 {
                     bark[l] = Mat("Tree_" + sp + "Bark_L" + l, barkTex[form].d, l == 0 ? barkTex[form].n : null, false, barkTint[form], bands[l].Item1, bands[l].Item2);
+                    if (form == Form.Pine || form == Form.Spruce) ShadeBark(bark[l]);
                     leaf[l] = Mat("Tree_" + sp + "Leaves_L" + l, leafTex[form], null, true, leafTint[form], bands[l].Item1, bands[l].Item2);
                     if (l > 0) leaf[l].SetFloat("_Cull", (float)CullMode.Back);     // two-sided leaf cards only on LOD0: half the overdraw of the far crowns
                     if (form != Form.Broadleaf) { leaf[l].SetFloat("_TransStrength", 0.55f); leaf[l].SetFloat("_TintVar", 0.55f); }
@@ -254,6 +258,7 @@ namespace Wilds.EditorTools
                 { "spruce", Mat("Tree_SapBarkSpruce", barkTex[Form.Spruce].d, null, false, barkTint[Form.Spruce], Vector4.zero, fade) },
                 { "bush", Mat("Tree_SapBarkBush", barkTex[Form.Bush].d, null, false, barkTint[Form.Bush], Vector4.zero, fade) },
             };
+            ShadeBark(sapBark["spruce"]);
             foreach (var s in SmallSpecs())
             {
                 var mesh = Save(TreeGenerator.Build(s, 3, "Tree_" + s.name));

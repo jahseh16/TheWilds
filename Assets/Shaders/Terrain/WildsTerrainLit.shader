@@ -39,6 +39,7 @@ Shader "Wilds/Terrain Lit"
 
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
         [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
+        [HideInInspector] _WildsForestMask("Forest shade mask (terrain UV)", 2D) = "black" {}
 
         [ToggleUI] _EnableInstancedPerPixelNormal("Enable Instanced per-pixel normal", Float) = 1.0
     }

@@ -51,7 +51,7 @@ namespace Wilds
             asset = (UniversalRenderPipelineAsset)QualitySettings.renderPipeline;
             sun = RenderSettings.sun;
             terrain = Terrain.activeTerrain;
-            cover = FindFirstObjectByType<CoverField>();
+            cover = CoverField.Island();
             trees = FindFirstObjectByType<TreeField>();
             shafts = FindFirstObjectByType<LightShafts>();
             canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);

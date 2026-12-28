@@ -43,13 +43,15 @@ Material:
     - _FlipBackNormals: 1
     - _GrassWiden: 0
     - _NoReceive: 1
+    - _SunScale: 0.65
     - _TintVar: 0
     - _TransPower: 3.5
     - _TransStrength: 0
     - _UseNormalMap: 0
     - _Wind: 0.1
+    - _Wrap: 0.25
     m_Colors:
-    - _BaseColor: {r: 0.95, g: 0.92, b: 0.88, a: 1}
+    - _BaseColor: {r: 0.86, g: 0.83, b: 0.79, a: 1}
     - _LodIn: {r: 68, g: 74, b: 0, a: 0}
     - _LodOut: {r: 0, g: 0, b: 0, a: 0}
     - _TintDark: {r: 0.8, g: 0.9, b: 0.78, a: 1}

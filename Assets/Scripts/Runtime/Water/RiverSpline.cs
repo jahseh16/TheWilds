@@ -29,6 +29,8 @@ namespace Wilds
         [Range(-2f, 5f)] public float offsetY;
         [Tooltip("A stretch that drops this many metres per metre (or more) becomes a waterfall curtain (white water).")]
         [Range(0.8f, 4f)] public float fallSlope = 1.5f;
+        [Tooltip("Dos Orillas: distance between the mesh's cross-sections (m). Bigger = fewer triangles.")]
+        [Range(0.5f, 3f)] public float rowStep = 0.75f;
         public float lakeLevel;
         [Range(2f, 80f)] public float lakeRadius = 12f;
         public Terrain terrain;

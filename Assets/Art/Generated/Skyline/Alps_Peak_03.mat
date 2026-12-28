@@ -32,8 +32,8 @@ Material:
     - _AmbientAmount: 0.5
     - _Cutoff: 0.5
     - _HazeBottom: 0
-    - _HazeMin: 0.2
-    - _HazeTop: 420
+    - _HazeMin: 0.12
+    - _HazeTop: 280
     - _MoonAmount: 0.3
     - _SunAmount: 0.62
     - _SunTint: 0.4

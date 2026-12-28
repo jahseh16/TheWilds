@@ -19,7 +19,7 @@ namespace Wilds
         [Header("Mountain from afar (Wilds terrain shader)")]
         public Texture2D farRock;                     // real rock scan for the far terrain (limestone, rock023)
         public float farRockTile = 14f, farRockStrength = 0.85f, farRockMeanLuma = 0.42f;
-        public float altitudeFogStart = 20f, altitudeFogEnd = 140f, altitudeFogFactor = 0.3f;
+        public float altitudeFogStart = 20f, altitudeFogEnd = 140f, altitudeFogFactor = 0.5f;
 
         RenderPipelineAsset original;
         float originalLodBias; int originalTextureLimit;

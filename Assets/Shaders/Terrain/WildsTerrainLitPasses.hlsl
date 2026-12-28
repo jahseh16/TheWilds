@@ -22,6 +22,22 @@ half3 WildsFarRock(half3 albedo, float3 positionWS, half3 normalWS)
     return albedo * lerp(1.0h, d * (1.0h - 0.18h * slope), k);
 }
 
+// Forest shade: a mask per terrain (terrain UV, baked from the tree positions by ForestMaskBaker) darkens the ground under
+// the crowns at any distance - real shadows only reach 48 m - and, far away, turns it forest green where the trees are no
+// longer drawn (290 m). One fetch; the default texture is black (no effect).
+TEXTURE2D(_WildsForestMask); SAMPLER(sampler_WildsForestMask);
+// Green = wetness along the water (ValleyWetSoil): wet ground is darker and has a soft sheen.
+half3 WildsForest(half3 albedo, float2 uv, float3 positionWS, inout half smoothness)
+{
+    half2 mask = SAMPLE_TEXTURE2D(_WildsForestMask, sampler_WildsForestMask, uv).rg;
+    half m = mask.r, wet = mask.g;
+    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.73h, 0.74h, 0.76h), wet);
+    smoothness = lerp(smoothness, max(smoothness, 0.36h), wet);
+    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.50h, 0.58h, 0.48h), m);
+    half far = (half)smoothstep(140.0, 300.0, distance(positionWS, GetCameraPositionWS()));
+    return lerp(albedo, half3(0.030h, 0.058h, 0.030h), m * far * 0.8h);
+}
+
 #ifdef _WILDS_CLIFF
 // Alpine look, shared by both islands.
 // - Steep rock: the terrain projects its layers from above, which smears them down a cliff, so the limestone scan is
@@ -618,6 +634,9 @@ void SplatmapFragment(
 #endif
 #elif defined(TERRAIN_SPLAT_BASEPASS)
     albedo = WildsFarRock(albedo, inputData.positionWS, inputData.normalWS);
+#endif
+#ifndef TERRAIN_SPLAT_ADDPASS
+    albedo = WildsForest(albedo, IN.uvMainAndLM.xy, inputData.positionWS, smoothness);
 #endif
     // The Wilds lighting instead of URP's PBR (measured -6 ms on an Adreno 610, the same matte forest floor)
     half4 color = half4(WildsTerrainLighting(inputData, albedo, smoothness, occlusion), alpha);

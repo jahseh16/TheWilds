@@ -214,6 +214,7 @@ Shader "Wilds/Water Surface"
                 col = lerp(col, foamCol, foam * 0.92h);
                 a = lerp(a, 1.0h, foam * 0.92h);
 
+                fog *= WildsAltitudeFog(P.y);                                             // thinner air up high, as on land
                 half vis = ComputeFogIntensity(fog);                                      // 1 = no fog
                 col = MixFog(col, fog);
                 half end = (half)smoothstep(330.0, 540.0, dist);                          // finish in the sky colour before the far plane

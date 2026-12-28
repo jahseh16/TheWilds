@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace Wilds.EditorTools
 {
     /// <summary>
-    /// Wilds -> Ríos por Puntos: rivers, waterfalls and lakes placed by hand on Island2_Terrain, 100 % under the user's control
+    /// Wilds -> Ríos por Puntos: rivers, waterfalls and lakes placed by hand on Island_Extension, 100 % under the user's control
     /// (no gravity simulation). Three kinds:
     ///  - Centro: one point per click along the channel bed (numbered spheres, dragged sideways; the selected one has a vertical
     ///    handle for the water height there);
@@ -66,8 +66,7 @@ namespace Wilds.EditorTools
 
         static Terrain FindTerrain()
         {
-            var go = GameObject.Find("Island2_Terrain");
-            var t = go != null ? go.GetComponent<Terrain>() : null;
+            var t = RiverSplineBuilder.ValleyTerrain();
             return t != null ? t : Terrain.activeTerrain;
         }
 
@@ -250,7 +249,7 @@ namespace Wilds.EditorTools
 
         RiverSpline NewRiver(RiverKind kind)
         {
-            var parent = GameObject.Find("Island2_Water");
+            var parent = GameObject.Find(RiverSplineBuilder.WaterRoot);
             string baseName = kind == RiverKind.Lago ? "Lago_" : "Rio_";
             int n = 1; while (GameObject.Find(baseName + n) != null) n++;
             var go = new GameObject(baseName + n);
@@ -440,8 +439,11 @@ namespace Wilds.EditorTools
     /// </summary>
     public static class RiverSplineBuilder
     {
-        const string OutDir = "Assets/Art/Generated/Island2/Water/Rivers";
-        const string MatPath = "Assets/Art/Generated/Island2/Island2_WaterBucket.mat";
+        const string OutDir = "Assets/Art/Generated/IslandExtension/River";
+        const string MatPath = "Assets/Art/Water/Water_River.mat";          // Wilds/WaterLite, vertex water (not Island's water)
+        public const string WaterRoot = "Island_Extension_Water";
+        const string TerrainName = "Island_Extension";
+        const string PathFile = "Assets/Art/Generated/Island_Extension_RiverPath.json";
         const string BucketMap = "Assets/Art/Generated/Island2/Water/Bucket/Island2_WaterLevels.bytes";
         const float Step = 0.75f;
         const float SeaLevel = 0f;
@@ -451,6 +453,12 @@ namespace Wilds.EditorTools
         {
             if (t == null) return 0f;
             return t.SampleHeight(new Vector3(xz.x, 0f, xz.y)) + t.GetPosition().y;
+        }
+
+        public static Terrain ValleyTerrain()
+        {
+            var go = GameObject.Find(TerrainName);
+            return go != null ? go.GetComponent<Terrain>() : null;
         }
 
         public static bool CanGenerate(RiverSpline r) =>
@@ -679,7 +687,7 @@ namespace Wilds.EditorTools
             for (int i = 0; i < Ls.Count - 1; i++)
             {
                 float len = Vector3.Distance(XZ(Ls[i] + Rs[i]) * 0.5f, XZ(Ls[i + 1] + Rs[i + 1]) * 0.5f);
-                int sub = Mathf.Max(2, Mathf.CeilToInt(len / Step));
+                int sub = Mathf.Max(2, Mathf.CeilToInt(len / r.rowStep));
                 for (int s = 0; s < sub; s++)
                 {
                     float u = s / (float)sub;
@@ -841,7 +849,7 @@ namespace Wilds.EditorTools
         public static void CenterToBanks(RiverSpline r)
         {
             SyncLift(r);
-            var terrain = r.terrain != null ? r.terrain : GameObject.Find("Island2_Terrain")?.GetComponent<Terrain>();
+            var terrain = r.terrain != null ? r.terrain : ValleyTerrain();
             r.left.Clear(); r.right.Clear();
             int n = r.points.Count;
             for (int i = 0; i < n; i++)
@@ -856,11 +864,94 @@ namespace Wilds.EditorTools
             r.kind = RiverKind.DosOrillas;
         }
 
+        // ---------------------------------------------------------------- the valley river from the sculpted path
+        [System.Serializable] class ValleyPath { public float[] x, z, bed, water; public float halfBed; }
+
+        /// <summary>
+        /// Wilds -> Río y poza del valle: rebuilds Rio_Valle (two banks) and Poza_Valle (round lake) of Island_Extension from
+        /// the path file the channel was carved with. Each bank is where the terrain rises over the water level, so the water
+        /// fills the carved channel exactly. The two objects stay editable in "Ríos por Puntos".
+        /// </summary>
+        [MenuItem("Wilds/Río y poza del valle (Island_Extension)")]
+        public static void BuildValleyMenu() => Debug.Log(BuildValley());
+
+        public static string BuildValley()
+        {
+            var terrain = ValleyTerrain();
+            if (terrain == null) return "Ríos: no " + TerrainName + " in the scene.";
+            var path = JsonUtility.FromJson<ValleyPath>(File.ReadAllText(PathFile));
+            var root = GameObject.Find(WaterRoot);
+            if (root == null) root = new GameObject(WaterRoot);
+            RiverSpline Fresh(string name, RiverKind kind)
+            {
+                var old = root.transform.Find(name);
+                var r = old != null ? old.GetComponent<RiverSpline>() : null;
+                if (r == null) { var go = new GameObject(name); go.transform.SetParent(root.transform, false); r = go.AddComponent<RiverSpline>(); }
+                r.kind = kind; r.terrain = terrain; r.points.Clear(); r.lift.Clear(); r.left.Clear(); r.right.Clear();
+                return r;
+            }
+
+            // the source pool: a round lake at the level the river leaves it with
+            const float PoolRadius = 12f, PoolLevel = 27.40f;
+            var centre = new Vector2(-614f, 408f);
+            var pool = Fresh("Poza_Valle", RiverKind.Lago);
+            pool.points.Add(new Vector3(centre.x, PoolLevel, centre.y));
+            pool.lakeLevel = PoolLevel; pool.lakeRadius = PoolRadius;
+
+            // the river: a cross-section every SectionEvery metres, from the pool's lip to the sea
+            const float SectionEvery = 4f, MaxHalf = 7.5f;
+            var river = Fresh("Rio_Valle", RiverKind.DosOrillas);
+            river.rowStep = 1.5f; river.fallSlope = 0.8f;
+            int n = path.x.Length;
+            float walked = SectionEvery;
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) walked += Vector2.Distance(new Vector2(path.x[i], path.z[i]), new Vector2(path.x[i - 1], path.z[i - 1]));
+                var c = new Vector2(path.x[i], path.z[i]);
+                if (walked < SectionEvery && i < n - 1) continue;
+                if (Vector2.Distance(c, centre) < PoolRadius - 1f) continue;                 // inside the pool
+                float level = path.water[i];
+                if (path.bed[i] < SeaLevel - 1.5f) break;                                       // under the sea: the sea sheet covers it
+                walked = 0f;
+                var d = new Vector2(path.x[Mathf.Min(i + 4, n - 1)] - path.x[Mathf.Max(i - 4, 0)], path.z[Mathf.Min(i + 4, n - 1)] - path.z[Mathf.Max(i - 4, 0)]).normalized;
+                var across = new Vector2(d.y, -d.x);                                           // to the right, looking downstream
+                float Half(float side)
+                {
+                    float o = 1.5f;
+                    while (o < MaxHalf && Ground(terrain, c + across * (side * o)) < level + 0.08f) o += 0.25f;
+                    return o;
+                }
+                float hl = Half(-1f), hr = Half(1f);
+                Vector2 l = c - across * hl, rr = c + across * hr;
+                river.left.Add(new Vector3(l.x, level, l.y));
+                river.right.Add(new Vector3(rr.x, level, rr.y));
+            }
+            EnsureRiverMaterial();
+            return Generate(pool) + "\n" + Generate(river);
+        }
+
+        /// <summary>Glacial turquoise for Wilds/WaterLite with vertex water: no textures, its own material (Island's water is not touched).</summary>
+        static void EnsureRiverMaterial()
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(MatPath) != null) return;
+            var m = new Material(Shader.Find("Wilds/WaterLite")) { renderQueue = 2990 };
+            m.EnableKeyword("_VERTEXWATER"); m.SetFloat("_VertexWater", 1f);
+            m.SetColor("_ShallowColor", new Color(0.36f, 0.62f, 0.60f));
+            m.SetColor("_DeepColor", new Color(0.06f, 0.25f, 0.29f));
+            m.SetColor("_SkyColor", new Color(0.36f, 0.50f, 0.64f));
+            m.SetFloat("_Absorption", 1.4f);
+            m.SetFloat("_WaveStrength", 0.4f);
+            m.SetFloat("_WaveScale", 2f);
+            m.SetFloat("_FoamWidth", 0.3f);
+            m.SetFloat("_ShoreFoam", 0.25f);
+            AssetDatabase.CreateAsset(m, MatPath);
+        }
+
         // ---------------------------------------------------------------- generate
         public static string Generate(RiverSpline r)
         {
-            var terrain = r.terrain != null ? r.terrain : GameObject.Find("Island2_Terrain")?.GetComponent<Terrain>();
-            if (terrain == null) return "Ríos: no Island2_Terrain in the scene.";
+            var terrain = r.terrain != null ? r.terrain : ValleyTerrain();
+            if (terrain == null) return "Ríos: no " + TerrainName + " in the scene.";
             if (!CanGenerate(r)) return $"{r.name}: not enough points.";
             r.terrain = terrain;
             MeshBuild river, fall = new MeshBuild(); string report;
@@ -966,7 +1057,7 @@ namespace Wilds.EditorTools
         {
             var fx = Object.FindAnyObjectByType<UnderwaterEffect>();
             if (fx == null) return "(no Island2_Underwater: level map not updated)";
-            var terrain = GameObject.Find("Island2_Terrain")?.GetComponent<Terrain>();
+            var terrain = ValleyTerrain();
             int Gn = fx.gridSize; float gs = fx.cellSize; var org = fx.origin;
             if (Gn <= 0 && terrain != null) { Gn = 513; org = terrain.GetPosition(); gs = terrain.terrainData.size.x / (Gn - 1); }
             if (Gn <= 0) return "(no level grid)";

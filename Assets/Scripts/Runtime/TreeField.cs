@@ -100,7 +100,8 @@ namespace Wilds
         bool[,] hidden;                               // chunk behind the terrain (refreshed with its slice)
         Vector4[] spheres;                            // per tree: bounding sphere (xyz centre, w radius)
         readonly Vector4[] fp = new Vector4[6];       // frustum planes as (normal, distance)
-        float[] terrainH; int terrainRes; Vector3 terrainPos, terrainSize;
+        struct HeightTile { public float[] h; public int res; public Vector3 pos, size; }
+        HeightTile[] tiles;                           // one per terrain tile (Island and Island_Extension)
         List<Matrix4x4>[] l0, l1, l2, ls;
         readonly Plane[] planes = new Plane[6];
         readonly List<int> release = new List<int>();
@@ -109,7 +110,7 @@ namespace Wilds
         WoodChips chips;
         int frame;
         bool started;
-        static readonly Bounds WorldBounds = new Bounds(new Vector3(350, 100, 350), new Vector3(2000, 600, 2000));
+        static readonly Bounds WorldBounds = new Bounds(new Vector3(0, 100, 350), new Vector3(2800, 600, 2000));   // both tiles: x -700 .. 700
 
         public int VisibleNear { get; private set; }
         public int VisibleMedium { get; private set; }
@@ -212,32 +213,43 @@ namespace Wilds
             chips.material = chipMaterial;
         }
 
-        /// <summary>Copy of the terrain heights (read only: the heightmap is never written) for the line-of-sight test.</summary>
+        /// <summary>Copy of every tile's heights (read only: the heightmaps are never written) for the line-of-sight test.</summary>
         void CacheTerrain()
         {
-            var t = WildsTerrain.Main;
-            if (t == null || t.terrainData == null) return;
-            var td = t.terrainData;
-            terrainRes = td.heightmapResolution;
-            var h = td.GetHeights(0, 0, terrainRes, terrainRes);
-            terrainH = new float[terrainRes * terrainRes];
-            for (int z = 0; z < terrainRes; z++)
-                for (int x = 0; x < terrainRes; x++) terrainH[x + z * terrainRes] = h[z, x] * td.size.y;
-            terrainPos = t.transform.position; terrainSize = td.size;
+            var list = new List<HeightTile>();
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                var td = t.terrainData;
+                int res = td.heightmapResolution;
+                var h = td.GetHeights(0, 0, res, res);
+                var flat = new float[res * res];
+                for (int z = 0; z < res; z++)
+                    for (int x = 0; x < res; x++) flat[x + z * res] = h[z, x] * td.size.y;
+                list.Add(new HeightTile { h = flat, res = res, pos = t.transform.position, size = td.size });
+            }
+            tiles = list.ToArray();
         }
 
+        /// <summary>Ground height at a point; outside every tile, far below (open sea blocks no line of sight).</summary>
         float TerrainHeight(float wx, float wz)
         {
-            float fx = (wx - terrainPos.x) / terrainSize.x * (terrainRes - 1), fz = (wz - terrainPos.z) / terrainSize.z * (terrainRes - 1);
-            int x = Mathf.Clamp((int)(fx + 0.5f), 0, terrainRes - 1), z = Mathf.Clamp((int)(fz + 0.5f), 0, terrainRes - 1);
-            return terrainH[x + z * terrainRes] + terrainPos.y;
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                ref var t = ref tiles[i];
+                float fx = (wx - t.pos.x) / t.size.x, fz = (wz - t.pos.z) / t.size.z;
+                if (fx < 0f || fx > 1f || fz < 0f || fz > 1f) continue;
+                int x = (int)(fx * (t.res - 1) + 0.5f), z = (int)(fz * (t.res - 1) + 0.5f);
+                return t.h[x + z * t.res] + t.pos.y;
+            }
+            return -1000f;
         }
 
         /// <summary>True when the ground blocks every line from the eye to the top of the chunk (its centre and four corners).
         /// Conservative: the lines aim at the top of the tallest crown and the ground must rise 1 m above a line to block it.</summary>
         bool BehindTerrain(Vector3 eye, Bounds b)
         {
-            if (terrainH == null) return false;
+            if (tiles == null || tiles.Length == 0) return false;
             float top = b.max.y;
             for (int t = 0; t < 5; t++)
             {

@@ -9,6 +9,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
         _MetallicTex ("Metallic (R)", 2D) = "black" {}
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
         [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
+        [HideInInspector] _WildsForestMask("Forest shade mask (terrain UV)", 2D) = "black" {}
     }
 
     HLSLINCLUDE

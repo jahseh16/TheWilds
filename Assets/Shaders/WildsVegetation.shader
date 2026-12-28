@@ -7,6 +7,8 @@ Shader "Wilds/Vegetation"
     {
         _BaseMap("Albedo (RGBA)", 2D) = "white" {}
         _BaseColor("Tint", Color) = (1, 1, 1, 1)
+        _SunScale("Direct sun on this material (bark < 1: it stands in the shade of the crowns)", Range(0, 1)) = 1
+        _Wrap("Light wrap (0 = hard Lambert, more form)", Range(0, 0.6)) = 0.4
         _Cutoff("Alpha cutoff (0 = opaque)", Range(0, 1)) = 0.5
         _Wind("Wind strength (m)", Float) = 0.12
         _AOStrength("AO strength", Range(0, 1)) = 1
@@ -57,6 +59,8 @@ Shader "Wilds/Vegetation"
             half4 _TintDark;
             half4 _TintLight;
             float _GrassWiden;
+            half _SunScale;
+            half _Wrap;
         CBUFFER_END
 
         // ground cover shrinks towards its root before it reaches the end of its draw radius: no popping
@@ -168,7 +172,7 @@ Shader "Wilds/Vegetation"
                 o.positionCS = TransformWorldToHClip(ws);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.aoFog = half4(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z), i.color.g, WildsHeightFog(ws));
+                o.aoFog = half4(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z) * WildsAltitudeFog(ws.y), i.color.g, WildsHeightFog(ws));
             #if defined(_NORMALMAP)
                 o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w * GetOddNegativeScale());
             #endif
@@ -197,9 +201,9 @@ Shader "Wilds/Vegetation"
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
             #endif
                 // wrapped diffuse: foliage cards light softly through, never flat black on the shadow side
-                half ndl = saturate(dot(n, l.direction) * 0.6h + 0.4h);
+                half ndl = saturate(dot(n, l.direction) * (1.0h - _Wrap) + _Wrap);
                 half ao = i.aoFog.x;
-                half3 light = l.color * ndl * l.shadowAttenuation + WildsAmbient(n) * 0.9h;
+                half3 light = l.color * (ndl * l.shadowAttenuation * _SunScale) + WildsAmbient(n) * 0.9h;
                 half3 col = tex.rgb * light * ao;
                 if (_TransStrength > 0.001h)
                 {

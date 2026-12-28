@@ -207,7 +207,7 @@ Shader "Wilds/WaterLite"
                 #endif
 
                 // ---- fog per pixel (the sea quad is kilometres wide: per-vertex fog cannot be interpolated), then the horizon blend
-                half fog = ComputeFogFactor(TransformWorldToHClip(i.positionWS).z);
+                half fog = ComputeFogFactor(TransformWorldToHClip(i.positionWS).z) * WildsAltitudeFog(i.positionWS.y);
                 half fogVis = ComputeFogIntensity(fog);
                 col = MixFog(col, fog);
                 col = lerp(col, unity_FogColor.rgb, below ? 0.0 : smoothstep(330.0, 540.0, dist));

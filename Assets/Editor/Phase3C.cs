@@ -217,7 +217,7 @@ namespace Wilds.EditorTools
             // ---- culling ----
             var tf = Object.FindFirstObjectByType<TreeField>();
             if (tf != null) { tf.nearRadius = LodBands.PhysicsRadius; tf.lod0Radius = LodBands.Lod0End; tf.lod1Radius = LodBands.Lod1End; tf.terrainOcclusion = true; EditorUtility.SetDirty(tf); }
-            var cf = Object.FindFirstObjectByType<CoverField>();
+            var cf = CoverField.Island();
             if (cf != null) { cf.chunkSize = 16f; EditorUtility.SetDirty(cf); }
             BakeOcclusion();
             BakeCanopyGaps();

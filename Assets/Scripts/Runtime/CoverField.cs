@@ -18,7 +18,12 @@ namespace Wilds
     public class CoverField : MonoBehaviour
     {
         [Serializable]
-        public class Kind { public string name; public Mesh mesh; public Material material; public float radius = 40f; }
+        public class Kind
+        {
+            public string name; public Mesh mesh; public Material material; public float radius = 40f;
+            public Mesh farMesh;              // optional lighter mesh, used beyond farFrom (rocks)
+            public float farFrom;
+        }
 
         public CoverFieldData data;
         public Kind[] kinds;
@@ -41,7 +46,14 @@ namespace Wilds
         List<Matrix4x4>[] lists;
         readonly Plane[] planes = new Plane[6];
         float maxRadius;
-        static readonly Bounds WorldBounds = new Bounds(new Vector3(350, 100, 350), new Vector3(2000, 600, 2000));
+        static readonly Bounds WorldBounds = new Bounds(new Vector3(0, 100, 350), new Vector3(2800, 600, 2000));   // both tiles: x -700 .. 700
+
+        /// <summary>The island's ground cover: the scene also has the fields of Island_Extension.</summary>
+        public static CoverField Island()
+        {
+            var go = GameObject.Find("GroundCover");
+            return go != null && go.TryGetComponent(out CoverField f) ? f : FindFirstObjectByType<CoverField>();
+        }
 
         public int Visible { get; private set; }
 
@@ -77,9 +89,9 @@ namespace Wilds
             }
             chunkItems = new int[tmp.Length][];
             for (int i = 0; i < tmp.Length; i++) chunkItems[i] = tmp[i].ToArray();
-            lists = new List<Matrix4x4>[kinds.Length];
+            lists = new List<Matrix4x4>[kinds.Length * 2];               // near mesh, then far mesh
             blocks = new MaterialPropertyBlock[kinds.Length];
-            for (int k = 0; k < kinds.Length; k++) { lists[k] = new List<Matrix4x4>(2048); blocks[k] = new MaterialPropertyBlock(); }
+            for (int k = 0; k < kinds.Length; k++) { lists[k] = new List<Matrix4x4>(2048); lists[kinds.Length + k] = new List<Matrix4x4>(256); blocks[k] = new MaterialPropertyBlock(); }
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
@@ -116,7 +128,7 @@ namespace Wilds
         {
             if (viewCamera == null) return;
             if (appliedScale != radiusScale || appliedDither != ditherFraction || appliedShrink != shrinkFraction) ApplyBands();
-            for (int k = 0; k < kinds.Length; k++) lists[k].Clear();
+            for (int k = 0; k < lists.Length; k++) lists[k].Clear();
             Vector3 c = viewCamera.transform.position;
             GeometryUtility.CalculateFrustumPlanes(viewCamera, planes);
             int x0 = Mathf.Max(0, (int)((c.x - maxRadius - origin.x) / chunkSize)), x1 = Mathf.Min(cw - 1, (int)((c.x + maxRadius - origin.x) / chunkSize));
@@ -138,7 +150,8 @@ namespace Wilds
                         int k = data.kind[i];
                         float r = kinds[k].radius * radiusScale;
                         var pos = data.positions[i];
-                        if ((pos - c).sqrMagnitude >= r * r) continue;
+                        float d2 = (pos - c).sqrMagnitude;
+                        if (d2 >= r * r) continue;
                         if (!inside)
                         {
                             float cy = pos.y + 0.6f, rr = -radius[i];
@@ -146,19 +159,22 @@ namespace Wilds
                                 p2.x * pos.x + p2.y * cy + p2.z * pos.z + p2.w < rr || p3.x * pos.x + p3.y * cy + p3.z * pos.z + p3.w < rr ||
                                 p4.x * pos.x + p4.y * cy + p4.z * pos.z + p4.w < rr || p5.x * pos.x + p5.y * cy + p5.z * pos.z + p5.w < rr) continue;
                         }
-                        lists[k].Add(matrices[i]);
+                        bool far = kinds[k].farMesh != null && d2 > kinds[k].farFrom * kinds[k].farFrom;
+                        lists[far ? kinds.Length + k : k].Add(matrices[i]);
                     }
                 }
             int vis = 0;
-            for (int k = 0; k < kinds.Length; k++)
+            for (int l = 0; l < lists.Length; l++)
             {
-                var list = lists[k];
+                var list = lists[l];
                 if (list.Count == 0) continue;
                 vis += list.Count;
+                int k = l % kinds.Length;
+                var mesh = l < kinds.Length ? kinds[k].mesh : kinds[k].farMesh;
                 // never a shadow caster: no shadow-pass draw for thousands of blades on the Adreno 610
                 var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, matProps = blocks[k] };
                 for (int start = 0; start < list.Count; start += 1023)
-                    Graphics.RenderMeshInstanced(rp, kinds[k].mesh, 0, list, Mathf.Min(1023, list.Count - start), start);
+                    Graphics.RenderMeshInstanced(rp, mesh, 0, list, Mathf.Min(1023, list.Count - start), start);
             }
             Visible = vis;
         }

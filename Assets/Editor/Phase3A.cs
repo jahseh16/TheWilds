@@ -69,7 +69,7 @@ namespace Wilds.EditorTools
             if (data == null) { data = ScriptableObject.CreateInstance<CoverFieldData>(); AssetDatabase.CreateAsset(data, "Assets/Art/Generated/CoverField.asset"); }
             int placed = PlaceCover(terrain, cover, data);
             EditorUtility.SetDirty(data);
-            var field = Object.FindFirstObjectByType<CoverField>();
+            var field = CoverField.Island();
             if (field != null)
             {
                 var kinds = new List<CoverField.Kind>();
@@ -101,7 +101,7 @@ namespace Wilds.EditorTools
             if (data == null) { data = ScriptableObject.CreateInstance<CoverFieldData>(); AssetDatabase.CreateAsset(data, "Assets/Art/Generated/CoverField.asset"); }
             int placed = PlaceCover(terrain, cover, data);
             EditorUtility.SetDirty(data);
-            var field = Object.FindFirstObjectByType<CoverField>();
+            var field = CoverField.Island();
             if (field != null)
             {
                 var kinds = new List<CoverField.Kind>();
