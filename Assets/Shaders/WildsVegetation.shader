@@ -31,6 +31,7 @@ Shader "Wilds/Vegetation"
         [Toggle(_WILDS_SHADE_MASK)] _UseShadeMask("Darken under the trees (forest mask of the terrain)", Float) = 0
         [NoScaleOffset] _ShadeMask("Forest mask (R)", 2D) = "black" {}
         _ShadeRect("Forest mask area (x0, z0, 1 / size x, 1 / size z)", Vector) = (0, 0, 0, 0)
+        [Toggle(_WILDS_BILLBOARD)] _Billboard("Impostor quad that turns to the camera", Float) = 0
         [Toggle(_RECEIVE_SHADOWS_OFF)] _NoReceive("Do not receive shadows (bark, wood and leaves stay evenly lit; shadows fall only on the ground)", Float) = 0
     }
     SubShader
@@ -99,6 +100,19 @@ Shader "Wilds/Vegetation"
             return min(n - (1.0 - fin), (1.0 - fout) - n);      // < 0 : discard
         }
 
+        float _WildsZoom;               // scope magnification (TreeField.SetZoom): LOD bands are measured that much closer
+        float LodDistance(float3 origin) { return distance(origin, GetCameraPositionWS()) / max(_WildsZoom, 1.0); }
+
+        // Axes of an impostor quad: it stands on its root and turns about the vertical towards the camera; half are mirrored.
+        void BillboardAxes(float3 origin, out float3 right, out float3 toCam)
+        {
+            toCam = GetCameraPositionWS() - origin;
+            toCam.y = 0;
+            toCam = normalize(toCam + float3(0, 0, 1e-4));
+            right = cross(float3(0, 1, 0), -toCam);
+            if (frac(origin.x * 0.37 + origin.z * 0.71) > 0.5) right = -right;
+        }
+
         // World position of a vertex: shared by the depth prepass and the colour pass, which must produce bit-identical depth
         // (URP depth priming draws the colour pass with ZTest Equal).
         // Solid grass (_WILDS_SOLID): a blade thinner than a pixel would shimmer without MSAA, so far blades are widened along
@@ -106,6 +120,12 @@ Shader "Wilds/Vegetation"
         float3 VegetationPositionWS(float3 positionOS, float4 tangentOS, float windWeight, out float3 origin)
         {
             origin = TransformObjectToWorld(float3(0, 0, 0));
+        #if defined(_WILDS_BILLBOARD)
+            float3 right, toCam;
+            BillboardAxes(origin, right, toCam);
+            float size = length(TransformObjectToWorldDir(float3(0, 1, 0), false));     // uniform instance scale
+            return origin + (right * positionOS.x + float3(0, positionOS.y, 0)) * size;
+        #else
             float3 ws = TransformObjectToWorld(positionOS);
         #if defined(_WILDS_SOLID)
             float widen = distance(origin, GetCameraPositionWS()) * _GrassWiden;
@@ -113,6 +133,7 @@ Shader "Wilds/Vegetation"
         #endif
             ws = DistanceFade(ws, origin);
             return ws + WindOffset(ws, origin, windWeight);
+        #endif
         }
 
         // Alpha test sharpened to the pixel footprint: 0.5 exactly on the cutoff edge, 0..1 over ~1 pixel. Same in both passes.
@@ -139,6 +160,7 @@ Shader "Wilds/Vegetation"
             // with depth priming the colour pass runs with ZTest Equal after an alpha-tested depth prepass: the cut-out is
             // already in the depth buffer, and a discard here would only stop the GPU from rejecting hidden leaves early
             #pragma multi_compile _ WILDS_DEPTH_PRIMED
+            #pragma shader_feature_local_vertex _WILDS_BILLBOARD
             #pragma shader_feature_local _WILDS_SOLID
             #pragma shader_feature_local_fragment _RECEIVE_SHADOWS_OFF
             #pragma shader_feature_local_vertex _WILDS_SHADE_MASK
@@ -175,9 +197,15 @@ Shader "Wilds/Vegetation"
                 float3 origin;
                 float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
                 o.positionWS = ws;
-                o.lodDist = distance(origin, GetCameraPositionWS());
+                o.lodDist = LodDistance(origin);
                 o.positionCS = TransformWorldToHClip(ws);
+            #if defined(_WILDS_BILLBOARD)
+                float3 right, toCam;
+                BillboardAxes(origin, right, toCam);
+                o.normalWS = right * i.normalOS.x + float3(0, i.normalOS.y, 0) + toCam * i.normalOS.z;
+            #else
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
+            #endif
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.aoFog = half4(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z) * WildsAltitudeFog(ws.y), i.color.g, WildsHeightFog(ws));
             #if defined(_WILDS_SHADE_MASK)
@@ -245,6 +273,7 @@ Shader "Wilds/Vegetation"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma shader_feature_local_vertex _WILDS_BILLBOARD
             #pragma shader_feature_local _WILDS_SOLID
 
             struct Attributes
@@ -270,7 +299,7 @@ Shader "Wilds/Vegetation"
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 float3 origin;
                 float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
-                o.lodDist = distance(origin, GetCameraPositionWS());
+                o.lodDist = LodDistance(origin);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 return o;

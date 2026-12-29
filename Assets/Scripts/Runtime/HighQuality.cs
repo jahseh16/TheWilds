@@ -16,6 +16,10 @@ namespace Wilds
         public UniversalRenderPipelineAsset asset;
         public int targetFrameRate = 60;
 
+        [Header("Terrain cost on the phone (measured on the Redmi 15: up to -16 ms)")]
+        public bool flatGround = true;                  // ground normal maps off, only the rock keeps its own
+        public float terrainBasemapDistance = 25f;      // past this each terrain patch is one baked texture
+
         [Header("Mountain from afar (Wilds terrain shader)")]
         public Texture2D farRock;                     // real rock scan for the far terrain (limestone, rock023)
         public float farRockTile = 14f, farRockStrength = 0.85f, farRockMeanLuma = 0.42f;
@@ -33,6 +37,7 @@ namespace Wilds
             QualitySettings.lodBias = 1.4f;                       // LODGroups (logs, stumps) keep their detail far away
             QualitySettings.globalTextureMipmapLimit = 0;         // full-resolution textures
             Shader.SetGlobalFloat("_WildsFadeScale", 1f);         // ground cover at its full draw radius
+            if (flatGround) Shader.EnableKeyword(FlatGroundKeyword);
             PerfProbe.StartIfRequested(gameObject);               // device cost breakdown, only with the launch extra
             Shader.SetGlobalVector("_WildsAltFog", new Vector4(altitudeFogStart, altitudeFogEnd, altitudeFogFactor, 0f));
             if (farRock != null)
@@ -42,6 +47,13 @@ namespace Wilds
             }
             Primed = GlobalKeyword.Create("WILDS_DEPTH_PRIMED");
             RenderPipelineManager.beginCameraRendering += BeginCamera;
+        }
+
+        public const string FlatGroundKeyword = "WILDS_SPLAT_FLATGROUND";
+
+        void Start()
+        {
+            foreach (var t in Terrain.activeTerrains) t.basemapDistance = terrainBasemapDistance;   // Island and Island_Extension
         }
 
         /// <summary>
@@ -69,6 +81,7 @@ namespace Wilds
         {
             RenderPipelineManager.beginCameraRendering -= BeginCamera;
             Shader.SetKeyword(Primed, false);
+            Shader.DisableKeyword(FlatGroundKeyword);
             // in the Editor, QualitySettings edits made in Play mode would otherwise stay in ProjectSettings
             if (Application.isEditor) { QualitySettings.renderPipeline = original; QualitySettings.lodBias = originalLodBias; QualitySettings.globalTextureMipmapLimit = originalTextureLimit; }
         }

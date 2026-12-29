@@ -85,6 +85,20 @@ namespace Wilds
         public float stumpMeshWidth = 1.5f;           // the stump scans' diameter at scale 1
         public Material chipMaterial;                 // bark chips flying off on every hit
 
+        /// <summary>Scope magnification: every LOD band reaches this many times farther (the shader's dither uses the same number).</summary>
+        public float Zoom { get; private set; } = 1f;
+        static readonly int ZoomId = Shader.PropertyToID("_WildsZoom");
+
+        public void SetZoom(float zoom)
+        {
+            Zoom = Mathf.Max(1f, zoom);
+            Shader.SetGlobalFloat(ZoomId, Zoom);
+            if (viewCamera == null || chunks == null) return;
+            var c = viewCamera.transform.position;                  // all chunks at once: no half-zoomed frames
+            for (int x = 0; x < cw; x++)
+                for (int z = 0; z < ch; z++) RefreshChunk(x, z, c);
+        }
+
         class Proxy { public GameObject go; public ResourceNode node; public int kind; }
 
         Matrix4x4[] matrices;
@@ -157,6 +171,7 @@ namespace Wilds
         void Awake()
         {
             int n = data != null && data.positions != null ? data.positions.Length : 0;
+            Shader.SetGlobalFloat(ZoomId, 1f);
             matrices = new Matrix4x4[n];
             felled = new bool[n]; casting = new bool[n];
             Vector2 min = n > 0 ? new Vector2(float.MaxValue, float.MaxValue) : Vector2.zero, max = n > 0 ? -min : Vector2.zero;
@@ -504,9 +519,10 @@ namespace Wilds
         void RefreshChunk(int x, int z, Vector3 c)
         {
             if (x < 0 || z < 0 || x >= cw || z >= ch) return;
-            float far2 = farRadius * farRadius, mid2 = lod1Radius * lod1Radius, near0 = lod0Radius * lod0Radius;
-            float in1 = (lod0Radius - 2f * LodBands.NearFade) * (lod0Radius - 2f * LodBands.NearFade);
-            float in2 = (lod1Radius - 2f * LodBands.FarFade) * (lod1Radius - 2f * LodBands.FarFade);
+            float zz = Zoom * Zoom;
+            float far2 = farRadius * farRadius * zz, mid2 = lod1Radius * lod1Radius * zz, near0 = lod0Radius * lod0Radius * zz;
+            float in1 = (lod0Radius - 2f * LodBands.NearFade) * (lod0Radius - 2f * LodBands.NearFade) * zz;
+            float in2 = (lod1Radius - 2f * LodBands.FarFade) * (lod1Radius - 2f * LodBands.FarFade) * zz;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             float sd = urp != null ? urp.shadowDistance : 50f;
             float enter = sd + shadowMargin, leave = enter + shadowHysteresis;
@@ -536,7 +552,7 @@ namespace Wilds
                 else
                 {
                     // saplings and bushes: one mesh to their own range (their materials fade them out)
-                    float m2 = k.maxDistance > 0 ? k.maxDistance * k.maxDistance : mid2;
+                    float m2 = k.maxDistance > 0 ? k.maxDistance * k.maxDistance * zz : mid2;
                     if (d2 < m2) a1[kind].Add(i);
                 }
             }

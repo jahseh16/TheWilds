@@ -12,8 +12,11 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Fauna, sonido y peces (4.0–4.1, `b7a2ba9`):** 78 territorios de animales (tope 10 activos), 91 clips con camas y ráfagas, peces instanciados en pozas y mar. Herramienta: *Wilds → Fauna, sonido y peces* (`LifeSetup.cs`). Capturas en `ASSETS_DESCARGADOS_REVISION/FAUNA_PECES_CAPTURAS/`.
 - **Rendimiento 5.0–5.1:** pasto de `Island` con malla de 6 triángulos desde 12 m. El shader de terreno con `textureGrad` en ramas (`a20e03b`) salió 2–3,5× más lento en el Redmi: revertido al de `b7a2ba9`, que sigue por defecto. `PerfProbe` para comparar: `nomask`, `flat`, `nomask+flat`, `basemap25`, `leaves0`, `terrain0`, `covfar0`, `debris0`, `at=x_z_yaw_pitch`, `home`, `dyn`.
 
+- **Rendimiento 5.2:** `C+A` por defecto (`HighQuality.cs`, −2 a −16 ms); probe con `imp`, `zoom4`, `scope`, `flat0+basemap150`. Impostores horneados en `Assets/Resources/Impostors` (*Wilds → Impostores de los árboles lejanos*). La licencia local de Unity vence cada ~30 días: `unity auth login`.
+
 ## Falta
-- **Medir en el Redmi las variantes y las hojas** y elegir con números y capturas. Base al 64 % (shader viejo): inicio 53 ms, piso 38, bosque denso 51, río 49, cascada 53.
+- **Medir Build 1 en el Redmi:** `imp` (impostores), `zoom4`/`scope` (ver `max` por tirones) y `rs0.5`; luego aislar los ~24 ms que no bajan con la resolución (`empty`, `ui0`, `sky0`).
+- Mira real sin hacer: árboles no se dibujan tras 290 m, animales tras 105 m, colisión de árbol solo a 12 m.
 - Sin aprobar: LOD de troncos y tocones, resolución dinámica (baja y casi no vuelve a subir), agua.
 - Escucha y noche en el móvil; créditos CC BY (`Assets/Art/Imported/CREDITS.md`) en el juego antes de publicar; menú de volumen.
 

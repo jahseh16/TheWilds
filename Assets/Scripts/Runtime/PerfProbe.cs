@@ -13,8 +13,9 @@ namespace Wilds
     /// everything. The value "1" runs the default list. Position switches: "dense" moves the survivor into the densest part
     /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
-    /// longer. Comparisons: "nomask" (terrain without mask reads), "flat" (only the rock keeps its normal map), "basemap25",
-    /// "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
+    /// longer. Comparisons: "nomask" (terrain without mask reads), "flat0+basemap150" (the terrain before C+A, which is the
+    /// default now), "imp" (Island's far trees as impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
+    /// see "max" for a hitch), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" / "basemap0" (both islands), "debris0" (logs and stumps). Places (stay for the
     /// next steps): "at=x_z_yaw_pitch", "home" (the spawn point). Nothing changes for players.
     /// </summary>
@@ -88,7 +89,15 @@ namespace Wilds
                 Place(p, N(2), N(3)); return;
             }
             if (tok == "nomask") { Shader.EnableKeyword("WILDS_SPLAT_NOMASK"); undo.Add(() => Shader.DisableKeyword("WILDS_SPLAT_NOMASK")); return; }
-            if (tok == "flat") { Shader.EnableKeyword("WILDS_SPLAT_FLATGROUND"); undo.Add(() => Shader.DisableKeyword("WILDS_SPLAT_FLATGROUND")); return; }
+            if (tok == "flat" || tok == "flat0")
+            {
+                // "flat" is the default since C+A; "flat0+basemap150" is the terrain as it was before
+                bool was = Shader.IsKeywordEnabled(HighQuality.FlatGroundKeyword);
+                SetFlat(tok == "flat"); undo.Add(() => SetFlat(was)); return;
+            }
+            if (tok == "imp") { Impostors(); return; }
+            if (tok == "zoom4") { Zoom(true); undo.Add(() => Zoom(false)); return; }
+            if (tok == "scope") { scoping = true; undo.Add(() => { scoping = false; Zoom(false); }); return; }
             if (tok == "leaves0") { RemoveLeaves(); return; }
             if (tok == "covfar0")
             {
@@ -349,6 +358,55 @@ namespace Wilds
 
         void SetCanvases(bool on) { foreach (var c in canvases) if (c != null) c.enabled = on; }
 
+        static void SetFlat(bool on)
+        {
+            if (on) Shader.EnableKeyword(HighQuality.FlatGroundKeyword); else Shader.DisableKeyword(HighQuality.FlatGroundKeyword);
+        }
+
+        /// <summary>The far band of the island's trees as 2-triangle impostors (Wilds/Impostores bakes them into Resources).</summary>
+        void Impostors()
+        {
+            int swapped = 0;
+            foreach (var k in trees.kinds)
+            {
+                if (k.lod2 == null) continue;
+                var mesh = Resources.Load<Mesh>("Impostors/Imp_" + k.name);
+                var mat = Resources.Load<Material>("Impostors/ImpMat_" + k.name);
+                if (mesh == null || mat == null) continue;          // the spruces of Island_Extension are 24 triangles already
+                var kk = k; var m = k.lod2; var mats = k.lod2Materials;
+                kk.lod2 = mesh; kk.lod2Materials = new[] { mat }; swapped++;
+                undo.Add(() => { kk.lod2 = m; kk.lod2Materials = mats; });
+            }
+            Debug.Log($"WildsProbe: impostors on {swapped} tree kinds");
+        }
+
+        /// <summary>A 4x sniper scope: narrow view, the tree bands four times farther and the terrain's detail to 200 m.</summary>
+        void Zoom(bool on)
+        {
+            if (on == zoomed) return;
+            zoomed = on;
+            if (on)
+            {
+                zoomFov = cam.fieldOfView;
+                cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(zoomFov * 0.5f * Mathf.Deg2Rad) / ScopePower) * Mathf.Rad2Deg;
+                zoomTerrains = Terrain.activeTerrains;
+                zoomBasemaps = new float[zoomTerrains.Length];
+                for (int i = 0; i < zoomTerrains.Length; i++) { zoomBasemaps[i] = zoomTerrains[i].basemapDistance; zoomTerrains[i].basemapDistance = ScopeBasemap; }
+            }
+            else
+            {
+                cam.fieldOfView = zoomFov;
+                for (int i = 0; i < zoomTerrains.Length; i++) zoomTerrains[i].basemapDistance = zoomBasemaps[i];
+            }
+            trees.SetZoom(on ? ScopePower : 1f);
+        }
+
+        const float ScopePower = 4f, ScopeBasemap = 200f;
+        bool zoomed, scoping;
+        float zoomFov;
+        Terrain[] zoomTerrains;
+        float[] zoomBasemaps;
+
         void Next()
         {
             for (int i = undo.Count - 1; i >= 0; i--) undo[i]();
@@ -367,6 +425,7 @@ namespace Wilds
             if (walking && input != null) { input.UiMove = new Vector2(0f, 0.7f); input.UiLook += new Vector2(10f * dt, 0f); }
             if (turning && input != null) input.UiLook += new Vector2(45f * dt, 0f);
             t += dt;
+            if (scoping) Zoom(Mathf.Repeat(t, 3f) >= 1.5f);       // opens and closes like a player: "max" shows a hitch
             if (t < settle) return;
             acc += dt; if (frames < samples.Length) samples[frames] = dt; frames++;
             if (t >= settle + window)
@@ -375,7 +434,7 @@ namespace Wilds
                 int m = Mathf.Min(frames, samples.Length);
                 Array.Sort(samples, 0, m);
                 float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
-                Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | pos {(player != null ? player.transform.position : Vector3.zero):F0} | " +
+                Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms max {(m > 0 ? samples[m - 1] * 1000f : 0f):F0} ms, {frames} frames | scale {asset.renderScale:F2} | pos {(player != null ? player.transform.position : Vector3.zero):F0} | " +
                           $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)} | animals {(wildlife != null ? wildlife.ActiveCount : 0)}/{(wildlife != null ? wildlife.VisibleCount : 0)}");
                 Next();
             }
