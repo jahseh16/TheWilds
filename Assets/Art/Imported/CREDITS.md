@@ -143,3 +143,19 @@ lista están corregidos de color (menos saturados, grises fríos / verde oliva) 
 | Derrubio y conos (`Floor_Scree`) | `CC0/Terrain/rock_ground_*` | [Poly Haven - Rock Ground](https://polyhaven.com/a/rock_ground) | Rob Tuytel | CC0 |
 | Pradera (`Floor_AlpineGrass`); normal original | `CC0/Terrain/grass004_alpino_diff.jpg` | ambientCG Grass 004 (ya registrado) | ambientCG | CC0 |
 | Cantos de orilla (`Floor_Pebbles`); normal y máscara originales | `Alpine/Pebbles/ganges_river_pebbles_gris_diff.jpg` | Poly Haven Ganges River Pebbles (ya registrado) | Amal Kumar | CC0 |
+
+## Abetos alpinos de `Island_Extension` (descargado el 2026-12-28, CC0 1.0)
+
+| Uso | Archivos | Origen | Autor/es | Licencia |
+|---|---|---|---|---|
+| Atlas de ramas, punta e impostores de los 3 abetos (ramitas recompuestas y oscurecidas con `Tools/abetos/make.py`; el trozo de corteza sale de `CC0/Trees/spruce_bark_diff.jpg`) | `Alpine/Spruce/Abeto_Atlas.png` | [Poly Haven - Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) (`twigs_diff` y `twigs_alpha` a 1K, https://polyhaven.com/license) | Rico Cilliers, Rob Tuytel | CC0 |
+
+## Suelo y pasto de `Island_Extension` (descargado el 2026-12-28, CC0 1.0)
+Generados con `Tools/suelo/make.py`. Color: AO incorporado, manchas grandes igualadas y tono oscurecido. Sin máscara: la altura
+de la pradera sale del brillo de su color, en el shader.
+
+| Uso | Archivos | Origen | Autor/es | Licencia |
+|---|---|---|---|---|
+| Pradera (`Floor_MeadowDirt`); normal original | `CC0/Terrain/forrest_ground_01_{diff,nor}.jpg` | [Poly Haven - Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | CC0 |
+| Agujas bajo los abetos (mezcladas con la máscara de bosque) | `CC0/Terrain/forrest_ground_03_diff.jpg` | [Poly Haven - Forrest Ground 03](https://polyhaven.com/a/forrest_ground_03) | Rob Tuytel | CC0 |
+| Atlas de pasto: `GrassAtlas` menos amarillo, más 4 tarjetas lejanas dibujadas desde las matas `Tuft_*` | `Alpine/Grass/AlpineGrassAtlas.png` | ambientCG Foliage 005 y 002 (ya registrados arriba) | ambientCG | CC0 |

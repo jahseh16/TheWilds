@@ -15,12 +15,16 @@ namespace Wilds.EditorTools
         const string Dir = "Assets/Art/Generated";
 
         [MenuItem("Wilds/Máscara de bosque (sombra bajo las copas)")]
-        public static void Bake()
+        public static void Bake() => Bake(null);
+
+        /// <summary>Bakes the mask of one terrain (null = every active one).</summary>
+        public static void Bake(Terrain only)
         {
             var field = Object.FindAnyObjectByType<TreeField>();
             var data = field.data;
             foreach (var terrain in Terrain.activeTerrains)
             {
+                if (only != null && terrain != only) continue;
                 Vector3 origin = terrain.transform.position, size = terrain.terrainData.size;
                 var m = new float[Res * Res];
                 float texelX = size.x / Res, texelZ = size.z / Res;
@@ -79,6 +83,9 @@ namespace Wilds.EditorTools
 
         static float CrownRadius(string kind)
         {
+            if (kind == "Abeto_Brote") return 1.2f;
+            if (kind == "Abeto_C") return 2.2f;
+            if (kind.StartsWith("Abeto")) return 3.4f;
             if (kind.StartsWith("Beech")) return 5f;
             if (kind.StartsWith("Pine")) return 4f;
             if (kind.StartsWith("Spruce")) return 3.8f;

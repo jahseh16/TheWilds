@@ -175,11 +175,12 @@ namespace Wilds
         }
 
         // same stops as the colours. A low sun barely lights flat ground, so twilight opens the exposure and the fill and lowers
-        // the contrast; with the day's grade the foreground went black.
+        // the contrast; with the day's grade the foreground went black. Deep night is really dark (as in The Forest): little exposure,
+        // little colour, and only the moon gives shape.
         static readonly Look[] DuskLook =
         {
-            new Look(2.00f, 1.05f, 0.85f, 1.15f, 0.0030f),
-            new Look(1.90f, 1.05f, 0.95f, 1.10f, 0.0030f),
+            new Look(1.80f, 1.05f, 0.60f, 1.20f, 0.0030f),
+            new Look(1.60f, 1.07f, 0.80f, 1.05f, 0.0030f),
             new Look(1.75f, 1.07f, 1.00f, 1.25f, 0.0028f),
             new Look(1.25f, 1.10f, 1.02f, 1.05f, 0.0025f),
             new Look(1.08f, 1.16f, 1.05f, 0.90f, 0.0022f),
@@ -188,8 +189,8 @@ namespace Wilds
         };
         static readonly Look[] DawnLook =
         {
-            new Look(2.00f, 1.05f, 0.85f, 1.15f, 0.0030f),
-            new Look(1.90f, 1.05f, 0.95f, 1.10f, 0.0038f),
+            new Look(1.80f, 1.05f, 0.60f, 1.20f, 0.0030f),
+            new Look(1.60f, 1.07f, 0.80f, 1.05f, 0.0038f),
             new Look(1.70f, 1.07f, 1.00f, 1.25f, 0.0050f),
             new Look(1.20f, 1.10f, 1.02f, 1.00f, 0.0055f),
             new Look(1.08f, 1.16f, 1.05f, 0.90f, 0.0038f),
@@ -209,7 +210,7 @@ namespace Wilds
 
         static readonly Color MoonLight = new Color(0.55f, 0.66f, 1.0f);
         static readonly int AmbSkyId = Shader.PropertyToID("_WildsAmbSky"), AmbEqId = Shader.PropertyToID("_WildsAmbEq"), AmbGndId = Shader.PropertyToID("_WildsAmbGnd");
-        static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog");
+        static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog"), MoonId = Shader.PropertyToID("_WildsMoon");
 
         /// <summary>The same azimuth, at least minDeg above the horizon.</summary>
         static Vector3 Raised(Vector3 dir, float minDeg)
@@ -245,6 +246,7 @@ namespace Wilds
             {
                 float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-4f, 2f, elev));
                 sun.color = env.sun; sun.intensity = env.sunInt * fade;
+                Shader.SetGlobalFloat(MoonId, 0f);
                 SetLightRotation(Quaternion.LookRotation(-Raised(sunDir, 12f)));
                 float sh = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, 2f, elev)) * Mathf.Lerp(0.6f, 1f, Mathf.InverseLerp(4f, 14f, elev));
                 sun.shadowStrength = sh;
@@ -254,7 +256,8 @@ namespace Wilds
             else
             {
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, -12f, elev));
-                sun.color = MoonLight; sun.intensity = 0.40f * k;
+                Shader.SetGlobalFloat(MoonId, 1f);      // leaves stop letting the light through (Wilds/Vegetation)
+                sun.color = MoonLight; sun.intensity = 0.26f * k;
                 SetLightRotation(Quaternion.LookRotation(-Raised(moonDir, 50f)));
                 if (sun.shadows != LightShadows.None) sun.shadows = LightShadows.None;
             }

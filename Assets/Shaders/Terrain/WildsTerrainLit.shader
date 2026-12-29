@@ -40,6 +40,7 @@ Shader "Wilds/Terrain Lit"
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
         [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
         [HideInInspector] _WildsForestMask("Forest shade mask (terrain UV)", 2D) = "black" {}
+        [HideInInspector] _WildsNeedles("Needle litter under the forest mask (_WILDS_NEEDLES)", 2D) = "grey" {}
 
         [ToggleUI] _EnableInstancedPerPixelNormal("Enable Instanced per-pixel normal", Float) = 1.0
     }
@@ -109,6 +110,7 @@ Shader "Wilds/Terrain Lit"
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local_fragment _MASKMAP
             #pragma shader_feature_local_fragment _WILDS_CLIFF
+            #pragma shader_feature_local_fragment _WILDS_NEEDLES
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
 

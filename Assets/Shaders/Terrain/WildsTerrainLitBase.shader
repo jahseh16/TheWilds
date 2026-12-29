@@ -10,6 +10,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
         [HideInInspector] _TerrainHolesTexture("Holes Map (RGB)", 2D) = "white" {}
         [HideInInspector] _WildsCliffTex("Rock scan for cliffs and macro detail (_WILDS_CLIFF)", 2D) = "grey" {}
         [HideInInspector] _WildsForestMask("Forest shade mask (terrain UV)", 2D) = "black" {}
+        [HideInInspector] _WildsNeedles("Needle litter under the forest mask (_WILDS_NEEDLES)", 2D) = "grey" {}
     }
 
     HLSLINCLUDE
@@ -79,6 +80,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
 
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local_fragment _WILDS_CLIFF
+            #pragma shader_feature_local_fragment _WILDS_NEEDLES
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
             #define TERRAIN_SPLAT_BASEPASS 1

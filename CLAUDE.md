@@ -18,3 +18,7 @@ Instaladas en `.claude/skills/` desde `gamedev-skills/awesome-gamedev-agent-skil
   - Compilar para Android (IL2CPP ARM64, APK) → `unity-build-pipeline` y `unity-build-size`.
 - Las skills **no sustituyen** la regla de investigación: se combinan con la documentación oficial de Unity y se citan como fuente.
 - Si una skill choca con una restricción del proyecto (Depth Priming forzado, hash del heightmap `038c2a0b…`, texturas CC0 reales, rendimiento en Adreno 610), **manda la restricción del proyecto** y se avisa al usuario.
+## REGLA DE ARCHIVOS DE PROGRESO (AHORRO DE CONTEXTO)
+- Mantén `PROGRESO_ISLAND_EXTENSION.md` en **máximo 40–50 líneas** (solo: estado actual, qué falta y reglas vigentes).
+- Cada vez que termines una tarea y quede commiteada, **resúmela en 1 sola línea** bajo `Hecho` y **borra** los pasos viejos o planes ya ejecutados.
+- No re-leas archivos completos que no vayas a modificar; lee solo la sección necesaria.

@@ -23,6 +23,7 @@ namespace Wilds
             public string name; public Mesh mesh; public Material material; public float radius = 40f;
             public Mesh farMesh;              // optional lighter mesh, used beyond farFrom (rocks)
             public float farFrom;
+            public float farBlend;            // metres over which both meshes cross-fade (same dither as the trees); 0 = hard switch
         }
 
         public CoverFieldData data;
@@ -34,7 +35,7 @@ namespace Wilds
         [Range(0f, 0.5f)] public float shrinkFraction = 0.15f;  // outer part where they also shrink towards their root
 
         Matrix4x4[] matrices;
-        MaterialPropertyBlock[] blocks;
+        MaterialPropertyBlock[] blocks;                   // per list: near mesh, then far mesh
         float appliedScale = -1f, appliedDither = -1f, appliedShrink = -1f;
         static readonly int LodInId = Shader.PropertyToID("_LodIn"), LodOutId = Shader.PropertyToID("_LodOut");
         static readonly int FadeStartId = Shader.PropertyToID("_FadeStart"), FadeEndId = Shader.PropertyToID("_FadeEnd");
@@ -90,12 +91,17 @@ namespace Wilds
             chunkItems = new int[tmp.Length][];
             for (int i = 0; i < tmp.Length; i++) chunkItems[i] = tmp[i].ToArray();
             lists = new List<Matrix4x4>[kinds.Length * 2];               // near mesh, then far mesh
-            blocks = new MaterialPropertyBlock[kinds.Length];
-            for (int k = 0; k < kinds.Length; k++) { lists[k] = new List<Matrix4x4>(2048); lists[kinds.Length + k] = new List<Matrix4x4>(256); blocks[k] = new MaterialPropertyBlock(); }
+            blocks = new MaterialPropertyBlock[kinds.Length * 2];
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                lists[k] = new List<Matrix4x4>(2048); lists[kinds.Length + k] = new List<Matrix4x4>(kinds[k].farBlend > 0f ? 2048 : 256);
+                blocks[k] = new MaterialPropertyBlock(); blocks[kinds.Length + k] = new MaterialPropertyBlock();
+            }
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
         float Radius(int k) => kinds[k].radius * radiusScale;
+        bool Blends(int k) => kinds[k].farMesh != null && kinds[k].farBlend > 0f;
 
         /// <summary>The fade bands of every kind, from its radius: dither over the outer ditherFraction, shrink over the outer
         /// shrinkFraction (both end exactly at the radius, where the tuft is gone - nothing is cut off while still visible).</summary>
@@ -107,11 +113,17 @@ namespace Wilds
             {
                 float r = Radius(k);
                 maxRadius = Mathf.Max(maxRadius, r);
-                var b = blocks[k];
-                b.SetVector(LodInId, Vector4.zero);
-                b.SetVector(LodOutId, ditherFraction > 0f ? new Vector4(r * (1f - ditherFraction), r, 0f, 0f) : Vector4.zero);
-                b.SetFloat(FadeStartId, shrinkFraction > 0f ? r * (1f - shrinkFraction) : 0f);
-                b.SetFloat(FadeEndId, shrinkFraction > 0f ? r : 0f);
+                // the cross-fade of the two meshes scales with the radius, so it always ends before the outer dither starts
+                var swap = Blends(k) ? new Vector4(kinds[k].farFrom * radiusScale, (kinds[k].farFrom + kinds[k].farBlend) * radiusScale, 0f, 0f) : Vector4.zero;
+                var edge = ditherFraction > 0f ? new Vector4(r * (1f - ditherFraction), r, 0f, 0f) : Vector4.zero;
+                for (int far = 0; far < 2; far++)
+                {
+                    var b = blocks[k + far * kinds.Length];
+                    b.SetVector(LodInId, far == 1 ? swap : Vector4.zero);
+                    b.SetVector(LodOutId, far == 0 && Blends(k) ? swap : edge);
+                    b.SetFloat(FadeStartId, shrinkFraction > 0f ? r * (1f - shrinkFraction) : 0f);
+                    b.SetFloat(FadeEndId, shrinkFraction > 0f ? r : 0f);
+                }
             }
         }
 
@@ -159,6 +171,13 @@ namespace Wilds
                                 p2.x * pos.x + p2.y * cy + p2.z * pos.z + p2.w < rr || p3.x * pos.x + p3.y * cy + p3.z * pos.z + p3.w < rr ||
                                 p4.x * pos.x + p4.y * cy + p4.z * pos.z + p4.w < rr || p5.x * pos.x + p5.y * cy + p5.z * pos.z + p5.w < rr) continue;
                         }
+                        if (kinds[k].farBlend > 0f && kinds[k].farMesh != null)
+                        {
+                            float from = kinds[k].farFrom * radiusScale, to = from + kinds[k].farBlend * radiusScale;
+                            if (d2 < to * to) lists[k].Add(matrices[i]);
+                            if (d2 > from * from) lists[kinds.Length + k].Add(matrices[i]);
+                            continue;
+                        }
                         bool far = kinds[k].farMesh != null && d2 > kinds[k].farFrom * kinds[k].farFrom;
                         lists[far ? kinds.Length + k : k].Add(matrices[i]);
                     }
@@ -172,7 +191,7 @@ namespace Wilds
                 int k = l % kinds.Length;
                 var mesh = l < kinds.Length ? kinds[k].mesh : kinds[k].farMesh;
                 // never a shadow caster: no shadow-pass draw for thousands of blades on the Adreno 610
-                var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, matProps = blocks[k] };
+                var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, matProps = blocks[l] };
                 for (int start = 0; start < list.Count; start += 1023)
                     Graphics.RenderMeshInstanced(rp, mesh, 0, list, Mathf.Min(1023, list.Count - start), start);
             }

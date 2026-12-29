@@ -27,15 +27,42 @@ half3 WildsFarRock(half3 albedo, float3 positionWS, half3 normalWS)
 // longer drawn (290 m). One fetch; the default texture is black (no effect).
 TEXTURE2D(_WildsForestMask); SAMPLER(sampler_WildsForestMask);
 // Green = wetness along the water (ValleyWetSoil): wet ground is darker and has a soft sheen.
-half3 WildsForest(half3 albedo, float2 uv, float3 positionWS, inout half smoothness)
+// _WILDS_NEEDLES (Island_Extension): the same mask also lays a needle litter scan under the spruces, on ground that is neither
+// steep, nor rock, nor wet. The fetch is branched: open meadow pays nothing. Its edge follows the light and dark of the scan.
+#ifdef _WILDS_NEEDLES
+TEXTURE2D(_WildsNeedles); SAMPLER(sampler_WildsNeedles);
+#define WILDS_NEEDLES_TILE 2.1      // metres
+#define WILDS_FOREST_SHADE half3(0.56h, 0.55h, 0.53h)      // neutral: brown litter must not turn green
+#else
+#define WILDS_FOREST_SHADE half3(0.50h, 0.58h, 0.48h)
+#endif
+half3 WildsForest(half3 albedo, float2 uv, float3 positionWS, half ny, half rock, inout half smoothness)
 {
     half2 mask = SAMPLE_TEXTURE2D(_WildsForestMask, sampler_WildsForestMask, uv).rg;
     half m = mask.r, wet = mask.g;
     albedo *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.73h, 0.74h, 0.76h), wet);
     smoothness = lerp(smoothness, max(smoothness, 0.36h), wet);
-    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), half3(0.50h, 0.58h, 0.48h), m);
+#ifdef _WILDS_NEEDLES
+    float2 nuv = positionWS.xz / WILDS_NEEDLES_TILE, ndx = ddx(nuv), ndy = ddy(nuv);
+    half open = saturate((ny - 0.62h) * 6.0h) * (1.0h - rock) * (1.0h - wet) * (half)saturate((96.0 - positionWS.y) * 0.1);   // below the snow
+    UNITY_BRANCH if (m * open > 0.02h)
+    {
+        half3 litter = SAMPLE_TEXTURE2D_GRAD(_WildsNeedles, sampler_WildsNeedles, nuv, ndx, ndy).rgb;
+        half k = smoothstep(0.14h, 0.42h, m + (dot(litter, half3(0.21h, 0.72h, 0.07h)) - 0.055h) * 1.2h) * open;
+        albedo = lerp(albedo, litter, k);
+        smoothness = lerp(smoothness, 0.10h, k);
+    }
+#endif
+    albedo *= lerp(half3(1.0h, 1.0h, 1.0h), WILDS_FOREST_SHADE, m);
     half far = (half)smoothstep(140.0, 300.0, distance(positionWS, GetCameraPositionWS()));
     return lerp(albedo, half3(0.030h, 0.058h, 0.030h), m * far * 0.8h);
+}
+
+// splat weights do not exist beyond basemapDistance: there, grey ground on a slope is rock
+half WildsRockFromBasemap(half3 albedo)
+{
+    half hi = max(albedo.r, max(albedo.g, albedo.b)), lo = min(albedo.r, min(albedo.g, albedo.b));
+    return 1.0h - smoothstep(0.20h, 0.38h, (hi - lo) / max(hi, 0.001h));
 }
 
 #ifdef _WILDS_CLIFF
@@ -45,7 +72,16 @@ half3 WildsForest(half3 albedo, float2 uv, float3 positionWS, inout half smoothn
 //   Those fetches are branched: flat ground pays nothing for them.
 // - Ground: low-frequency patches (drier/greener grass, lighter/darker gravel), ALU only.
 // - Snow by height and slope on top of everything, no fifth terrain layer.
+// The near pass reads the scan through layer 2 (the same texture on both islands, checked by AlpineGround): GLES3 GPUs like the
+// Adreno 610 take 16 textures per pixel shader and a texture of its own made 17.
+#if defined(TERRAIN_SPLAT_BASEPASS) || defined(TERRAIN_SPLAT_ADDPASS)
 TEXTURE2D(_WildsCliffTex); SAMPLER(sampler_WildsCliffTex);
+#define WILDS_ROCK_TEX _WildsCliffTex
+#define WILDS_ROCK_SAMPLER sampler_WildsCliffTex
+#else
+#define WILDS_ROCK_TEX _Splat2
+#define WILDS_ROCK_SAMPLER sampler_Splat0
+#endif
 #define WILDS_ROCK_MEAN 0.17h       // linear luminance of the rock scan
 #define WILDS_SNOW_START 98.0       // world height (m) where the first patches appear
 #define WILDS_SNOW_FULL 134.0
@@ -54,14 +90,7 @@ half WildsLuma(half3 c) { return dot(c, half3(0.21h, 0.72h, 0.07h)); }
 
 half3 WildsRockAt(float2 uv, float2 dx, float2 dy)
 {
-    return SAMPLE_TEXTURE2D_GRAD(_WildsCliffTex, sampler_WildsCliffTex, uv, dx, dy).rgb;
-}
-
-// splat weights do not exist beyond basemapDistance: there, grey ground on a slope is rock
-half WildsRockFromBasemap(half3 albedo)
-{
-    half hi = max(albedo.r, max(albedo.g, albedo.b)), lo = min(albedo.r, min(albedo.g, albedo.b));
-    return 1.0h - smoothstep(0.20h, 0.38h, (hi - lo) / max(hi, 0.001h));
+    return SAMPLE_TEXTURE2D_GRAD(WILDS_ROCK_TEX, WILDS_ROCK_SAMPLER, uv, dx, dy).rgb;
 }
 
 float WildsStrata(float3 p)
@@ -503,7 +532,12 @@ void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN, half4 ctl)
 
 #ifdef _MASKMAP
     masks[0] = lerp(masks[0], SAMPLE_TEXTURE2D(_Mask0, sampler_Mask0, IN.uvSplat01.xy), hasMask.x);
+#ifdef _WILDS_NEEDLES
+    // the needle litter takes the texture slot of this mask (16 at most on GLES3): the relief of layer 1 is its own brightness
+    masks[1] = half4(0.0h, 1.0h, saturate(dot(SAMPLE_TEXTURE2D(_Splat1, sampler_Splat0, IN.uvSplat01.zw).rgb, half3(0.21h, 0.72h, 0.07h)) * 5.0h), 0.0h);
+#else
     masks[1] = lerp(masks[1], SAMPLE_TEXTURE2D(_Mask1, sampler_Mask0, IN.uvSplat01.zw), hasMask.y);
+#endif
     masks[2] = lerp(masks[2], SAMPLE_TEXTURE2D(_Mask2, sampler_Mask0, IN.uvSplat23.xy), hasMask.z);
     masks[3] = lerp(masks[3], SAMPLE_TEXTURE2D(_Mask3, sampler_Mask0, IN.uvSplat23.zw), hasMask.w);
 #endif
@@ -543,6 +577,7 @@ void SplatmapFragment(
     half metallic = SAMPLE_TEXTURE2D(_MetallicTex, sampler_MetallicTex, IN.uvMainAndLM.xy).r;
     half alpha = 1;
     half occlusion = 1;
+    half rock = WildsRockFromBasemap(albedo);
 #else
 
     half4 hasMask = half4(_LayerHasMask0, _LayerHasMask1, _LayerHasMask2, _LayerHasMask3);
@@ -580,6 +615,7 @@ void SplatmapFragment(
     half4 maskOcclusion = half4(masks[0].g, masks[1].g, masks[2].g, masks[3].g);
     defaultOcclusion = lerp(defaultOcclusion, maskOcclusion, hasMask);
     half occlusion = dot(splatControl, defaultOcclusion);
+    half rock = splatControl.b;      // layer 2 = rock on both islands
 #endif
 
     InputData inputData;
@@ -627,16 +663,12 @@ void SplatmapFragment(
 #else
 
 #ifdef _WILDS_CLIFF
-#ifdef TERRAIN_SPLAT_BASEPASS
-    albedo = WildsAlpine(albedo, inputData.positionWS, inputData.normalWS, WildsRockFromBasemap(albedo));
-#else
-    albedo = WildsAlpine(albedo, inputData.positionWS, inputData.normalWS, splatControl.b);    // layer 2 = rock on both islands
-#endif
+    albedo = WildsAlpine(albedo, inputData.positionWS, inputData.normalWS, rock);
 #elif defined(TERRAIN_SPLAT_BASEPASS)
     albedo = WildsFarRock(albedo, inputData.positionWS, inputData.normalWS);
 #endif
 #ifndef TERRAIN_SPLAT_ADDPASS
-    albedo = WildsForest(albedo, IN.uvMainAndLM.xy, inputData.positionWS, smoothness);
+    albedo = WildsForest(albedo, IN.uvMainAndLM.xy, inputData.positionWS, inputData.normalWS.y, rock, smoothness);
 #endif
     // The Wilds lighting instead of URP's PBR (measured -6 ms on an Adreno 610, the same matte forest floor)
     half4 color = half4(WildsTerrainLighting(inputData, albedo, smoothness, occlusion), alpha);

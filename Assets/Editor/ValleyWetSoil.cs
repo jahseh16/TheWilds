@@ -19,7 +19,7 @@ namespace Wilds.EditorTools
         const string SoilPath = "Assets/Art/Generated/Floor/Floor_WetGravel.terrainlayer";
         static float[,,] original;      // weights before the first paint of this editor session, to try other values
 
-        class Water
+        internal class Water
         {
             public int w, h; public float texel; public Vector3 origin;
             public float[] dist, level;                 // metres to visible water (0 inside), height of that water
@@ -27,7 +27,7 @@ namespace Wilds.EditorTools
                 Mathf.Clamp((int)((z - origin.z) / texel), 0, h - 1) * w + Mathf.Clamp((int)((x - origin.x) / texel), 0, w - 1);
         }
 
-        static Water ReadWater(Terrain t, int res)
+        internal static Water ReadWater(Terrain t, int res)
         {
             var root = GameObject.Find(WaterRoot);
             if (root == null) return null;
@@ -72,8 +72,8 @@ namespace Wilds.EditorTools
             return g;
         }
 
-        static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
-        static float Noise(float x, float z, float scale, float seed) => Mathf.Clamp01(Mathf.PerlinNoise(x / scale + seed, z / scale + seed * 1.7f));
+        internal static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
+        internal static float Noise(float x, float z, float scale, float seed) => Mathf.Clamp01(Mathf.PerlinNoise(x / scale + seed, z / scale + seed * 1.7f));
 
         /// <summary>Wetness 0..255 per mask texel, or null for a terrain without river (Island).</summary>
         public static byte[] Wetness(Terrain t, int res)

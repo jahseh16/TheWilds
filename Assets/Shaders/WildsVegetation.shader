@@ -28,6 +28,9 @@ Shader "Wilds/Vegetation"
         _TintDark("Tint variation: dark/cool end", Color) = (0.80, 0.90, 0.78, 1)
         _TintLight("Tint variation: light/warm end", Color) = (1.12, 1.08, 0.80, 1)
         _GrassWiden("Solid grass: blade widening per metre", Float) = 0
+        [Toggle(_WILDS_SHADE_MASK)] _UseShadeMask("Darken under the trees (forest mask of the terrain)", Float) = 0
+        [NoScaleOffset] _ShadeMask("Forest mask (R)", 2D) = "black" {}
+        _ShadeRect("Forest mask area (x0, z0, 1 / size x, 1 / size z)", Vector) = (0, 0, 0, 0)
         [Toggle(_RECEIVE_SHADOWS_OFF)] _NoReceive("Do not receive shadows (bark, wood and leaves stay evenly lit; shadows fall only on the ground)", Float) = 0
     }
     SubShader
@@ -39,6 +42,8 @@ Shader "Wilds/Vegetation"
         #include "WildsGrade.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_BumpMap);
+        TEXTURE2D(_ShadeMask); SAMPLER(sampler_ShadeMask);
+        half _WildsMoon;                // TimeOfDay: 1 while the light is the moon (0 = sun, and wherever nobody sets it)
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
@@ -61,6 +66,7 @@ Shader "Wilds/Vegetation"
             float _GrassWiden;
             half _SunScale;
             half _Wrap;
+            float4 _ShadeRect;
         CBUFFER_END
 
         // ground cover shrinks towards its root before it reaches the end of its draw radius: no popping
@@ -135,6 +141,7 @@ Shader "Wilds/Vegetation"
             #pragma multi_compile _ WILDS_DEPTH_PRIMED
             #pragma shader_feature_local _WILDS_SOLID
             #pragma shader_feature_local_fragment _RECEIVE_SHADOWS_OFF
+            #pragma shader_feature_local_vertex _WILDS_SHADE_MASK
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes
@@ -173,6 +180,11 @@ Shader "Wilds/Vegetation"
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.aoFog = half4(lerp(1.0h, i.color.r, _AOStrength), ComputeFogFactor(o.positionCS.z) * WildsAltitudeFog(ws.y), i.color.g, WildsHeightFog(ws));
+            #if defined(_WILDS_SHADE_MASK)
+                // the ground is darkened by the same mask (WildsForest in the terrain shader): without it the grass glowed under the
+                // spruces. Read once per vertex, at the root: the whole plant gets one value.
+                o.aoFog.x *= 1.0h - 0.5h * SAMPLE_TEXTURE2D_LOD(_ShadeMask, sampler_ShadeMask, (origin.xz - _ShadeRect.xy) * _ShadeRect.zw, 0).r;
+            #endif
             #if defined(_NORMALMAP)
                 o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w * GetOddNegativeScale());
             #endif
@@ -205,7 +217,7 @@ Shader "Wilds/Vegetation"
                 half ao = i.aoFog.x;
                 half3 light = l.color * (ndl * l.shadowAttenuation * _SunScale) + WildsAmbient(n) * 0.9h;
                 half3 col = tex.rgb * light * ao;
-                if (_TransStrength > 0.001h)
+                if (_TransStrength > 0.001h && _WildsMoon < 0.5h)      // moonlight is too weak to shine through a leaf
                 {
                     // light through the leaf: strongest when the sun is behind it as seen from the camera (ref: backlit canopy)
                     half3 toCam = normalize(GetCameraPositionWS() - i.positionWS);

@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: e6e5b5c76a1ed49f1a2a797a75488d94, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _WILDS_SHADE_MASK
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -31,6 +32,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _ShadeMask:
+        m_Texture: {fileID: 2800000, guid: edee12f5ac1ad07edab758232d7264aa, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _AOStrength: 1
@@ -42,15 +47,19 @@ Material:
     - _FlipBackNormals: 0
     - _GrassWiden: 0
     - _NoReceive: 0
+    - _SunScale: 1
     - _TintVar: 0
     - _TransPower: 3
-    - _TransStrength: 0.7
+    - _TransStrength: 0.5
     - _UseNormalMap: 0
+    - _UseShadeMask: 1
     - _Wind: 0.07
+    - _Wrap: 0.4
     m_Colors:
-    - _BaseColor: {r: 0.8, g: 0.86, b: 0.72, a: 1}
+    - _BaseColor: {r: 0.74, g: 0.8, b: 0.62, a: 1}
     - _LodIn: {r: 0, g: 0, b: 0, a: 0}
     - _LodOut: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeRect: {r: -700, g: 0, b: 0.0014285714, a: 0.0014285714}
     - _TintDark: {r: 0.8, g: 0.9, b: 0.78, a: 1}
     - _TintLight: {r: 1.12, g: 1.08, b: 0.8, a: 1}
     - _TransColor: {r: 0.78, g: 0.95, b: 0.34999996, a: 1}
