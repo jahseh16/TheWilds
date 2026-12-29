@@ -46783,7 +46783,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.DynamicResolution
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   minFps: 30
-  minScale: 0.64
+  minScale: 0.5
   maxScale: 1
   step: 0.05
   raiseHeadroom: 0.8

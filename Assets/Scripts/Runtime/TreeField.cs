@@ -74,6 +74,7 @@ namespace Wilds
         public int sliceFrames = 4;                   // the LOD classification of every chunk is refreshed every N frames
         public bool mediumShadows = true;             // trees within the shadow distance cast LOD1-mesh shadows
         public bool drawNear = true, drawMedium = true, drawFar = true;   // measurement switches (PerfProbe)
+        public bool farImpostors = true;              // far band as 2-triangle impostors where one is baked (-2.5 ms on the Redmi 15)
         public float shadowMargin = 4f;               // casters start this far beyond the shadow distance ...
         public float shadowHysteresis = 6f;           // ... and stop this much farther still (never inside the shadow range)
         public bool terrainOcclusion = true;          // chunks behind hills (terrain line of sight) are not drawn
@@ -100,6 +101,30 @@ namespace Wilds
         }
 
         class Proxy { public GameObject go; public ResourceNode node; public int kind; }
+
+        Mesh[] crownMeshes;                           // each kind's own far mesh, kept while its impostor is in use
+        Material[][] crownMaterials;
+
+        /// <summary>Draws the far band from the impostors in Resources/Impostors (Wilds/Impostores bakes them) or from the
+        /// kinds' own crown meshes. A kind without an impostor keeps its mesh.</summary>
+        public void SetFarImpostors(bool on)
+        {
+            if (crownMeshes == null)
+            {
+                crownMeshes = new Mesh[kinds.Length]; crownMaterials = new Material[kinds.Length][];
+                for (int k = 0; k < kinds.Length; k++) { crownMeshes[k] = kinds[k].lod2; crownMaterials[k] = kinds[k].lod2Materials; }
+            }
+            farImpostors = on;
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                if (crownMeshes[k] == null) continue;
+                var mesh = on ? Resources.Load<Mesh>("Impostors/Imp_" + kinds[k].name) : null;
+                var mat = on ? Resources.Load<Material>("Impostors/ImpMat_" + kinds[k].name) : null;
+                bool swap = mesh != null && mat != null;      // the spruces of Island_Extension are 24 triangles already
+                kinds[k].lod2 = swap ? mesh : crownMeshes[k];
+                kinds[k].lod2Materials = swap ? new[] { mat } : crownMaterials[k];
+            }
+        }
 
         Matrix4x4[] matrices;
         bool[] felled, casting;
@@ -216,6 +241,7 @@ namespace Wilds
                 var tb = TreeBounds(i, 0.5f);
                 spheres[i] = new Vector4(tb.center.x, tb.center.y, tb.center.z, tb.extents.magnitude);
             }
+            if (farImpostors) SetFarImpostors(true);       // after the bounds: culling keeps the crown meshes' size
             CacheTerrain();
             for (int i = 0; i < n; i++)
             {

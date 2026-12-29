@@ -14,7 +14,7 @@ namespace Wilds
     /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
     /// longer. Comparisons: "nomask" (terrain without mask reads), "flat0+basemap150" (the terrain before C+A, which is the
-    /// default now), "imp" (Island's far trees as impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
+    /// default now), "imp0" (Island's far trees without impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
     /// see "max" for a hitch), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" / "basemap0" (both islands), "debris0" (logs and stumps). Places (stay for the
     /// next steps): "at=x_z_yaw_pitch", "home" (the spawn point). Nothing changes for players.
@@ -95,7 +95,12 @@ namespace Wilds
                 bool was = Shader.IsKeywordEnabled(HighQuality.FlatGroundKeyword);
                 SetFlat(tok == "flat"); undo.Add(() => SetFlat(was)); return;
             }
-            if (tok == "imp") { Impostors(); return; }
+            if (tok == "imp" || tok == "imp0")
+            {
+                // "imp" is the default; "imp0" draws the far trees with their crown meshes again
+                bool was = trees.farImpostors;
+                trees.SetFarImpostors(tok == "imp"); undo.Add(() => trees.SetFarImpostors(was)); return;
+            }
             if (tok == "zoom4") { Zoom(true); undo.Add(() => Zoom(false)); return; }
             if (tok == "scope") { scoping = true; undo.Add(() => { scoping = false; Zoom(false); }); return; }
             if (tok == "leaves0") { RemoveLeaves(); return; }
@@ -363,24 +368,7 @@ namespace Wilds
             if (on) Shader.EnableKeyword(HighQuality.FlatGroundKeyword); else Shader.DisableKeyword(HighQuality.FlatGroundKeyword);
         }
 
-        /// <summary>The far band of the island's trees as 2-triangle impostors (Wilds/Impostores bakes them into Resources).</summary>
-        void Impostors()
-        {
-            int swapped = 0;
-            foreach (var k in trees.kinds)
-            {
-                if (k.lod2 == null) continue;
-                var mesh = Resources.Load<Mesh>("Impostors/Imp_" + k.name);
-                var mat = Resources.Load<Material>("Impostors/ImpMat_" + k.name);
-                if (mesh == null || mat == null) continue;          // the spruces of Island_Extension are 24 triangles already
-                var kk = k; var m = k.lod2; var mats = k.lod2Materials;
-                kk.lod2 = mesh; kk.lod2Materials = new[] { mat }; swapped++;
-                undo.Add(() => { kk.lod2 = m; kk.lod2Materials = mats; });
-            }
-            Debug.Log($"WildsProbe: impostors on {swapped} tree kinds");
-        }
-
-        /// <summary>A 4x sniper scope: narrow view, the tree bands four times farther and the terrain's detail to 200 m.</summary>
+        /// <summary>A 4x sniper scope: narrow view, the tree bands four times farther and the terrain's detail to 100 m.</summary>
         void Zoom(bool on)
         {
             if (on == zoomed) return;
@@ -401,7 +389,7 @@ namespace Wilds
             trees.SetZoom(on ? ScopePower : 1f);
         }
 
-        const float ScopePower = 4f, ScopeBasemap = 200f;
+        const float ScopePower = 4f, ScopeBasemap = 100f;
         bool zoomed, scoping;
         float zoomFov;
         Terrain[] zoomTerrains;

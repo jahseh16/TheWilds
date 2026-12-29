@@ -15,9 +15,10 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Rendimiento 5.2:** `C+A` por defecto (`HighQuality.cs`, −2 a −16 ms); probe con `imp`, `zoom4`, `scope`, `flat0+basemap150`. Impostores horneados en `Assets/Resources/Impostors` (*Wilds → Impostores de los árboles lejanos*). La licencia local de Unity vence cada ~30 días: `unity auth login`.
 
 ## Falta
-- **Medir Build 1 en el Redmi:** `imp` (impostores), `zoom4`/`scope` (ver `max` por tirones) y `rs0.5`; luego aislar los ~24 ms que no bajan con la resolución (`empty`, `ui0`, `sky0`).
+- **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), piso de resolución 0.5, `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
+- Referencia Build 1 (0.5): inicio 39,3 ms; árboles ~8, terreno ~3,7, troncos/tocones ~3,4, UI ~3, pasto ~1,8. Si inicio no llega a 30 FPS: troncos y tocones.
 - Mira real sin hacer: árboles no se dibujan tras 290 m, animales tras 105 m, colisión de árbol solo a 12 m.
-- Sin aprobar: LOD de troncos y tocones, resolución dinámica (baja y casi no vuelve a subir), agua.
+- Sin aprobar: LOD de troncos y tocones, que la resolución dinámica vuelva a subir, agua.
 - Escucha y noche en el móvil; créditos CC BY (`Assets/Art/Imported/CREDITS.md`) en el juego antes de publicar; menú de volumen.
 
 ## Coordenadas de cámara (Play, fov 62)

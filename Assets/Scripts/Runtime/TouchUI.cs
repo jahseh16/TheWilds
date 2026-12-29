@@ -142,7 +142,9 @@ namespace Wilds
             var root = (RectTransform)cgo.transform;
 
             // look area: right 60% of the screen, below every button
-            var look = Panel(root, "LookArea", new Vector2(0.4f, 0), new Vector2(1, 1), new Color(0, 0, 0, 0.02f));
+            // fully transparent and culled: it takes touches without being blended over 60% of the screen every frame
+            var look = Panel(root, "LookArea", new Vector2(0.4f, 0), new Vector2(1, 1), Color.clear);
+            look.GetComponent<CanvasRenderer>().cullTransparentMesh = true;
             look.gameObject.AddComponent<LookArea>().input = input;
 
             // joystick: bottom-left. The pivot is the centre: VirtualJoystick measures the finger from it
