@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Trout
+  m_Shader: {fileID: 4800000, guid: 3798e7be50098082097d4603c88b3b14, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 6979b0a8c954106e0b269ed7ece0cceb, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Flap: 0
+    - _HalfLength: 0.21000001
+    - _HalfSpan: 0.035775997
+    - _Murk: 2.3
+    - _Sway: 0.1
+    - _Vertical: 0
+    - _Waves: 0.85
+    m_Colors:
+    - _BaseColor: {r: 0.5, g: 0.52, b: 0.42, a: 1}
+    - _WaterColor: {r: 0.2, g: 0.19, b: 0.12, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

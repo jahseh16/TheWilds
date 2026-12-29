@@ -159,3 +159,50 @@ de la pradera sale del brillo de su color, en el shader.
 | Pradera (`Floor_MeadowDirt`); normal original | `CC0/Terrain/forrest_ground_01_{diff,nor}.jpg` | [Poly Haven - Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Rob Tuytel | CC0 |
 | Agujas bajo los abetos (mezcladas con la máscara de bosque) | `CC0/Terrain/forrest_ground_03_diff.jpg` | [Poly Haven - Forrest Ground 03](https://polyhaven.com/a/forrest_ground_03) | Rob Tuytel | CC0 |
 | Atlas de pasto: `GrassAtlas` menos amarillo, más 4 tarjetas lejanas dibujadas desde las matas `Tuft_*` | `Alpine/Grass/AlpineGrassAtlas.png` | ambientCG Foliage 005 y 002 (ya registrados arriba) | ambientCG | CC0 |
+
+## Peces y fauna marina (descargado el 2026-12-29) - ATRIBUCIÓN OBLIGATORIA
+
+Carpeta `Assets/Art/Imported/SeaLife/`. Reducidos con Blender (`Tools/sea_models.py`): una malla por especie, sin esqueleto.
+
+- **Trucha** (`Trout.fbx`, `Trout.png`): "Rainbow Trout" by WeaponGuy, https://opengameart.org/content/rainbow-trout, **CC BY 3.0**
+  (https://creativecommons.org/licenses/by/3.0/). Cambios: 796 a 480 triángulos, textura recortada a 512x192.
+- **Tiburón, delfín, ballena, mantarraya y tortuga** (`Shark`, `Dolphin`, `Whale`, `Manta`, `Turtle`): "Sea Life" by vinish.dev
+  (https://vinish.dev/free-3d-models/sea-life/), **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/).
+  Cambios: piezas unidas, reducidas a 1.200-1.800 triángulos, colores oscurecidos y pasados a los vértices.
+
+## Sonido (`Assets/Audio/Island2/`) - todo CC0 1.0
+
+Preparado con `Tools/audio_prepare.sh` (mono, 32 kHz, bucles con fundido en la unión). Los de Freesound salen de la escucha previa pública.
+
+| Archivo | Autor y título | Fuente |
+|---|---|---|
+| `AMBIENTE/cascada_loop` | Nox_Sound - Waterfall Ribeira dos Caldeirões | https://freesound.org/people/Nox_Sound/sounds/829633/ |
+| `AMBIENTE/pajaro_01`..`05` | pauliuw - Forest bird sounds (1, 3, 5, 7, 9) | https://opengameart.org/content/forest-bird-sounds |
+| `AMBIENTE/fogata_loop` | PagDev - Fireplace sound loop | https://opengameart.org/content/fireplace-sound-loop |
+| `ANIMALES/conejo_hierba` | Montacue - The Rustle of a Bush | https://freesound.org/people/Montacue/sounds/178615/ |
+| `JUGADOR/chapuzon` | Peludo - Water splash and sand footsteps | https://opengameart.org/content/water-splash-and-sand-footsteps |
+| `JUGADOR/jugador_dano_01` | elynch0901 - Male Grunting In Pain | https://freesound.org/people/elynch0901/sounds/464486/ |
+| `JUGADOR/jugador_dano_02` | MrFossy - Voice_AdultMale_PainGrunts_09 | https://freesound.org/people/MrFossy/sounds/547209/ |
+| `LEJANOS/lejano_criatura` | qubodup - Wildlife Creature Warning Howl | https://freesound.org/people/qubodup/sounds/743078/ |
+| `LEJANOS/lejano_lamento` | joelu2001 - Distant Sinister Moan | https://freesound.org/people/joelu2001/sounds/360593/ |
+| `LEJANOS/lejano_rama` | kyles - branch break snap crunch nice | https://freesound.org/people/kyles/sounds/452109/ |
+| `LEJANOS/lejano_colimbo` | pschrandt - loon | https://freesound.org/people/pschrandt/sounds/428077/ |
+
+Los anteriores a esos (pasos, viento, río, mar, búho, ciervo, lobo, zorro, golpe de tronco) son CC0 de Kenney, OpenGameArt y Freesound.
+
+Cortados de los **WAV originales** con `Tools/audio_originals.py` (mono, 32 kHz). Colección de Craig Smith, USC Cinema y Sunset Editorial
+en archive.org, **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/):
+
+| Archivo | Grabación | Fuente |
+|---|---|---|
+| `TALA_Y_MADERA/hacha_grueso_*` | Red_Library_Tools (R15-11 Axe Thuds) | https://archive.org/details/Red_Library_Tools |
+| `TALA_Y_MADERA/hacha_joven_*` | SSE_Library_WOOD (Two people chopping a tree with axes) | https://archive.org/details/SSE_Library_WOOD |
+| `TALA_Y_MADERA/crujido_*` | Red_Library_Foley_Props_4 (R27-08 Snap and Break Large Stick or Limb) | https://archive.org/details/Red_Library_Foley_Props_4 |
+| `TALA_Y_MADERA/crujido_joven_02` | Red_Library_Foley_Props_5 (R27-14 Break Sticks and Twigs) | https://archive.org/details/Red_Library_Foley_Props_5 |
+| `TALA_Y_MADERA/crujido_*`, `caida_*` | Red_Library_Nature_Rain (R22-33, R22-44 Tree Falls and Hits Ground) | https://archive.org/details/Red_Library_Nature_Rain |
+| `TALA_Y_MADERA/crujido_*`, `caida_*` | GOLD_TAPE_26_Crashes (G26-24 Tree Crashes) | https://archive.org/details/GOLD_TAPE_26_Crashes |
+| `JUGADOR/recoger_madera_*`, `AMBIENTE/rama_cruje_*`, `VEGETACION/roce_pasto_*` | Red_Library_Foley_Props_2 (R22-29 Wood Sticks, R22-34 Light Wood Creaks, R18-06 Straw or Brush) | https://archive.org/details/Red_Library_Foley_Props_2 |
+| `JUGADOR/recoger_hojas_*`, `VEGETACION/roce_arbusto_*` | Red_Library_Foley_Props_3 (R22-38 Crush Leaves and Twigs) | https://archive.org/details/Red_Library_Foley_Props_3 |
+| `AMBIENTE/rafaga_ramas_*` | GOLD_TAPE_55_56_Weather-Wind (G55-03 Wind in Trees) | https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind |
+| `AMBIENTE/grillo_*` | Red_Library_Animals_Misc (R01-48, R28-15, R28-16, R28-17) | https://archive.org/details/Red_Library_Animals_Misc |
+| `AMBIENTE/pajaro_06`..`13` | Red_Library_Animals_Birds (R30-35, R30-38, R01-32, R30-33, R04-34) | https://archive.org/details/Red_Library_Animals_Birds |

@@ -53,21 +53,21 @@ namespace Wilds.EditorTools
             public string idle, eat, walk, run, attack;     // clip (take) names
             public float walkSpeed, runSpeed;
             public bool day, night, predator;
-            public int max; public float weight, length;
+            public int max; public float length, flee;
         }
 
         static readonly AnimalDef[] Animals =
         {
             new AnimalDef { file = "Deer.fbx", name = "Deer", height = 1.45f, idle = "Idle", eat = "Eating", walk = "Walk", run = "Gallop", attack = "Attack_Kick",
-                            walkSpeed = 1.3f, runSpeed = 8.5f, day = true, max = 1, weight = 1.2f, length = 1.6f },
+                            walkSpeed = 1.3f, runSpeed = 8.5f, day = true, max = 4, length = 1.6f, flee = 16f },
             new AnimalDef { file = "Stag.fbx", name = "Stag", height = 2.0f, idle = "Idle", eat = "Eating", walk = "Walk", run = "Gallop", attack = "Attack_Headbutt",
-                            walkSpeed = 1.3f, runSpeed = 8.5f, day = true, max = 1, weight = 0.8f, length = 1.8f },
+                            walkSpeed = 1.3f, runSpeed = 8.5f, day = true, max = 1, length = 1.8f, flee = 16f },
             new AnimalDef { file = "Fox.fbx", name = "Fox", height = 0.55f, idle = "Idle", eat = "Eating", walk = "Walk", run = "Gallop", attack = "Attack",
-                            walkSpeed = 1.1f, runSpeed = 6.5f, day = true, night = true, max = 1, weight = 1f, length = 0.9f },
+                            walkSpeed = 1.1f, runSpeed = 6.5f, day = true, night = true, max = 2, length = 0.9f, flee = 14f },
             new AnimalDef { file = "Wolf.fbx", name = "Wolf", height = 0.9f, idle = "Idle", eat = "Eating", walk = "Walk", run = "Gallop", attack = "Attack",
-                            walkSpeed = 1.4f, runSpeed = 7.5f, night = true, predator = true, max = 2, weight = 1.5f, length = 1.3f },
+                            walkSpeed = 1.4f, runSpeed = 7.5f, night = true, predator = true, max = 3, length = 1.3f, flee = 12f },
             new AnimalDef { file = "rabbit.fbx", name = "Rabbit", height = 0.32f, idle = "Basic", eat = "Sitting.000", walk = "Running", run = "Running", attack = "Guard",
-                            walkSpeed = 1.2f, runSpeed = 4.5f, day = true, night = true, max = 2, weight = 1.5f, length = 0.4f, texture = "Textures/rabbit-skinn.png" },
+                            walkSpeed = 1.2f, runSpeed = 4.5f, day = true, night = true, max = 3, length = 0.4f, flee = 7f, texture = "Textures/rabbit-skinn.png" },
         };
 
         [MenuItem("Wilds/Phase 4 - Survivor and wildlife (keeps heightmap)")]
@@ -426,7 +426,10 @@ namespace Wilds.EditorTools
             var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             model.name = "Model";
-            model.transform.SetParent(root.transform, false);
+            // the models look towards -Z and WildlifeField moves the root towards +Z: the half turn is on a node of its own,
+            // because the Animator is on the model and its clips may write the model's own transform
+            var visual = new GameObject(VisualNode); visual.transform.SetParent(root.transform, false); visual.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            model.transform.SetParent(visual.transform, false);
             SkinnedMeshRenderer body = null;
             foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 if (r.sharedMesh != null && r.sharedMesh.name == mainName && body == null) body = r; else Object.DestroyImmediate(r.gameObject);
@@ -571,6 +574,16 @@ namespace Wilds.EditorTools
 
         // ================================================================== scene
 
+        public const string VisualNode = "Visual";
+
+        /// <summary>The species of WildlifeField with the prefabs built here.</summary>
+        public static Wilds.WildlifeField.Species[] SpeciesTable() => Animals.Select(d => new Wilds.WildlifeField.Species
+        {
+            name = d.name, prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/Animal_" + d.name + ".prefab"),
+            walkSpeed = d.walkSpeed, runSpeed = d.runSpeed, walkClipSpeed = d.walkSpeed, runClipSpeed = d.runSpeed,
+            day = d.day, night = d.night, predator = d.predator, maxAlive = d.max, bodyLength = d.length, fleeDistance = d.flee,
+        }).ToArray();
+
         public static void PlaceInScene()
         {
             var scene = EditorSceneManager.GetActiveScene();
@@ -592,12 +605,7 @@ namespace Wilds.EditorTools
 
             var wf = Object.FindFirstObjectByType<Wilds.WildlifeField>();
             if (wf == null) wf = new GameObject("Wildlife").AddComponent<Wilds.WildlifeField>();
-            wf.species = Animals.Select(d => new Wilds.WildlifeField.Species
-            {
-                name = d.name, prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/Animal_" + d.name + ".prefab"),
-                walkSpeed = d.walkSpeed, runSpeed = d.runSpeed, walkClipSpeed = d.walkSpeed, runClipSpeed = d.runSpeed,
-                day = d.day, night = d.night, predator = d.predator, maxAlive = d.max, weight = d.weight, bodyLength = d.length,
-            }).ToArray();
+            wf.species = SpeciesTable();
             wf.player = pc.transform;
             wf.viewCamera = Camera.main;
             wf.trees = Object.FindFirstObjectByType<Wilds.TreeField>();

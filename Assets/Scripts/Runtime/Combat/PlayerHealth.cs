@@ -21,6 +21,8 @@ namespace Wilds
 
         public int Current => hp.Value;
         public bool Alive => hp.Value > 0;
+        /// <summary>This device's survivor lost life (GameAudio plays it).</summary>
+        public static event System.Action LocalHurt;
 
         RectTransform fill;
         Image flash;
@@ -73,6 +75,7 @@ namespace Wilds
         void OnHpChanged(int previous, int current)
         {
             if (!IsOwner) return;
+            if (current < previous) LocalHurt?.Invoke();
             var av = GetComponent<AvatarAnimator>();
             if (current < previous && current > 0) { flashAlpha = 0.45f; if (av != null) av.Hit(); }
             else if (current <= 0)

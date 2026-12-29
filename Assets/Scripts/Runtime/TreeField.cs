@@ -6,6 +6,8 @@ using UnityEngine.Rendering.Universal;
 
 namespace Wilds
 {
+    public enum TreeSound { Hit, Crack, Landed }
+
     /// <summary>
     /// Distance bands (metres from the camera to the tree's root). Each LOD change is an OVERLAPPING dither in the
     /// Wilds/Vegetation shader: the next LOD fades in over the first half of the band while the current one is still whole,
@@ -119,11 +121,17 @@ namespace Wilds
         public int NearShadowsOn => 0;                // kept for the probe log: near objects no longer render
         public int ProxyCount => proxies.Count;
         public int FelledCount { get; private set; }
+        /// <summary>A trunk was hit, gives way or reached the ground (GameAudio plays it).</summary>
+        public event Action<TreeSound, Vector3, float> Sounded;      // what, where, radius of the trunk (m)
         public bool IsFelled(int i) => felled != null && i >= 0 && i < felled.Length && felled[i];
 
         /// <summary>The standing tree, sapling or bush nearest to p (horizontal distance) within radius, from the chunk index:
         /// for animals steering round trunks without colliders (trees only get colliders close to the player). No allocation.</summary>
-        public bool NearestTrunk(Vector3 p, float radius, out Vector3 trunk)
+        public bool NearestTrunk(Vector3 p, float radius, out Vector3 trunk) => Nearest(p, radius, false, out trunk);
+        /// <summary>The same, only saplings and bushes: what a survivor pushes through.</summary>
+        public bool NearestShrub(Vector3 p, float radius, out Vector3 root) => Nearest(p, radius, true, out root);
+
+        bool Nearest(Vector3 p, float radius, bool shrubs, out Vector3 trunk)
         {
             trunk = default;
             if (chunks == null) return false;
@@ -138,7 +146,7 @@ namespace Wilds
                     for (int j = 0; j < list.Count; j++)
                     {
                         int i = list[j];
-                        if (felled[i]) continue;
+                        if (felled[i] || (shrubs && kinds[data.kind[i]].maxDistance <= 0f)) continue;
                         float dx = pos[i].x - p.x, dz = pos[i].z - p.z, d2 = dx * dx + dz * dz;
                         if (d2 < best) { best = d2; trunk = pos[i]; found = true; }
                     }
@@ -403,6 +411,7 @@ namespace Wilds
             dir = dir.sqrMagnitude < 1e-4f ? Vector3.forward : dir.normalized;
             float r = TrunkRadius(i);
             chips.Burst(root + dir * r + Vector3.up * 1.1f, dir);
+            Sounded?.Invoke(TreeSound.Hit, root + dir * r + Vector3.up * 1.1f, r);
             if (hp > 0) { health[i] = hp; return; }
             health.Remove(i);
             Fell(i, node, -dir);
@@ -418,6 +427,7 @@ namespace Wilds
         void Fell(int i, ResourceNode node, Vector3 away)
         {
             felled[i] = true; casting[i] = false; FelledCount++;
+            Sounded?.Invoke(TreeSound.Crack, data.positions[i] + Vector3.up, TrunkRadius(i));
             if (proxies.TryGetValue(i, out var px))
             {
                 px.go.SetActive(false); pools[px.kind].Push(px); proxies.Remove(i);
@@ -450,16 +460,17 @@ namespace Wilds
             var foot = new Vector3(p.x, Ground(p), p.z);
             if (mesh != null && mats != null)
                 FallingTree.Spawn(mesh, mats, foot, Quaternion.Euler(0, data.yaw[i], 0), data.scale[i], kind.trunkRadius > 0f ? kind.trunkRadius : 0.4f,
-                                  away, (f, dir) => Landed(f, dir, mesh.bounds.max.y * data.scale[i], prefab, count));
-            else Landed(foot, away, 10f, prefab, count);
+                                  away, (f, dir) => Landed(f, dir, mesh.bounds.max.y * data.scale[i], r, prefab, count));
+            else Landed(foot, away, 10f, r, prefab, count);
         }
 
         /// <summary>The fallen trunk hit the ground: chips along it and the cut logs in a row where it lies.</summary>
-        void Landed(Vector3 foot, Vector3 dir, float height, GameObject prefab, int count)
+        void Landed(Vector3 foot, Vector3 dir, float height, float trunk, GameObject prefab, int count)
         {
             var ter = WildsTerrain.At(foot);
             float Ground(Vector3 q) => ter != null ? ter.SampleHeight(q) + ter.transform.position.y : q.y;
             var side = new Vector3(-dir.z, 0f, dir.x);
+            Sounded?.Invoke(TreeSound.Landed, foot + dir * (height * 0.4f), trunk);
             for (int b = 1; b <= 3; b++)
             {
                 var at = foot + dir * (height * 0.22f * b); at.y = Ground(at) + 0.3f;

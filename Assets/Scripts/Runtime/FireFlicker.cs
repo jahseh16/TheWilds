@@ -43,16 +43,23 @@ namespace Wilds
             lamp.color = current;
         }
 
+        /// <summary>The lit fire nearest to a point, null when there is none.</summary>
+        public static FireFlicker Nearest(Vector3 from)
+        {
+            FireFlicker best = null; float bd = float.MaxValue;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i] == null || !all[i].isActiveAndEnabled) continue;
+                float d = (all[i].transform.position - from).sqrMagnitude;
+                if (d < bd) { bd = d; best = all[i]; }
+            }
+            return best;
+        }
+
         /// <summary>Publishes the fire nearest to <paramref name="from"/> to every Wilds shader (black when there is none).</summary>
         public static void PushGlobals(Vector3 from)
         {
-            FireFlicker best = null; float bd = float.MaxValue;
-            foreach (var f in all)
-            {
-                if (f == null || !f.isActiveAndEnabled) continue;
-                float d = (f.transform.position - from).sqrMagnitude;
-                if (d < bd) { bd = d; best = f; }
-            }
+            var best = Nearest(from);
             if (best == null) { Shader.SetGlobalVector(FirePos, new Vector4(0, -1000, 0, 1)); Shader.SetGlobalColor(FireColor, Color.black); return; }
             var p = best.transform.position; float r = Mathf.Max(0.1f, best.lamp.range);
             Shader.SetGlobalVector(FirePos, new Vector4(p.x, p.y, p.z, 1f / (r * r)));

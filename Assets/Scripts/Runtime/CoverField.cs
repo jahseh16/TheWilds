@@ -102,6 +102,29 @@ namespace Wilds
             if (viewCamera == null) viewCamera = Camera.main;
         }
 
+        /// <summary>How much of the wanted kinds (feel[kind] == what) grows round p: the summed height (m) of the tufts whose root
+        /// is within reach. Only the chunks it touches are read; no allocation.</summary>
+        public float Growth(Vector3 p, float reach, byte[] feel, byte what)
+        {
+            if (chunkItems == null) return 0f;
+            int x0 = Mathf.Max(0, (int)((p.x - reach - origin.x) / chunkSize)), x1 = Mathf.Min(cw - 1, (int)((p.x + reach - origin.x) / chunkSize));
+            int z0 = Mathf.Max(0, (int)((p.z - reach - origin.y) / chunkSize)), z1 = Mathf.Min(ch - 1, (int)((p.z + reach - origin.y) / chunkSize));
+            float sum = 0f;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var items = chunkItems[x + z * cw];
+                    for (int j = 0; j < items.Length; j++)
+                    {
+                        int i = items[j], k = data.kind[i];
+                        if (feel[k] != what) continue;
+                        var q = data.positions[i]; float dx = q.x - p.x, dz = q.z - p.z;
+                        if (dx * dx + dz * dz < reach * reach) sum += kinds[k].mesh.bounds.max.y * data.scale[i];
+                    }
+                }
+            return sum;
+        }
+
         float Radius(int k) => kinds[k].radius * radiusScale;
         bool Blends(int k) => kinds[k].farMesh != null && kinds[k].farBlend > 0f;
 

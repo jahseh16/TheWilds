@@ -11,6 +11,7 @@ namespace Wilds
         public float hitCooldown = 0.45f;
         public event Action<string> Message;
         public event Action Swung;
+        public ItemType LastPicked { get; private set; }       // valid inside PickedUp
         public event Action PickedUp;                  // an item was collected (the survivor's pick-up gesture)
         public bool LastSwingHadTarget { get; private set; }   // valid inside Swung: a tree or rock is being hit
         /// <summary>A weapon can take over GOLPEAR instead of chopping; returns true when it handled the press. None yet.</summary>
@@ -61,6 +62,7 @@ namespace Wilds
             if (best == null) { Message?.Invoke("Nada que recoger cerca"); return; }
             inventory.Add(best.type, best.amount);
             Destroy(best.gameObject);
+            LastPicked = best.type;
             PickedUp?.Invoke();
         }
     }

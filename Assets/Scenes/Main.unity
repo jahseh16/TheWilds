@@ -25577,10 +25577,10 @@ MonoBehaviour:
     day: 1
     night: 0
     predator: 0
-    maxAlive: 1
-    weight: 1.2
+    maxAlive: 4
     turnRate: 150
     bodyLength: 1.6
+    fleeDistance: 16
   - name: Stag
     prefab: {fileID: 2039549759633660127, guid: c4a3a97fbb8a6be408d488888399d971, type: 3}
     walkSpeed: 1.3
@@ -25591,9 +25591,9 @@ MonoBehaviour:
     night: 0
     predator: 0
     maxAlive: 1
-    weight: 0.8
     turnRate: 150
     bodyLength: 1.8
+    fleeDistance: 16
   - name: Fox
     prefab: {fileID: 8344029336057289406, guid: f7c8e5c61966553178b5c54b670dd491, type: 3}
     walkSpeed: 1.1
@@ -25603,10 +25603,10 @@ MonoBehaviour:
     day: 1
     night: 1
     predator: 0
-    maxAlive: 1
-    weight: 1
+    maxAlive: 2
     turnRate: 150
     bodyLength: 0.9
+    fleeDistance: 14
   - name: Wolf
     prefab: {fileID: 2869044146321949940, guid: 48831a00f0645a085a98e30a9b1d6b33, type: 3}
     walkSpeed: 1.4
@@ -25616,10 +25616,10 @@ MonoBehaviour:
     day: 0
     night: 1
     predator: 1
-    maxAlive: 2
-    weight: 1.5
+    maxAlive: 3
     turnRate: 150
     bodyLength: 1.3
+    fleeDistance: 12
   - name: Rabbit
     prefab: {fileID: 3572459031237475539, guid: 13def26db83031900a77c81496c503a8, type: 3}
     walkSpeed: 1.2
@@ -25629,19 +25629,21 @@ MonoBehaviour:
     day: 1
     night: 1
     predator: 0
-    maxAlive: 2
-    weight: 1.5
+    maxAlive: 3
     turnRate: 150
     bodyLength: 0.4
+    fleeDistance: 7
+  sites: {fileID: 11400000, guid: 77b92fafcff13fab7848aeebdaafe8e1, type: 2}
   player: {fileID: 1896924558}
   viewCamera: {fileID: 1264015877}
   trees: {fileID: 2103394193}
   timeOfDay: {fileID: 1582535302}
-  maxActive: 5
-  spawnMin: 35
-  spawnMax: 70
-  despawnDistance: 90
-  fleeDistance: 12
+  maxActive: 10
+  activateDistance: 90
+  despawnDistance: 105
+  hiddenSpawnMin: 30
+  viewSpawnMin: 70
+  restSeconds: 90
   chaseDistance: 28
   giveUpDistance: 45
   attackDistance: 1.8
@@ -40814,6 +40816,283 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1365325926}
   m_Mesh: {fileID: 4300000, guid: 4649da6d32d77dcb8a4e083edaf3bb93, type: 2}
+--- !u!1 &1369650839
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1369650841}
+  - component: {fileID: 1369650840}
+  m_Layer: 0
+  m_Name: Fish
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1369650840
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1369650839}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce20f4c5626f8087ba6e3f9f6c8ae6cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.FishField
+  species:
+  - name: Trout
+    mesh: {fileID: 4300000, guid: e49386fc3493a3c5db2a944dff243d26, type: 2}
+    material: {fileID: 2100000, guid: 09088e658af387e68a2c41fbc02e2403, type: 2}
+    habit: 0
+    viewDistance: 40
+    speed: 0.45
+    beat: 7
+    depth: 0.22
+    leap: 1
+  - name: Turtle
+    mesh: {fileID: 4300000, guid: 8ff7d4ebc830a763dac3f96bd80eab04, type: 2}
+    material: {fileID: 2100000, guid: 3ba1444d015241970b3ad46e8358dc8d, type: 2}
+    habit: 1
+    viewDistance: 38
+    speed: 0.6
+    beat: 1.7
+    depth: 0.55
+    leap: 1
+  - name: Manta
+    mesh: {fileID: 4300000, guid: cb60d09acb68eae26a041f5eb3090688, type: 2}
+    material: {fileID: 2100000, guid: e8a42fd125f7286eabd9434f56fd0467, type: 2}
+    habit: 1
+    viewDistance: 50
+    speed: 1.3
+    beat: 1.6
+    depth: 0.95
+    leap: 1
+  - name: Shark
+    mesh: {fileID: 4300000, guid: 009b5a47d767345a8872ec6443a9d4c1, type: 2}
+    material: {fileID: 2100000, guid: 47166292c148fc42da5713ffcf78fc15, type: 2}
+    habit: 3
+    viewDistance: 120
+    speed: 1.7
+    beat: 2.6
+    depth: 0.4
+    leap: 1
+  - name: Dolphin
+    mesh: {fileID: 4300000, guid: aca5fae42f4e7ee47834fa8d2046ad0b, type: 2}
+    material: {fileID: 2100000, guid: fa0580187de91b5b09a17ff366d358a2, type: 2}
+    habit: 2
+    viewDistance: 190
+    speed: 4.6
+    beat: 5
+    depth: 0.95
+    leap: 1.3
+  - name: Whale
+    mesh: {fileID: 4300000, guid: 8f96f54be7c1019f884fc6a461a7fdce, type: 2}
+    material: {fileID: 2100000, guid: 56e17395e099f1de98bc298f8bf305d6, type: 2}
+    habit: 1
+    viewDistance: 330
+    speed: 1.9
+    beat: 0.9
+    depth: 1.15
+    leap: 1
+  places:
+  - species: 0
+    count: 6
+    centre: {x: -401.84, y: 10.745, z: 289.203}
+    radius: 5
+    halfWidth: 5.275
+    flow: {x: 0.969887, y: 0.24355546}
+    fall: 0.022930253
+    bed: 9.228
+  - species: 0
+    count: 5
+    centre: {x: -153.15, y: 5.875, z: 402.536}
+    radius: 5
+    halfWidth: 5.585
+    flow: {x: 0.63115156, y: -0.77565956}
+    fall: 0.014521425
+    bed: 4.445
+  - species: 0
+    count: 5
+    centre: {x: -521.465, y: 14.241, z: 364.202}
+    radius: 5
+    halfWidth: 5.095
+    flow: {x: 0.8925671, y: -0.4509146}
+    fall: 0.02864111
+    bed: 12.876
+  - species: 1
+    count: 1
+    centre: {x: 0, y: 0, z: 280}
+    radius: 5
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -4.6649995
+  - species: 1
+    count: 1
+    centre: {x: -720, y: 0, z: 680}
+    radius: 5
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 1
+    count: 1
+    centre: {x: 710, y: 0, z: 670}
+    radius: 5
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 1
+    count: 1
+    centre: {x: -660, y: 0, z: -20}
+    radius: 5
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 1
+    count: 1
+    centre: {x: 520, y: 0, z: 140}
+    radius: 5
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -2.3251052
+  - species: 2
+    count: 1
+    centre: {x: 30, y: 0, z: 240}
+    radius: 9
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -6.524158
+  - species: 2
+    count: 1
+    centre: {x: -690, y: 0, z: 730}
+    radius: 9
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 2
+    count: 1
+    centre: {x: 680, y: 0, z: 720}
+    radius: 9
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 2
+    count: 1
+    centre: {x: -710, y: 0, z: 0}
+    radius: 9
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 3
+    count: 1
+    centre: {x: 70, y: 0, z: 180}
+    radius: 16
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -4.919025
+  - species: 3
+    count: 1
+    centre: {x: -770, y: 0, z: 640}
+    radius: 16
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 3
+    count: 1
+    centre: {x: 750, y: 0, z: 620}
+    radius: 16
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 3
+    count: 1
+    centre: {x: -610, y: 0, z: -70}
+    radius: 16
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 4
+    count: 3
+    centre: {x: 160, y: 0, z: 40}
+    radius: 32
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -4.4588614
+  - species: 4
+    count: 3
+    centre: {x: -620, y: 0, z: 810}
+    radius: 32
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 4
+    count: 3
+    centre: {x: 600, y: 0, z: 810}
+    radius: 32
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 4
+    count: 3
+    centre: {x: -810, y: 0, z: 50}
+    radius: 32
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 5
+    count: 1
+    centre: {x: 0, y: 0, z: -130}
+    radius: 60
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  - species: 5
+    count: 1
+    centre: {x: -850, y: 0, z: 850}
+    radius: 60
+    halfWidth: 0
+    flow: {x: 0, y: 0}
+    fall: 0
+    bed: -10
+  viewCamera: {fileID: 1264015877}
+--- !u!4 &1369650841
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1369650839}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1373328876
 GameObject:
   m_ObjectHideFlags: 0
@@ -41855,6 +42134,323 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1408457660}
   m_Mesh: {fileID: 4300000, guid: d4e31e7f5a9d6668f829450729b545d8, type: 2}
+--- !u!1 &1409647329
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1409647331}
+  - component: {fileID: 1409647330}
+  m_Layer: 0
+  m_Name: Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1409647330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409647329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5cd8218d729e497e08d843188bd25980, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.GameAudio
+  wind: {fileID: 8300000, guid: f711fe8469b96e701a6baa7cadd3f9f3, type: 3}
+  sea: {fileID: 8300000, guid: 59a304e6e3882da56a867a1ff8da9849, type: 3}
+  river: {fileID: 8300000, guid: 919b27bf13d4f253aa1f70ff0dedb362, type: 3}
+  falls: {fileID: 8300000, guid: c23e898346e2762faa8156a1eb3dba07, type: 3}
+  fire: {fileID: 8300000, guid: 40fd5df8494da0447b23e96797926885, type: 3}
+  wading: {fileID: 8300000, guid: 8122172f24d5bef948a978a4af129297, type: 3}
+  birds:
+  - {fileID: 8300000, guid: 290fa897345263b689daebce79c9a158, type: 3}
+  - {fileID: 8300000, guid: 6c2ea3bafd6dcf17597673860a0b8993, type: 3}
+  - {fileID: 8300000, guid: 78948c54fc52512d79ff9c10e72582df, type: 3}
+  - {fileID: 8300000, guid: d28bbaafae1cbe18785a69fc9e5a2907, type: 3}
+  - {fileID: 8300000, guid: 6011f57d69e7468008a56a270940ef79, type: 3}
+  - {fileID: 8300000, guid: 560991690a2213069a364fddafdfd54e, type: 3}
+  - {fileID: 8300000, guid: ca3cd9ebdf2d057559e13c92af48a722, type: 3}
+  - {fileID: 8300000, guid: ab3aaa278205cb3acb1ceb2950ad5146, type: 3}
+  - {fileID: 8300000, guid: e421583460739f20487ac2666bc932ca, type: 3}
+  - {fileID: 8300000, guid: e1cff57c4f2a5dc0da436cf0f0fd0bfb, type: 3}
+  - {fileID: 8300000, guid: beb77378bfba45620869f0819aa7e712, type: 3}
+  - {fileID: 8300000, guid: e45baad137ec22e91a4f9faf5e270882, type: 3}
+  - {fileID: 8300000, guid: e72b8c06249b118ed900c7ddd865046f, type: 3}
+  crickets:
+  - {fileID: 8300000, guid: 528af5dd87af355a5ae272101cbe5214, type: 3}
+  - {fileID: 8300000, guid: 04d7b11612bc1ab56b699c36de20cdd0, type: 3}
+  - {fileID: 8300000, guid: b6f8797bb72aa32eca4e96dc68c5f402, type: 3}
+  - {fileID: 8300000, guid: 33368ab274536bc19bef87e9cda2984c, type: 3}
+  - {fileID: 8300000, guid: 588705ca54c71e106b5c73856abd565d, type: 3}
+  - {fileID: 8300000, guid: fd50edaf59d47d0fc8c3b2614cd686de, type: 3}
+  - {fileID: 8300000, guid: b4d7297e9cf336da5bfb5e2e0a8ed4c4, type: 3}
+  - {fileID: 8300000, guid: 74cb14831f1586c8e9949b34121a2906, type: 3}
+  - {fileID: 8300000, guid: 0fa8405587ebd2b9ab5e5521875db37e, type: 3}
+  owl: {fileID: 8300000, guid: 897b8bf7d2977f2cebe94d9def284199, type: 3}
+  distant:
+  - {fileID: 8300000, guid: 5ed6961524329c5baafb4a055ef804d2, type: 3}
+  - {fileID: 8300000, guid: de9cc57377f237bcc96895eb5190f479, type: 3}
+  - {fileID: 8300000, guid: 0b9ad86418e37d411a738c66c8d90298, type: 3}
+  - {fileID: 8300000, guid: ac7987bea8050c6e39a9c510833608e7, type: 3}
+  - {fileID: 8300000, guid: c31d88d22ca2d80218a1df0f07e26d41, type: 3}
+  - {fileID: 8300000, guid: f644a66b9be3df4e684a485fb4db529c, type: 3}
+  - {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
+  gusts:
+  - {fileID: 8300000, guid: 9715e33d5f93086b09fb5cb8b9465cf7, type: 3}
+  - {fileID: 8300000, guid: 387415e5d2299a9e7bf803f46bbd58b1, type: 3}
+  - {fileID: 8300000, guid: a1aec3fca2131aa6eb04121a7c76c449, type: 3}
+  - {fileID: 8300000, guid: e63280cb4ad734fd286f8c473c5dd438, type: 3}
+  branches:
+  - {fileID: 8300000, guid: 79583ae7ab979cab786f48989f9ca846, type: 3}
+  - {fileID: 8300000, guid: 2c777660d1ad297f6a83e095f37f9fb6, type: 3}
+  silence: {x: 5, y: 25}
+  grass:
+  - {fileID: 8300000, guid: 52da3320c61e7f7cca614d1bd57d2c18, type: 3}
+  - {fileID: 8300000, guid: 5c8170e18e6638662ab75f77eb23a10e, type: 3}
+  - {fileID: 8300000, guid: 84fddf6c955543bb6b504c762f44a765, type: 3}
+  - {fileID: 8300000, guid: ae6d55e74ead2d76d9c8a7024f103a4a, type: 3}
+  dirt:
+  - {fileID: 8300000, guid: 6c771102fd2353baa8556f3439c882e9, type: 3}
+  - {fileID: 8300000, guid: 7d77c2537681d8739914626ca5100bc1, type: 3}
+  - {fileID: 8300000, guid: 4df547a4dd8356511ad9fb1ed5ae99d7, type: 3}
+  rock:
+  - {fileID: 8300000, guid: c017194708085658598ed8171fbed9dc, type: 3}
+  - {fileID: 8300000, guid: f5afb72301d13bb93b784658d863487a, type: 3}
+  - {fileID: 8300000, guid: 02980ca45f648994aa90068e5ba76de6, type: 3}
+  brushGrass:
+  - {fileID: 8300000, guid: 2ea90cd3ae7bc03febed8eb2808e3c68, type: 3}
+  - {fileID: 8300000, guid: 8b56defb84628c921a61eb4461534add, type: 3}
+  - {fileID: 8300000, guid: fbb40b907a6d2216cbbc995dc9859692, type: 3}
+  - {fileID: 8300000, guid: db30f02a5be6fe5df9b903ecd779efda, type: 3}
+  - {fileID: 8300000, guid: 49b763771092209dd9db4a39ba598bac, type: 3}
+  brushShrub:
+  - {fileID: 8300000, guid: a8c19258cc997a957aa3457a9fc05bdf, type: 3}
+  - {fileID: 8300000, guid: 98295b03aa409b558b98a3352659db60, type: 3}
+  - {fileID: 8300000, guid: 6ee600a9855b107098f85f0803c090a6, type: 3}
+  - {fileID: 8300000, guid: 9c827e3f898e649febbb1e5deb54ba7f, type: 3}
+  tallGrass: 1.2
+  axeYoung:
+  - {fileID: 8300000, guid: be34b5ff16939a3e2b81f3ae9a7be0d5, type: 3}
+  - {fileID: 8300000, guid: 8f3ef6875afb7a2db83db40c41780d8e, type: 3}
+  - {fileID: 8300000, guid: 5d9c7afe319121001934d5e992f99d2f, type: 3}
+  - {fileID: 8300000, guid: 6c901e328265ba3b788cc97ca472289f, type: 3}
+  - {fileID: 8300000, guid: 58ea602dbf8b5fb32b19a0a1e4d5a52f, type: 3}
+  axeThick:
+  - {fileID: 8300000, guid: 76d71b4cc5ddc0f92902e5aaf035cf75, type: 3}
+  - {fileID: 8300000, guid: 2d649e81eae96f1e2be61fab806302f0, type: 3}
+  - {fileID: 8300000, guid: 8ee3dad5d18dbf80e85a84939d446d73, type: 3}
+  - {fileID: 8300000, guid: 5b668b30fed6555de96cd49a26fa83c2, type: 3}
+  - {fileID: 8300000, guid: e99e57ceaebd13294828b8558e4712cb, type: 3}
+  crackYoung:
+  - {fileID: 8300000, guid: f54aca7114daa9792bd059d2b4f4f95e, type: 3}
+  - {fileID: 8300000, guid: bf1836793f6c1d5d6a9bca05f21465f4, type: 3}
+  crackThick:
+  - {fileID: 8300000, guid: d9678e1f653c557a69ca046bd25e47bd, type: 3}
+  - {fileID: 8300000, guid: 04c3a99665d0cd0678f3d43dec5fc6fa, type: 3}
+  fallYoung:
+  - {fileID: 8300000, guid: e6111859c988471ad8b68753ff0dcc9b, type: 3}
+  - {fileID: 8300000, guid: 9ccab5426b0fe612597d8b7d5beac280, type: 3}
+  fallThick:
+  - {fileID: 8300000, guid: 5875c96784bcd7cd09a1ebfe7abe03a1, type: 3}
+  - {fileID: 8300000, guid: b17b48e880a019cb09fe6e3a8d5461e3, type: 3}
+  trunk: {x: 0.1, y: 0.34, z: 0.69}
+  pickWood:
+  - {fileID: 8300000, guid: 36e054fa20feef4c59ccb50f496f0193, type: 3}
+  - {fileID: 8300000, guid: 3c1d1aebaefb41d89b3f303abd5191d1, type: 3}
+  - {fileID: 8300000, guid: 270f68da7c1e5458da25169371f230ce, type: 3}
+  pickLeaves:
+  - {fileID: 8300000, guid: 5e44d16590e3e373089ffdf1bc5bb3bb, type: 3}
+  - {fileID: 8300000, guid: 524fdb70dac45b1c2aab2412c66c1b74, type: 3}
+  logThud: {fileID: 8300000, guid: d0cadc27d265e178b992d899c48b161d, type: 3}
+  splash: {fileID: 8300000, guid: 02100ceb09e7213ce9c72850c27ea5dc, type: 3}
+  hurt:
+  - {fileID: 8300000, guid: 6a63d237da02b932c8ecbe53adc229f2, type: 3}
+  - {fileID: 8300000, guid: 887b0153fc7647fc38d4284a5f158ca1, type: 3}
+  deerBark: {fileID: 8300000, guid: d6cbcda32b938031e8e9a95c7e2aa896, type: 3}
+  deerRut: {fileID: 8300000, guid: f644a66b9be3df4e684a485fb4db529c, type: 3}
+  wolfHowl: {fileID: 8300000, guid: c31d88d22ca2d80218a1df0f07e26d41, type: 3}
+  wolfGrowl: {fileID: 8300000, guid: 7ec1cbf78e2fe263ebdcd1e23e3cd1b8, type: 3}
+  foxScream: {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
+  rabbitRustle: {fileID: 8300000, guid: 6f76bbb38bcb0354a9fcd8af6495328c, type: 3}
+  timeOfDay: {fileID: 1582535302}
+  trees: {fileID: 2103394193}
+  wildlife: {fileID: 861375006}
+  sites: {fileID: 11400000, guid: 77b92fafcff13fab7848aeebdaafe8e1, type: 2}
+  build: {fileID: 1974982422}
+  water: {fileID: 1989879862}
+  riverPoints:
+  - {x: -629.06, y: 28.047, z: 410.037}
+  - {x: -623.164, y: 27.429, z: 411.144}
+  - {x: -617.202, y: 27.35, z: 411.799}
+  - {x: -611.206, y: 27.35, z: 411.956}
+  - {x: -605.22, y: 27.35, z: 411.579}
+  - {x: -599.293, y: 27.35, z: 410.659}
+  - {x: -593.46, y: 23.889, z: 409.259}
+  - {x: -587.74, y: 17.648, z: 407.452}
+  - {x: -582.138, y: 15.75, z: 405.303}
+  - {x: -576.653, y: 15.75, z: 402.873}
+  - {x: -571.285, y: 15.75, z: 400.194}
+  - {x: -566.327, y: 15.75, z: 396.789}
+  - {x: -562.098, y: 15.75, z: 392.359}
+  - {x: -557.865, y: 15.588, z: 388.122}
+  - {x: -553.619, y: 15.395, z: 383.966}
+  - {x: -549.243, y: 15.206, z: 379.98}
+  - {x: -544.555, y: 15.02, z: 376.342}
+  - {x: -539.47, y: 14.835, z: 373.127}
+  - {x: -534.076, y: 14.651, z: 370.232}
+  - {x: -528.488, y: 14.467, z: 367.559}
+  - {x: -522.862, y: 14.286, z: 364.896}
+  - {x: -517.33, y: 14.107, z: 362.029}
+  - {x: -512.016, y: 13.931, z: 358.881}
+  - {x: -507.044, y: 13.757, z: 355.369}
+  - {x: -502.53, y: 13.583, z: 351.409}
+  - {x: -498.38, y: 13.409, z: 347.106}
+  - {x: -494.439, y: 13.234, z: 342.609}
+  - {x: -490.604, y: 13.055, z: 338.002}
+  - {x: -486.755, y: 12.873, z: 333.36}
+  - {x: -482.853, y: 12.69, z: 328.687}
+  - {x: -478.931, y: 12.524, z: 324.027}
+  - {x: -474.905, y: 12.418, z: 319.476}
+  - {x: -470.697, y: 12.31, z: 315.106}
+  - {x: -466.394, y: 12.201, z: 310.79}
+  - {x: -461.964, y: 12.09, z: 306.538}
+  - {x: -457.315, y: 11.976, z: 302.436}
+  - {x: -452.36, y: 11.858, z: 298.592}
+  - {x: -447.139, y: 11.736, z: 295.162}
+  - {x: -441.714, y: 11.612, z: 292.125}
+  - {x: -436.005, y: 11.486, z: 289.566}
+  - {x: -429.936, y: 11.356, z: 287.818}
+  - {x: -423.624, y: 11.224, z: 286.917}
+  - {x: -417.229, y: 11.09, z: 286.792}
+  - {x: -410.912, y: 10.953, z: 287.359}
+  - {x: -404.802, y: 10.815, z: 288.492}
+  - {x: -398.936, y: 10.676, z: 289.973}
+  - {x: -393.257, y: 10.539, z: 291.572}
+  - {x: -387.655, y: 10.403, z: 293.073}
+  - {x: -381.986, y: 10.269, z: 294.309}
+  - {x: -376.176, y: 10.137, z: 295.367}
+  - {x: -370.25, y: 10.009, z: 296.451}
+  - {x: -364.298, y: 9.883, z: 297.797}
+  - {x: -358.453, y: 9.761, z: 299.687}
+  - {x: -352.884, y: 9.642, z: 302.224}
+  - {x: -347.77, y: 9.531, z: 305.502}
+  - {x: -343.266, y: 9.44, z: 309.605}
+  - {x: -339.249, y: 9.35, z: 314.282}
+  - {x: -335.509, y: 9.261, z: 319.25}
+  - {x: -331.818, y: 9.173, z: 324.243}
+  - {x: -328.042, y: 9.085, z: 328.987}
+  - {x: -324.052, y: 9, z: 333.34}
+  - {x: -319.564, y: 8.917, z: 337.163}
+  - {x: -314.604, y: 8.834, z: 340.543}
+  - {x: -309.299, y: 8.752, z: 343.621}
+  - {x: -303.788, y: 8.671, z: 346.522}
+  - {x: -298.223, y: 8.59, z: 349.364}
+  - {x: -292.754, y: 8.507, z: 352.263}
+  - {x: -287.52, y: 8.424, z: 355.343}
+  - {x: -282.604, y: 8.34, z: 358.822}
+  - {x: -277.867, y: 8.255, z: 362.557}
+  - {x: -273.182, y: 8.171, z: 366.318}
+  - {x: -268.535, y: 8.088, z: 370.076}
+  - {x: -263.91, y: 8.003, z: 373.808}
+  - {x: -259.292, y: 7.917, z: 377.483}
+  - {x: -254.664, y: 7.829, z: 381.07}
+  - {x: -250.022, y: 7.74, z: 384.549}
+  - {x: -245.473, y: 7.647, z: 388.139}
+  - {x: -240.928, y: 7.552, z: 391.95}
+  - {x: -236.416, y: 7.456, z: 395.918}
+  - {x: -231.855, y: 7.357, z: 399.917}
+  - {x: -227.135, y: 7.257, z: 403.824}
+  - {x: -222.151, y: 7.155, z: 407.498}
+  - {x: -216.812, y: 7.05, z: 410.77}
+  - {x: -211.067, y: 6.942, z: 413.434}
+  - {x: -205.047, y: 6.832, z: 415.3}
+  - {x: -198.873, y: 6.719, z: 416.479}
+  - {x: -192.54, y: 6.601, z: 417.177}
+  - {x: -186.082, y: 6.484, z: 417.3}
+  - {x: -179.568, y: 6.367, z: 416.735}
+  - {x: -173.111, y: 6.252, z: 415.407}
+  - {x: -166.815, y: 6.141, z: 413.286}
+  - {x: -160.898, y: 6.035, z: 410.058}
+  - {x: -155.959, y: 5.937, z: 405.742}
+  - {x: -151.853, y: 5.845, z: 400.868}
+  - {x: -148.26, y: 5.755, z: 395.716}
+  - {x: -144.895, y: 5.668, z: 390.474}
+  - {x: -141.49, y: 5.582, z: 385.302}
+  - {x: -137.796, y: 5.494, z: 380.361}
+  - {x: -133.572, y: 5.403, z: 375.848}
+  - {x: -128.882, y: 5.309, z: 371.795}
+  - {x: -124.093, y: 5.213, z: 368.002}
+  - {x: -119.233, y: 5.115, z: 364.362}
+  - {x: -114.298, y: 5.016, z: 360.854}
+  - {x: -109.291, y: 4.916, z: 357.477}
+  - {x: -104.203, y: 4.816, z: 354.249}
+  - {x: -98.73, y: 4.716, z: 351.664}
+  - {x: -92.879, y: 4.616, z: 349.736}
+  - {x: -86.896, y: 4.473, z: 348.049}
+  - {x: -80.943, y: 4.25, z: 346.068}
+  - {x: -75.287, y: 4.034, z: 343.429}
+  - {x: -70.21, y: 3.827, z: 339.956}
+  - {x: -65.848, y: 3.626, z: 335.694}
+  - {x: -61.858, y: 3.431, z: 331.1}
+  - {x: -58.127, y: 3.24, z: 326.317}
+  - {x: -54.502, y: 3.051, z: 321.475}
+  - {x: -50.834, y: 2.863, z: 316.691}
+  - {x: -46.962, y: 2.672, z: 312.096}
+  - {x: -42.772, y: 2.477, z: 307.802}
+  - {x: -38.374, y: 2.224, z: 303.721}
+  - {x: -33.798, y: 1.869, z: 299.842}
+  - {x: -29.024, y: 1.499, z: 296.209}
+  - {x: -24.015, y: 1.111, z: 292.908}
+  - {x: -18.797, y: 0.707, z: 289.95}
+  - {x: -13.366, y: 0.286, z: 287.403}
+  - {x: -7.768, y: 0, z: 285.25}
+  - {x: -2.02, y: 0, z: 283.535}
+  - {x: -321.5, y: 19.717, z: 194}
+  - {x: -323.554, y: 16.432, z: 199.635}
+  - {x: -324.433, y: 16.285, z: 205.504}
+  - {x: -321.826, y: 16.116, z: 210.863}
+  - {x: -318.904, y: 15.093, z: 216.085}
+  - {x: -318.841, y: 14.645, z: 222.011}
+  - {x: -320.762, y: 14.447, z: 227.682}
+  - {x: -323.628, y: 13.822, z: 232.944}
+  - {x: -327.926, y: 12.627, z: 237.111}
+  - {x: -332.355, y: 11.632, z: 241.147}
+  - {x: -334.108, y: 10.902, z: 246.659}
+  - {x: -332.296, y: 10.408, z: 252.368}
+  - {x: -331.563, y: 9.995, z: 258.221}
+  - {x: -335.026, y: 9.689, z: 263.041}
+  - {x: -339.294, y: 9.636, z: 267.254}
+  - {x: -341.781, y: 9.635, z: 272.636}
+  - {x: -342.321, y: 9.635, z: 278.593}
+  - {x: -340.84, y: 9.635, z: 284.346}
+  - {x: -336.716, y: 9.633, z: 288.674}
+  - {x: -332.554, y: 9.556, z: 292.969}
+  - {x: -330.82, y: 9.428, z: 298.664}
+  - {x: -330.95, y: 9.335, z: 304.647}
+  - {x: -332.753, y: 9.328, z: 310.346}
+  fallsPoint: {x: -592.979, y: 21.232, z: 409.123}
+--- !u!4 &1409647331
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409647329}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1411266865
 GameObject:
   m_ObjectHideFlags: 0
@@ -63048,3 +63644,5 @@ SceneRoots:
   - {fileID: 250153899}
   - {fileID: 506460212}
   - {fileID: 464999066}
+  - {fileID: 1409647331}
+  - {fileID: 1369650841}
