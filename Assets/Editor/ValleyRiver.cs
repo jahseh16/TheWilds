@@ -42,6 +42,7 @@ namespace Wilds.EditorTools
             File.Copy(Dir + "/weights.f32", AlpineGround.WeightCache, true);
             ForestMaskBaker.Bake(t);
             AlpineGround.Populate(t, report);
+            ValleyFall.Dress(t, report);                                // wet blocks and plants round the waterfall
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(t.gameObject.scene);
             return report.ToString();

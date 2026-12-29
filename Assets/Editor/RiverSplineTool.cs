@@ -430,9 +430,9 @@ namespace Wilds.EditorTools
     ///    Keyser 2011);
     ///  - every cross-section has 9 vertices: an outer skirt on each side that always ends under the terrain, the bank vertices
     ///    and five inside; rows every ~0.75 m;
-    ///  - stretches dropping >= fallSlope m per m (>= 1 m in total) are the waterfall: a separate Water_Cascada mesh (white water,
-    ///    vertex G) sharing the border vertices with the river (no gap), laid on the upper hull of the cliff profile (smooth,
-    ///    never inside the rock), with an even depth and one flow direction per curtain so the foam streaks do not band;
+    ///  - stretches dropping >= fallSlope m per m (>= 1 m in total) are the waterfall: a separate Water_Cascada mesh (Water_Fall.mat,
+    ///    white water in vertex G, see Curtain) that starts and ends on a section of the river (no gap), laid on the upper hull of the cliff profile (smooth,
+    ///    never inside the rock), with one flow direction per curtain so the ripples do not band;
     ///  - vertex colour r = depth / 16, g = white water, a = fade at the ends; UV0 = flow (m/s), as Wilds/WaterLite (_VERTEXWATER)
     ///    expects. No depth texture: the depth is baked in the vertices.
     /// The underwater level map (Island2_Underwater) gets every river's and lake's water surface.
@@ -448,6 +448,8 @@ namespace Wilds.EditorTools
         const float Step = 0.75f;
         const float SeaLevel = 0f;
         const int V = 9;
+        const float Approach = 4f, Plunge = 15f;                            // metres of river before the lip and after the foot drawn with the waterfall
+        const string FallMatPath = "Assets/Art/Water/Water_Fall.mat", FallNoise = "Assets/Art/Water/Water_Waves.png";
 
         public static float Ground(Terrain t, Vector2 xz)
         {
@@ -540,9 +542,9 @@ namespace Wilds.EditorTools
         // ---------------------------------------------------------------- rows (cross-sections)
         class Rows
         {
-            public int n; public Vector3[] vp; public Color[] vc; public Vector2[] vu; public float[] foam; public bool[] inFall; public Vector2[] tan;
+            public int n; public Vector3[] vp; public Color[] vc; public Vector2[] vu; public float[] foam; public bool[] inFall, curtain; public Vector2[] tan;      // foam = white water 0..1, curtain = the falling rows
             public float length; public int falls; public float fallDrop; public int floating; public bool reversed; public string note = "";
-            public Rows(int n) { this.n = n; vp = new Vector3[n * V]; vc = new Color[n * V]; vu = new Vector2[n * V]; foam = new float[n]; inFall = new bool[n]; tan = new Vector2[n]; }
+            public Rows(int n) { this.n = n; vp = new Vector3[n * V]; vc = new Color[n * V]; vu = new Vector2[n * V]; foam = new float[n]; inFall = new bool[n]; curtain = new bool[n]; tan = new Vector2[n]; }
         }
 
         /// <summary>Waterfalls on a surface profile S (m) along the stream: marks foam / inFall and lifts S to the upper hull.</summary>
@@ -577,9 +579,16 @@ namespace Wilds.EditorTools
                     int h0 = hull[h - 1], h1 = hull[h]; float span = Mathf.Max(along[h1] - along[h0], 1e-3f);
                     for (int j = h0; j <= h1; j++) S[j] = Mathf.Max(S[j], Mathf.Lerp(S[h0], S[h1], (along[j] - along[h0]) / span));
                 }
-                for (int j = a; j <= b; j++) rw.inFall[j] = true;
-                for (int j = lip; j <= foot; j++) rw.foam[j] = 1f;
-                for (int j = foot + 1, m = 0; j < n && m < 3; j++, m++) { rw.inFall[j] = true; rw.foam[j] = Mathf.Max(rw.foam[j], 0.7f - 0.22f * m); }   // plunge
+                // white water: hardly any where the water bends over the lip, broken strands down the face, a boil at the foot, and
+                // then patches that thin out over the pool: both ends of the mesh are plain river water, so no line shows
+                for (int j = lip; j <= foot; j++)
+                {
+                    rw.inFall[j] = true; rw.curtain[j] = true;
+                    rw.foam[j] = Mathf.Lerp(0.30f, 0.64f, Mathf.SmoothStep(0f, 1f, (S[lip] - S[j]) / drop / 0.45f));
+                }
+                rw.foam[foot] = 0.74f;
+                for (int j = lip - 1; j >= 0 && along[lip] - along[j] < Approach; j--) { rw.inFall[j + 1] = true; rw.foam[j] = Mathf.Max(rw.foam[j], 0.30f * Mathf.SmoothStep(1f, 0f, (along[lip] - along[j]) / (Approach - 1f))); }
+                for (int j = foot + 1; j < n && along[j] - along[foot] < Plunge; j++) { rw.inFall[j] = true; rw.foam[j] = Mathf.Max(rw.foam[j], 0.74f * Mathf.SmoothStep(1f, 0f, (along[j] - along[foot]) / (Plunge - 2.5f))); }
             }
         }
 
@@ -590,12 +599,12 @@ namespace Wilds.EditorTools
             return fade;
         }
 
-        static Color VColor(float y, float g, float across01, bool skirt, float foam, float fade)
+        static Color VColor(float y, float g, float across01, bool skirt, float foam, bool curtain, float fade)
         {
             float a = Mathf.Abs(across01);                       // 0 = middle, 1 = bank
             float vis = skirt ? 0f : Mathf.Max(y - g, 0.35f * (1f - a));      // the real depth: bars and riffles look shallow
             var c = new Color(Mathf.Clamp01(vis / 16f), foam, 0f, fade);
-            if (foam >= 1f) c.r = skirt ? 0f : 2.5f * (1f - 0.6f * a) / 16f;      // white water: an even depth across the curtain
+            if (curtain) c.r = skirt ? 0f : 2.5f * (1f - 0.6f * a) / 16f;      // white water: an even depth across the curtain
             else if (foam > 0f) c.r = Mathf.Max(c.r, 0.15f * (1f - a));
             return c;
         }
@@ -649,18 +658,18 @@ namespace Wilds.EditorTools
                 var rt = new Vector2(rw.tan[k].y, -rw.tan[k].x);
                 float fade = EndFade(along[k], rw.length, W[k]);
                 float slope = k > 0 ? Mathf.Max((W[k - 1] - W[k]) / Mathf.Max(along[k] - along[k - 1], 1e-3f), 0f) : 0f;
-                var flow = rw.tan[k] * Mathf.Clamp(0.5f + 1.5f * slope, 0.5f, 2.5f) * (rw.foam[k] > 0.5f ? 2f : 1f);
+                var flow = rw.tan[k] * Mathf.Clamp(0.5f + 1.5f * slope, 0.5f, 2.5f) * (rw.curtain[k] ? 2f : 1f);
                 float dk = W[k] - bed[k];
                 for (int j = 0; j < V; j++)
                 {
                     float t = ts[j], a = Mathf.Min(Mathf.Abs(t), 1f); bool skirt = Mathf.Abs(t) > 1.01f;
                     float off = t * half + (skirt ? Mathf.Sign(t) * 0.6f : 0f);
                     float px = cs[k].x + rt.x * off, pz = cs[k].y + rt.y * off, g = G(px, pz);
-                    float y = rw.foam[k] >= 1f && a < 0.99f ? W[k] : Mathf.Min(W[k], g + dk * (1f - a));   // a curtain is flat across
+                    float y = rw.curtain[k] && a < 0.99f ? W[k] : Mathf.Min(W[k], g + dk * (1f - a));   // a curtain is flat across
                     if (a >= 1f) y = Mathf.Min(y, g - (skirt ? 0.25f : 0.05f));                            // sides and skirt end inside the earth
                     if (skirt && y > g + 0.05f) rw.floating++;
                     rw.vp[k * V + j] = new Vector3(px, y, pz);
-                    rw.vc[k * V + j] = VColor(y, g, a, skirt, rw.foam[k], fade);
+                    rw.vc[k * V + j] = VColor(y, g, a, skirt, rw.foam[k], rw.curtain[k], fade);
                     rw.vu[k * V + j] = flow;
                 }
             }
@@ -719,7 +728,7 @@ namespace Wilds.EditorTools
                 var across = new Vector2(Rk.x - Lk.x, Rk.z - Lk.z); var outR = across.sqrMagnitude > 1e-6f ? across.normalized : new Vector2(rw.tan[k].y, -rw.tan[k].x);
                 float fade = EndFade(along[k], rw.length, S[k]);
                 float slope = k > 0 ? Mathf.Max((S[k - 1] - S[k]) / Mathf.Max(along[k] - along[k - 1], 1e-3f), 0f) : 0f;
-                var flow = rw.tan[k] * Mathf.Clamp(0.5f + 1.5f * slope, 0.5f, 2.5f) * (rw.foam[k] > 0.5f ? 2f : 1f);
+                var flow = rw.tan[k] * Mathf.Clamp(0.5f + 1.5f * slope, 0.5f, 2.5f) * (rw.curtain[k] ? 2f : 1f);
                 for (int j = 0; j < V; j++)
                 {
                     float t = ts[j]; bool skirt = t < 0f || t > 1f;
@@ -731,7 +740,7 @@ namespace Wilds.EditorTools
                     if (skirt) { y = Mathf.Min(y, g - 0.25f); if (y > g + 0.05f) rw.floating++; }
                     else if ((j == 1 || j == V - 2) && y > g + 0.3f && g > SeaLevel) inAir++;            // a bank point the user left in the air
                     rw.vp[k * V + j] = new Vector3(p.x, y, p.z);
-                    rw.vc[k * V + j] = VColor(y, g, Mathf.Abs(tc * 2f - 1f), skirt, rw.foam[k], fade);
+                    rw.vc[k * V + j] = VColor(y, g, Mathf.Abs(tc * 2f - 1f), skirt, rw.foam[k], rw.curtain[k], fade);
                     rw.vu[k * V + j] = flow;
                 }
             }
@@ -739,10 +748,10 @@ namespace Wilds.EditorTools
             return rw;
         }
 
-        class MeshBuild { public List<Vector3> pos = new List<Vector3>(); public List<Color> col = new List<Color>(); public List<Vector2> uv = new List<Vector2>(); public List<int> tri = new List<int>(); }
+        class MeshBuild { public List<Vector3> pos = new List<Vector3>(); public List<Color> col = new List<Color>(); public List<Vector2> uv = new List<Vector2>(), uv1 = new List<Vector2>(), uv2 = new List<Vector2>(); public List<int> tri = new List<int>(); }
 
         /// <summary>Rows into the river mesh and the waterfall mesh; each mesh shares its own section vertices.</summary>
-        static void Assemble(Rows rw, MeshBuild river, MeshBuild fall)
+        static void Assemble(Rows rw, Terrain terrain, MeshBuild river, MeshBuild fall)
         {
             int n = rw.n;
             // one flow direction per stretch of white water: the shader's streaks take their phase from world position projected
@@ -755,19 +764,88 @@ namespace Wilds.EditorTools
                 var dir = sum.sqrMagnitude > 1e-6f ? sum.normalized : rw.tan[k];
                 for (int j = k; j < e; j++) for (int v = 0; v < V; v++) rw.vu[j * V + v] = dir * rw.vu[j * V + v].magnitude;
             }
-            var baseIdx = new Dictionary<(bool, int), int>();
-            int Section(MeshBuild m, bool isFall, int k)
+            var baseIdx = new Dictionary<int, int>();
+            int Section(int k)
             {
-                if (baseIdx.TryGetValue((isFall, k), out int bi)) return bi;
-                bi = m.pos.Count; baseIdx[(isFall, k)] = bi;
-                for (int j = 0; j < V; j++) { m.pos.Add(rw.vp[k * V + j]); m.col.Add(rw.vc[k * V + j]); m.uv.Add(rw.vu[k * V + j]); }
+                if (baseIdx.TryGetValue(k, out int bi)) return bi;
+                bi = river.pos.Count; baseIdx[k] = bi;
+                for (int j = 0; j < V; j++) { river.pos.Add(rw.vp[k * V + j]); river.col.Add(rw.vc[k * V + j]); river.uv.Add(rw.vu[k * V + j]); }
                 return bi;
             }
             for (int k = 1; k < n; k++)
             {
-                var m = rw.inFall[k] ? fall : river;
-                int a0 = Section(m, rw.inFall[k], k - 1), a1 = Section(m, rw.inFall[k], k);
-                for (int j = 0; j < V - 1; j++) { Tri(m, a0 + j, a1 + j, a0 + j + 1); Tri(m, a0 + j + 1, a1 + j, a1 + j + 1); }
+                if (rw.inFall[k]) { int e = k; while (e + 1 < n && rw.inFall[e + 1]) e++; Curtain(rw, terrain, k - 1, e, fall); k = e; continue; }
+                int a0 = Section(k - 1), a1 = Section(k);
+                for (int j = 0; j < V - 1; j++) { Tri(river, a0 + j, a1 + j, a0 + j + 1); Tri(river, a0 + j + 1, a1 + j, a1 + j + 1); }
+            }
+        }
+
+        public const int FallColumns = 21;
+
+        /// <summary>
+        /// The waterfall between rows `from` and `to`, finer than the river, for Wilds/WaterLite with _FALLS. UV1 = metres across and the
+        /// time (s) the water takes to get there from the top: a texture scrolled in that time runs faster and stretches as the water
+        /// falls and bunches up in the pool, without shearing. UV2.x = real depth over the ground (m, negative = buried). Last come
+        /// two low curtains of spray over the foot (colour B = 1, UV2.y = height 0..1).
+        /// </summary>
+        static void Curtain(Rows rw, Terrain terrain, int from, int to, MeshBuild m)
+        {
+            const int Sub = 2; const float Calm = 0.9f;
+            int rows = (to - from) * Sub + 1, start = m.pos.Count, foot = 0;
+            float time = 0f, length = 0f, footLength = 0f, footSpeed = Calm, top = rw.vp[from * V + V / 2].y; Vector3 last = Vector3.zero;
+            float lipLength = -1f, faceLength = 0f;
+            for (int k = from + 1; k <= to; k++) if (rw.curtain[k] && rw.curtain[k - 1]) faceLength += Vector3.Distance(rw.vp[k * V + V / 2], rw.vp[(k - 1) * V + V / 2]);
+            for (int r = 0; r < rows; r++)
+            {
+                int k = from + r / Sub, k1 = Mathf.Min(k + 1, to); float f = r % Sub / (float)Sub;
+                Vector3 l = Vector3.Lerp(rw.vp[k * V + 1], rw.vp[k1 * V + 1], f), q = Vector3.Lerp(rw.vp[k * V + V - 2], rw.vp[k1 * V + V - 2], f);
+                float y = Mathf.Lerp(rw.vp[k * V + V / 2].y, rw.vp[k1 * V + V / 2].y, f), white = Mathf.Lerp(rw.foam[k], rw.foam[k1], f), fade = Mathf.Lerp(rw.vc[k * V + V / 2].a, rw.vc[k1 * V + V / 2].a, f);
+                var flow = Vector2.Lerp(rw.vu[k * V + V / 2], rw.vu[k1 * V + V / 2], f); bool falling = rw.curtain[k] && (f == 0f || rw.curtain[k1]);
+                var mid = (l + q) * 0.5f; mid.y = y; float step = r > 0 ? Vector3.Distance(mid, last) : 0f; last = mid; length += step;
+                if (falling)
+                {
+                    if (lipLength < 0f) lipLength = length;
+                    foot = r; footLength = length; footSpeed = Mathf.Min(Mathf.Sqrt(Calm * Calm + 7f * Mathf.Max(top - y, 0f)), 7f);
+                }
+                float speed = falling ? footSpeed : Calm + (footSpeed - Calm) * Mathf.Exp((footLength - length) / 1.5f);
+                time += step / speed;
+                float width = Vector2.Distance(new Vector2(l.x, l.z), new Vector2(q.x, q.z));
+                float free = falling ? Mathf.Clamp01((length - lipLength) / 1.5f) * Mathf.Clamp01((lipLength + faceLength - length) / 1.5f) : 0f;
+                for (int c = 0; c < FallColumns; c++)
+                {
+                    float t = c / (FallColumns - 1f), across = (t - 0.5f) * width;
+                    var p = Vector3.Lerp(l, q, t);
+                    // the sheet is not a board: thicker cords of water over the ribs of the rock
+                    p.y = y + free * Mathf.Sin(t * Mathf.PI) * 0.75f * Mathf.Max(Mathf.PerlinNoise(across * 0.55f + 17f, length * 0.16f + 5f) - 0.3f, 0f);
+                    float depth = p.y - Ground(terrain, new Vector2(p.x, p.z));
+                    if (!falling) depth = Mathf.Max(depth, 0.35f * (1f - Mathf.Abs(t * 2f - 1f)));       // as VColor does for the river
+                    m.pos.Add(p); m.uv.Add(flow); m.uv1.Add(new Vector2(across, time)); m.uv2.Add(new Vector2(Mathf.Clamp(depth, -2f, 8f), 0f));
+                    m.col.Add(new Color(Mathf.Clamp01(depth / 16f), white, 0f, fade));
+                }
+                if (r == 0) continue;
+                int a0 = start + (r - 1) * FallColumns, a1 = a0 + FallColumns;
+                for (int c = 0; c < FallColumns - 1; c++) { Tri(m, a0 + c, a1 + c, a0 + c + 1); Tri(m, a0 + c + 1, a1 + c, a1 + c + 1); }
+            }
+
+            if (foot == 0 || foot + 3 >= rows) return;
+            int wet = start + (foot + 1) * FallColumns, c0 = 0, c1 = FallColumns - 1;
+            while (c0 < c1 && m.uv2[wet + c0].x < 0.1f) c0++; while (c1 > c0 && m.uv2[wet + c1].x < 0.1f) c1--;
+            if (c1 - c0 < 3) return;
+            Vector3 A = m.pos[wet + c0], B = m.pos[wet + c1]; var side = B - A; side.y = 0f; float wide = side.magnitude; var down = Vector3.Cross(Vector3.up, side).normalized;
+            if (Vector3.Dot(down, m.pos[start + (rows - 1) * FallColumns + FallColumns / 2] - m.pos[wet + FallColumns / 2]) < 0f) down = -down;
+            for (int layer = 0; layer < 2; layer++)
+            {
+                const int Across = 10, Up = 4; float tall = layer == 0 ? 2.6f : 1.5f; int first = m.pos.Count;
+                for (int u = 0; u <= Up; u++)
+                    for (int c = 0; c <= Across; c++)
+                    {
+                        float x = c / (float)Across, bow = Mathf.Sin(x * Mathf.PI), h = u / (float)Up;
+                        var p = Vector3.Lerp(A, B, x) + down * (-0.7f + layer * 1.3f + bow * 0.9f + h * h * 0.6f); p.y = A.y - 0.05f + h * tall * (0.7f + 0.3f * Mathf.Sin(x * 9f + layer * 2f));
+                        m.pos.Add(p); m.uv.Add(Vector2.zero); m.uv1.Add(new Vector2(x * wide * 0.7f + 31f * (layer + 1), h * tall / 1.3f)); m.uv2.Add(new Vector2(1f, h));
+                        m.col.Add(new Color(0f, Mathf.Clamp01(bow * 1.4f), 1f, 1f));
+                    }
+                for (int u = 0; u < Up; u++)
+                    for (int c = 0; c < Across; c++) { int i0 = first + u * (Across + 1) + c, i1 = i0 + Across + 1; Tri(m, i0, i1, i0 + 1); Tri(m, i0 + 1, i1, i1 + 1); }
             }
         }
 
@@ -973,6 +1051,19 @@ namespace Wilds.EditorTools
             AssetDatabase.CreateAsset(m, MatPath);
         }
 
+        /// <summary>The waterfall's material: the river's, always with its colours, plus fine foam from a noise texture the project already has.</summary>
+        static Material FallMaterial(Material river)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(FallMatPath);
+            if (m == null) { m = new Material(river); AssetDatabase.CreateAsset(m, FallMatPath); }
+            m.shader = river.shader; m.CopyPropertiesFromMaterial(river); m.renderQueue = river.renderQueue;
+            m.EnableKeyword("_VERTEXWATER"); m.EnableKeyword("_FALLS"); m.SetFloat("_Falls", 1f);
+            m.SetTexture("_FallNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(FallNoise));
+            m.SetColor("_FoamColor", new Color(0.76f, 0.77f, 0.72f));          // aerated valley water: warm grey, not pure white
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         // ---------------------------------------------------------------- generate
         public static string Generate(RiverSpline r)
         {
@@ -987,7 +1078,7 @@ namespace Wilds.EditorTools
                 var rw = r.kind == RiverKind.DosOrillas ? RowsBanks(r, terrain) : RowsCenter(r, terrain);
                 if (rw == null) return $"{r.name}: the points are too close together.";
                 river = new MeshBuild();
-                Assemble(rw, river, fall);
+                Assemble(rw, terrain, river, fall);
                 report = $"{rw.n} secciones, {rw.length:F0} m{(rw.reversed ? " (el agua baja desde el último punto)" : "")}.\n" +
                          $"Agua: {river.tri.Count / 3} triángulos. Cascadas: {rw.falls}{(rw.falls > 0 ? $" ({rw.fallDrop:F1} m de caída, {fall.tri.Count / 3} triángulos)" : "")}.\n" +
                          $"Faldones sobre el suelo: {rw.floating}." + (rw.note.Length > 0 ? "\n" + rw.note : "");
@@ -1000,7 +1091,7 @@ namespace Wilds.EditorTools
             r.fallMesh = WriteMesh(r.fallMesh, r.name + "_Cascada", fall);
             Child(r, lake ? "Water_Rio" : "Water_Lago", null, mat);
             var rr = Child(r, lake ? "Water_Lago" : "Water_Rio", r.riverMesh, mat);
-            var fr = Child(r, "Water_Cascada", r.fallMesh, mat);
+            var fr = Child(r, "Water_Cascada", r.fallMesh, r.fallMesh != null ? FallMaterial(mat) : mat);
             var tod = Object.FindAnyObjectByType<TimeOfDay>();
             if (tod != null)
             {
@@ -1035,7 +1126,7 @@ namespace Wilds.EditorTools
             else m.Clear();
             m.name = name;
             m.indexFormat = mb.pos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            m.SetVertices(mb.pos); m.SetColors(mb.col); m.SetUVs(0, mb.uv); m.SetTriangles(mb.tri, 0);
+            m.SetVertices(mb.pos); m.SetColors(mb.col); m.SetUVs(0, mb.uv); if (mb.uv1.Count > 0) { m.SetUVs(1, mb.uv1); m.SetUVs(2, mb.uv2); } m.SetTriangles(mb.tri, 0);
             m.RecalculateNormals(); m.RecalculateBounds();
             if (isNew) AssetDatabase.CreateAsset(m, path);                // data first, then the asset
             EditorUtility.SetDirty(m);
@@ -1109,8 +1200,10 @@ namespace Wilds.EditorTools
                 foreach (var m in new[] { r.riverMesh, r.fallMesh })
                 {
                     if (m == null) continue;
+                    var tint = m.colors; int at = -1;
                     foreach (var p in m.vertices)
                     {
+                        if (tint[++at].b > 0.5f) continue;                             // spray, not a water surface
                         if (terrain != null && p.y <= Ground(terrain, new Vector2(p.x, p.z)) + 0.02f) continue;
                         int gx = Mathf.RoundToInt((p.x - org.x) / gs), gz = Mathf.RoundToInt((p.z - org.z) / gs);
                         if (gx < 0 || gz < 0 || gx >= Gn || gz >= Gn) continue;
