@@ -10,10 +10,10 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Río, arroyo y tierra (3.8, `7880e7d`):** río irregular de 7–18 m, `Arroyo_Valle`, 3179 juncos y claros de tierra. Diseño en `Tools/rio/make.py`.
 - **Cascada (3.9, `5a60d36`):** `Water_Fall.mat`, 58 rocas mojadas y vegetación; quinta capa del terreno quitada. Herramienta `ValleyFall.cs`.
 - **Fauna, sonido y peces (4.0–4.1, `b7a2ba9`):** 78 territorios de animales (tope 10 activos), 91 clips con camas y ráfagas, peces instanciados en pozas y mar. Herramienta: *Wilds → Fauna, sonido y peces* (`LifeSetup.cs`). Capturas en `ASSETS_DESCARGADOS_REVISION/FAUNA_PECES_CAPTURAS/`.
-- **Rendimiento 5.0 (pasos 1–2):** terreno lee solo las capas visibles por píxel (igual píxel a píxel) y las normales del suelo se apagan a 22–30 m (la roca no); pasto de `Island` con malla de 6 triángulos desde 12 m (`Tools/suelo/island_far_cards.py`). `PerfProbe`: `tfull`, `tnearN`, `covfar0`, `debris0`, `at=x_z_yaw_pitch`, `home`; `terrain0`/`basemapN`/`pixerrN`/`cover0` actúan en las dos islas.
+- **Rendimiento 5.0–5.1:** pasto de `Island` con malla de 6 triángulos desde 12 m. El shader de terreno con `textureGrad` en ramas (`a20e03b`) salió 2–3,5× más lento en el Redmi: revertido al de `b7a2ba9`, que sigue por defecto. `PerfProbe` para comparar: `nomask`, `flat`, `nomask+flat`, `basemap25`, `leaves0`, `terrain0`, `covfar0`, `debris0`, `at=x_z_yaw_pitch`, `home`, `dyn`.
 
 ## Falta
-- **Medir en el Redmi** (antes: 10 fps al inicio y 11 en bosque denso a escala 1.0; 17.6 y 19.6 a 0.64): A/B `tfull` y `covfar0`, río, cascada y una prueba caminando.
+- **Medir en el Redmi las variantes y las hojas** y elegir con números y capturas. Base al 64 % (shader viejo): inicio 53 ms, piso 38, bosque denso 51, río 49, cascada 53.
 - Sin aprobar: LOD de troncos y tocones, resolución dinámica (baja y casi no vuelve a subir), agua.
 - Escucha y noche en el móvil; créditos CC BY (`Assets/Art/Imported/CREDITS.md`) en el juego antes de publicar; menú de volumen.
 

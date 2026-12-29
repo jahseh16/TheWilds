@@ -13,7 +13,8 @@ namespace Wilds
     /// everything. The value "1" runs the default list. Position switches: "dense" moves the survivor into the densest part
     /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
-    /// longer. Comparisons: "tfull" (original terrain splat path), "tnear12" (normal maps only to 12 m), "covfar0" (Island's
+    /// longer. Comparisons: "nomask" (terrain without mask reads), "flat" (only the rock keeps its normal map), "basemap25",
+    /// "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" / "basemap0" (both islands), "debris0" (logs and stumps). Places (stay for the
     /// next steps): "at=x_z_yaw_pitch", "home" (the spawn point). Nothing changes for players.
     /// </summary>
@@ -86,8 +87,9 @@ namespace Wilds
                 var p = new Vector3(N(0), 0f, N(1)); p.y = Ground(p) + 0.1f;
                 Place(p, N(2), N(3)); return;
             }
-            if (tok == "tfull") { Shader.EnableKeyword("WILDS_TERRAIN_FULL"); undo.Add(() => Shader.DisableKeyword("WILDS_TERRAIN_FULL")); return; }
-            if (tok.StartsWith("tnear")) { Shader.SetGlobalFloat("_WildsTerrainNear", F("tnear")); undo.Add(() => Shader.SetGlobalFloat("_WildsTerrainNear", 0f)); return; }
+            if (tok == "nomask") { Shader.EnableKeyword("WILDS_SPLAT_NOMASK"); undo.Add(() => Shader.DisableKeyword("WILDS_SPLAT_NOMASK")); return; }
+            if (tok == "flat") { Shader.EnableKeyword("WILDS_SPLAT_FLATGROUND"); undo.Add(() => Shader.DisableKeyword("WILDS_SPLAT_FLATGROUND")); return; }
+            if (tok == "leaves0") { RemoveLeaves(); return; }
             if (tok == "covfar0")
             {
                 foreach (var f in FindObjectsByType<CoverField>(FindObjectsSortMode.None))
@@ -243,6 +245,57 @@ namespace Wilds
             if (cc != null) cc.enabled = true;
             if (rig != null) { rig.Yaw = yaw; rig.Pitch = pitch; }
         }
+
+        const float BarkU0 = 772f / 1024f, BarkU1 = 892f / 1024f, BarkV0 = 1f - 508f / 1024f, BarkV1 = 1f - 260f / 1024f;   // Tools/abetos/make.py
+
+        /// <summary>
+        /// Draws every tree, sapling and bush without its foliage (colour, depth prepass and shadow): each mesh is swapped for a
+        /// copy whose alpha-clipped submeshes are empty. The spruces share one material for trunk and needles: their trunk, the
+        /// triangles inside the bark rect of the atlas, is kept.
+        /// </summary>
+        void RemoveLeaves()
+        {
+            int swapped = 0, skipped = 0;
+            foreach (var k in trees.kinds)
+            {
+                var kk = k; Mesh m0 = k.lod0, m1 = k.lod1, m2 = k.lod2;
+                kk.lod0 = Leafless(m0, k.lod0Materials, ref swapped, ref skipped);
+                kk.lod1 = Leafless(m1, k.lod1Materials, ref swapped, ref skipped);
+                kk.lod2 = Leafless(m2, k.lod2Materials, ref swapped, ref skipped);
+                undo.Add(() =>
+                {
+                    if (kk.lod0 != m0) Destroy(kk.lod0); if (kk.lod1 != m1) Destroy(kk.lod1); if (kk.lod2 != m2) Destroy(kk.lod2);
+                    kk.lod0 = m0; kk.lod1 = m1; kk.lod2 = m2;
+                });
+            }
+            Debug.Log($"WildsProbe: leaves off, {swapped} meshes swapped, {skipped} not readable");
+        }
+
+        static Mesh Leafless(Mesh mesh, Material[] mats, ref int swapped, ref int skipped)
+        {
+            if (mesh == null || mats == null) return mesh;
+            if (!mesh.isReadable) { skipped++; return mesh; }
+            var copy = Instantiate(mesh);
+            var uv = mesh.uv;
+            var keep = new List<int>();
+            for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
+            {
+                if (mats[s] == null || mats[s].GetFloat("_Cutoff") <= 0.001f) continue;       // bark stays
+                keep.Clear();
+                if (mats[s].name.StartsWith("Abeto"))
+                {
+                    var t = mesh.GetTriangles(s);
+                    for (int i = 0; i + 2 < t.Length; i += 3)
+                        if (Bark(uv[t[i]]) && Bark(uv[t[i + 1]]) && Bark(uv[t[i + 2]])) { keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); }
+                }
+                if (keep.Count == 0) { keep.Add(0); keep.Add(0); keep.Add(0); }              // a point: nothing is rasterized
+                copy.SetTriangles(keep, s, false);
+            }
+            swapped++;
+            return copy;
+        }
+
+        static bool Bark(Vector2 uv) => uv.x >= BarkU0 - 0.001f && uv.x <= BarkU1 + 0.001f && uv.y >= BarkV0 - 0.001f && uv.y <= BarkV1 + 0.001f;
 
         void SetAvatar(bool on)
         {

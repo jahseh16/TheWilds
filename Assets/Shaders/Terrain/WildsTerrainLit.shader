@@ -111,7 +111,9 @@ Shader "Wilds/Terrain Lit"
             #pragma shader_feature_local_fragment _MASKMAP
             #pragma shader_feature_local_fragment _WILDS_CLIFF
             #pragma shader_feature_local_fragment _WILDS_NEEDLES
-            #pragma multi_compile_fragment _ WILDS_TERRAIN_FULL   // PerfProbe "tfull": the original splat path, to compare
+            // PerfProbe "nomask" / "flat": cheaper terrain to compare on the phone (off for players)
+            #pragma multi_compile_fragment _ WILDS_SPLAT_NOMASK
+            #pragma multi_compile_fragment _ WILDS_SPLAT_FLATGROUND
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
 
