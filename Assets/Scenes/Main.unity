@@ -10515,23 +10515,23 @@ MonoBehaviour:
     mesh: {fileID: 4300000, guid: b3c517d048dda7439ae96e05a7999a6a, type: 2}
     material: {fileID: 2100000, guid: 2df6368b941ce9f23ae255fc34fda104, type: 2}
     radius: 56
-    farMesh: {fileID: 0}
-    farFrom: 0
-    farBlend: 0
+    farMesh: {fileID: 4300000, guid: 5b7e39be5f9ec2644b6b279d3eab25ed, type: 2}
+    farFrom: 12
+    farBlend: 3
   - name: GrassOlive2
     mesh: {fileID: 4300000, guid: 422d0218bb4785094a3448fa9e29e610, type: 2}
     material: {fileID: 2100000, guid: 2df6368b941ce9f23ae255fc34fda104, type: 2}
     radius: 56
-    farMesh: {fileID: 0}
-    farFrom: 0
-    farBlend: 0
+    farMesh: {fileID: 4300000, guid: 1d55475369c54c0a59213fc9c8812451, type: 2}
+    farFrom: 12
+    farBlend: 3
   - name: GrassDry
     mesh: {fileID: 4300000, guid: db5b6a7403af3d8ed962b6be5714dcf7, type: 2}
     material: {fileID: 2100000, guid: d8f57ad072f5706cca069ab4ba38eef8, type: 2}
     radius: 56
-    farMesh: {fileID: 0}
-    farFrom: 0
-    farBlend: 0
+    farMesh: {fileID: 4300000, guid: 63b496f1372fcc18bbf402a3ae4ea7e5, type: 2}
+    farFrom: 12
+    farBlend: 3
   - name: LeavesOak
     mesh: {fileID: 4300000, guid: 1e0a491f674dd85b799d492e68127b01, type: 2}
     material: {fileID: 2100000, guid: 51765025e1474359a94b149f710c4b5e, type: 2}

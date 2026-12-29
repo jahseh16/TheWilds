@@ -58,6 +58,9 @@ namespace Wilds
 
         public int Visible { get; private set; }
 
+        /// <summary>Recomputes the fade bands on the next frame (after a kind's far mesh was switched by PerfProbe).</summary>
+        public void RefreshBands() => appliedScale = -1f;
+
         void Awake()
         {
             int n = data.positions.Length;

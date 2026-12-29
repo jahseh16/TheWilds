@@ -13,7 +13,9 @@ namespace Wilds
     /// everything. The value "1" runs the default list. Position switches: "dense" moves the survivor into the densest part
     /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
-    /// longer. Nothing changes for players.
+    /// longer. Comparisons: "tfull" (original terrain splat path), "tnear12" (normal maps only to 12 m), "covfar0" (Island's
+    /// grass without its far mesh), "terrain0" / "basemap0" (both islands), "debris0" (logs and stumps). Places (stay for the
+    /// next steps): "at=x_z_yaw_pitch", "home" (the spawn point). Nothing changes for players.
     /// </summary>
     public class PerfProbe : MonoBehaviour
     {
@@ -36,13 +38,14 @@ namespace Wilds
 
         string spec;
         UniversalRenderPipelineAsset asset;
-        Light sun; Terrain terrain; CoverField cover; TreeField trees; LightShafts shafts; Canvas[] canvases; Camera cam;
+        Light sun; CoverField cover; TreeField trees; LightShafts shafts; Canvas[] canvases; Camera cam;
         WildlifeField wildlife; AvatarAnimator avatar;
         string[] steps; int step = -1; float t, acc; int frames;
         float settle = 2f, window = 5f;
         readonly float[] samples = new float[4096];
         PlayerController player; CharacterController cc; CameraRig rig; InputBridge input; DynamicResolution dyn;
         bool walking, turning;
+        Vector3 home; float homeYaw, homePitch;
         readonly List<Action> undo = new List<Action>();
 
         System.Collections.IEnumerator Start()
@@ -50,7 +53,6 @@ namespace Wilds
             yield return new WaitForSeconds(8f);           // scene, pools and shaders warmed up
             asset = (UniversalRenderPipelineAsset)QualitySettings.renderPipeline;
             sun = RenderSettings.sun;
-            terrain = Terrain.activeTerrain;
             cover = CoverField.Island();
             trees = FindFirstObjectByType<TreeField>();
             shafts = FindFirstObjectByType<LightShafts>();
@@ -64,6 +66,8 @@ namespace Wilds
             wildlife = FindFirstObjectByType<WildlifeField>();
             avatar = FindFirstObjectByType<AvatarAnimator>();
             if (dyn != null) dyn.enabled = false;           // fixed 100 % unless a step says "dyn"
+            if (player != null) home = player.transform.position;
+            if (rig != null) { homeYaw = rig.Yaw; homePitch = rig.Pitch; }
             steps = spec.Split(';');
             Debug.Log($"WildsProbe: start {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} steps={steps.Length}");
             Next();
@@ -74,6 +78,33 @@ namespace Wilds
             float F(string p) => float.Parse(tok.Substring(p.Length), System.Globalization.CultureInfo.InvariantCulture);
             if (tok == "base" || tok.Length == 0) return;
             if (tok == "dense") { MoveToDenseForest(); return; }
+            if (tok == "home") { Place(home, homeYaw, homePitch); return; }
+            if (tok.StartsWith("at="))
+            {
+                var v = tok.Substring(3).Split('_');
+                float N(int i) => float.Parse(v[i], System.Globalization.CultureInfo.InvariantCulture);
+                var p = new Vector3(N(0), 0f, N(1)); p.y = Ground(p) + 0.1f;
+                Place(p, N(2), N(3)); return;
+            }
+            if (tok == "tfull") { Shader.EnableKeyword("WILDS_TERRAIN_FULL"); undo.Add(() => Shader.DisableKeyword("WILDS_TERRAIN_FULL")); return; }
+            if (tok.StartsWith("tnear")) { Shader.SetGlobalFloat("_WildsTerrainNear", F("tnear")); undo.Add(() => Shader.SetGlobalFloat("_WildsTerrainNear", 0f)); return; }
+            if (tok == "covfar0")
+            {
+                foreach (var f in FindObjectsByType<CoverField>(FindObjectsSortMode.None))
+                    foreach (var k in f.kinds)
+                    {
+                        if (!k.name.StartsWith("Grass") || k.farMesh == null) continue;
+                        var kk = k; var ff = f; var m = k.farMesh;
+                        kk.farMesh = null; ff.RefreshBands(); undo.Add(() => { kk.farMesh = m; ff.RefreshBands(); });
+                    }
+                return;
+            }
+            if (tok == "debris0")
+            {
+                var root = GameObject.Find("ForestDebris");
+                if (root != null) foreach (var r in root.GetComponentsInChildren<Renderer>()) { var rr = r; rr.forceRenderingOff = true; undo.Add(() => rr.forceRenderingOff = false); }
+                return;
+            }
             if (tok == "walk") { walking = true; undo.Add(() => { walking = false; input.UiMove = Vector2.zero; }); return; }
             if (tok == "turn") { turning = true; undo.Add(() => turning = false); return; }
             if (tok == "long") { settle = 8f; window = 8f; undo.Add(() => { settle = 2f; window = 5f; }); return; }
@@ -94,8 +125,8 @@ namespace Wilds
                 return;
             }
             if (tok.StartsWith("covr")) { float o = cover.radiusScale; cover.radiusScale = F("covr"); undo.Add(() => cover.radiusScale = o); return; }
-            if (tok.StartsWith("basemap")) { float o = terrain.basemapDistance; terrain.basemapDistance = F("basemap"); undo.Add(() => terrain.basemapDistance = o); return; }
-            if (tok.StartsWith("pixerr")) { float o = terrain.heightmapPixelError; terrain.heightmapPixelError = F("pixerr"); undo.Add(() => terrain.heightmapPixelError = o); return; }
+            if (tok.StartsWith("basemap")) { foreach (var t in Terrain.activeTerrains) { var tt = t; float o = t.basemapDistance; tt.basemapDistance = F("basemap"); undo.Add(() => tt.basemapDistance = o); } return; }
+            if (tok.StartsWith("pixerr")) { foreach (var t in Terrain.activeTerrains) { var tt = t; float o = t.heightmapPixelError; tt.heightmapPixelError = F("pixerr"); undo.Add(() => tt.heightmapPixelError = o); } return; }
             if (tok == "clip1") { HighQuality.DepthPrimedShading = false; undo.Add(() => HighQuality.DepthPrimedShading = true); return; }
             if (tok == "trans0" || tok == "nmap0")
             {
@@ -183,15 +214,34 @@ namespace Wilds
             else if (tok == "noavatar") { SetAvatar(false); undo.Add(() => SetAvatar(true)); }
             else if (tok == "shadowsoff") { var o = sun.shadows; sun.shadows = LightShadows.None; undo.Add(() => sun.shadows = o); }
             else if (tok == "medsh0") { bool o = trees.mediumShadows; trees.mediumShadows = false; undo.Add(() => trees.mediumShadows = o); }
-            else if (tok == "cover0") { cover.enabled = false; undo.Add(() => cover.enabled = true); }
+            else if (tok == "cover0") { foreach (var f in FindObjectsByType<CoverField>(FindObjectsSortMode.None)) { var ff = f; ff.enabled = false; undo.Add(() => ff.enabled = true); } }
             else if (tok == "tree0") { trees.enabled = false; undo.Add(() => trees.enabled = true); }
             else if (tok == "near0") { NearRenderers("Model", true); undo.Add(() => NearRenderers("Model", false)); }
             else if (tok == "nearsh0") { NearRenderers("Shadow", true); undo.Add(() => NearRenderers("Shadow", false)); }
-            else if (tok == "terrain0") { terrain.drawHeightmap = false; undo.Add(() => terrain.drawHeightmap = true); }
+            else if (tok == "terrain0") { foreach (var t in Terrain.activeTerrains) { var tt = t; tt.drawHeightmap = false; undo.Add(() => tt.drawHeightmap = true); } }
             else if (tok == "shafts0") { shafts.gameObject.SetActive(false); undo.Add(() => shafts.gameObject.SetActive(true)); }
             else if (tok == "ui0") { SetCanvases(false); undo.Add(() => SetCanvases(true)); }
             else if (tok == "empty") { int o = cam.cullingMask; cam.cullingMask = 0; undo.Add(() => cam.cullingMask = o); }
             else Debug.Log("WildsProbe: unknown switch " + tok);
+        }
+
+        /// <summary>World height of the terrain under p (the scene has two).</summary>
+        static float Ground(Vector3 p)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                Vector3 o = t.transform.position, s = t.terrainData.size;
+                if (p.x >= o.x && p.x < o.x + s.x && p.z >= o.z && p.z < o.z + s.z) return t.SampleHeight(p) + o.y;
+            }
+            return p.y;
+        }
+
+        void Place(Vector3 p, float yaw, float pitch)
+        {
+            if (cc != null) cc.enabled = false;
+            player.transform.position = p;
+            if (cc != null) cc.enabled = true;
+            if (rig != null) { rig.Yaw = yaw; rig.Pitch = pitch; }
         }
 
         void SetAvatar(bool on)
@@ -239,11 +289,8 @@ namespace Wilds
                 }
                 if (count > bestDir) { bestDir = count; bestYaw = y; }
             }
-            best.y = terrain.SampleHeight(best) + terrain.transform.position.y + 0.1f;
-            if (cc != null) cc.enabled = false;
-            player.transform.position = best;
-            if (cc != null) cc.enabled = true;
-            if (rig != null) { rig.Yaw = bestYaw; rig.Pitch = 8f; }
+            best.y = Ground(best) + 0.1f;
+            Place(best, bestYaw, 8f);
             Debug.Log($"WildsProbe: dense forest at {best} ({bestCount} trees within 40 m), facing {bestYaw} ({bestDir} trees ahead)");
         }
 
@@ -275,7 +322,7 @@ namespace Wilds
                 int m = Mathf.Min(frames, samples.Length);
                 Array.Sort(samples, 0, m);
                 float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
-                Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | " +
+                Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms, {frames} frames | scale {asset.renderScale:F2} | pos {(player != null ? player.transform.position : Vector3.zero):F0} | " +
                           $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)} | animals {(wildlife != null ? wildlife.ActiveCount : 0)}/{(wildlife != null ? wildlife.VisibleCount : 0)}");
                 Next();
             }

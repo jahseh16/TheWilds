@@ -406,6 +406,113 @@ void HeightBasedSplatModify(inout half4 splatControl, in half4 masks[4])
 }
 #endif
 
+#if !defined(TERRAIN_SPLAT_BASEPASS) && !defined(WILDS_TERRAIN_FULL)
+// The Wilds: the same splat mix, reading only the layers each pixel shows (most of the ground shows one or two of the four).
+//  - masks only where the control map gives the layer some weight; albedo and normal only where it survives the height blend;
+//  - the normal maps of the ground layers only near the camera (they fade out over the last metres of _WildsTerrainNear);
+//    the rock keeps its own at any distance: without it the far cliffs turn flat.
+// Inside the branches the textures are read with explicit gradients (implicit ones are undefined in non-uniform flow).
+// WILDS_TERRAIN_FULL brings back the original path (PerfProbe "tfull"); _WildsTerrainNear 0 means the default distance.
+float _WildsTerrainNear;
+#define WILDS_TERRAIN_NEAR 30.0     // metres
+#define WILDS_NORMAL_FADE 8.0       // metres
+#define WILDS_LAYER_MIN 0.002h      // less than half an 8-bit step
+
+#define WILDS_LAYER_MASK(i, uv, dx, dy) masks[i] = SAMPLE_TEXTURE2D_GRAD(_Mask##i, sampler_Mask0, uv, dx, dy)
+#define WILDS_LAYER_ALBEDO(i, uv, dx, dy) diff[i] = SAMPLE_TEXTURE2D_GRAD(_Splat##i, sampler_Splat0, uv, dx, dy)
+#define WILDS_LAYER_NORMAL(i, w, uv, dx, dy) nrm += (w) * UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Normal##i, sampler_Normal0, uv, dx, dy), _NormalScale##i)
+
+void WildsSplat(Varyings IN, half4 hasMask, inout half4 splatControl, out half4 masks[4], out half3 mixedDiffuse,
+                out half4 defaultSmoothness, inout half3 mixedNormal)
+{
+    float2 uv0 = IN.uvSplat01.xy, uv1 = IN.uvSplat01.zw, uv2 = IN.uvSplat23.xy, uv3 = IN.uvSplat23.zw;
+    float2 dx0 = ddx(uv0), dy0 = ddy(uv0), dx1 = ddx(uv1), dy1 = ddy(uv1);
+    float2 dx2 = ddx(uv2), dy2 = ddy(uv2), dx3 = ddx(uv3), dy3 = ddy(uv3);
+    half4 painted = step(WILDS_LAYER_MIN, splatControl);
+
+    half4 diff[4];
+    diff[0] = 0.0h; diff[1] = 0.0h; diff[2] = 0.0h; diff[3] = 0.0h;
+    masks[0] = 0.5h; masks[1] = 0.5h; masks[2] = 0.5h; masks[3] = 0.5h;
+#ifdef _MASKMAP
+    UNITY_BRANCH if (painted.r > 0.5h && hasMask.x > 0.5h) WILDS_LAYER_MASK(0, uv0, dx0, dy0);
+#ifdef _WILDS_NEEDLES
+    // layer 1 has no mask here (its slot holds the needles): its relief is the brightness of its own colour, read once
+    UNITY_BRANCH if (painted.g > 0.5h) WILDS_LAYER_ALBEDO(1, uv1, dx1, dy1);
+    masks[1] = half4(0.0h, 1.0h, saturate(dot(diff[1].rgb, half3(0.21h, 0.72h, 0.07h)) * 5.0h), 0.0h);
+#else
+    UNITY_BRANCH if (painted.g > 0.5h && hasMask.y > 0.5h) WILDS_LAYER_MASK(1, uv1, dx1, dy1);
+#endif
+    UNITY_BRANCH if (painted.b > 0.5h && hasMask.z > 0.5h) WILDS_LAYER_MASK(2, uv2, dx2, dy2);
+    UNITY_BRANCH if (painted.a > 0.5h && hasMask.w > 0.5h) WILDS_LAYER_MASK(3, uv3, dx3, dy3);
+#endif
+    masks[0] = masks[0] * _MaskMapRemapScale0.rgba + _MaskMapRemapOffset0.rgba;
+    masks[1] = masks[1] * _MaskMapRemapScale1.rgba + _MaskMapRemapOffset1.rgba;
+    masks[2] = masks[2] * _MaskMapRemapScale2.rgba + _MaskMapRemapOffset2.rgba;
+    masks[3] = masks[3] * _MaskMapRemapScale3.rgba + _MaskMapRemapOffset3.rgba;
+
+#ifdef _TERRAIN_BLEND_HEIGHT
+    if (_NumLayersCount <= 4)
+        HeightBasedSplatModify(splatControl, masks);
+    half4 shown = step(WILDS_LAYER_MIN, splatControl);
+#else
+    half4 shown = painted;      // the density blend below needs the alpha of every painted layer
+#endif
+
+    UNITY_BRANCH if (shown.r > 0.5h) WILDS_LAYER_ALBEDO(0, uv0, dx0, dy0);
+#ifndef _WILDS_NEEDLES
+    UNITY_BRANCH if (shown.g > 0.5h) WILDS_LAYER_ALBEDO(1, uv1, dx1, dy1);
+#elif !defined(_MASKMAP)
+    UNITY_BRANCH if (shown.g > 0.5h) WILDS_LAYER_ALBEDO(1, uv1, dx1, dy1);
+#endif
+    UNITY_BRANCH if (shown.b > 0.5h) WILDS_LAYER_ALBEDO(2, uv2, dx2, dy2);
+    UNITY_BRANCH if (shown.a > 0.5h) WILDS_LAYER_ALBEDO(3, uv3, dx3, dy3);
+
+    defaultSmoothness = half4(diff[0].a, diff[1].a, diff[2].a, diff[3].a) * half4(_Smoothness0, _Smoothness1, _Smoothness2, _Smoothness3);
+
+#ifndef _TERRAIN_BLEND_HEIGHT // density blending, as in SplatmapMix
+    if (_NumLayersCount <= 4)
+    {
+        half4 opacityAsDensity = saturate((half4(diff[0].a, diff[1].a, diff[2].a, diff[3].a) - (1 - splatControl)) * 20.0);
+        opacityAsDensity += 0.001h * splatControl;
+        half4 useOpacityAsDensityParam = { _DiffuseRemapScale0.w, _DiffuseRemapScale1.w, _DiffuseRemapScale2.w, _DiffuseRemapScale3.w };
+        splatControl = lerp(opacityAsDensity, splatControl, useOpacityAsDensityParam);
+    }
+#endif
+    half weight = dot(splatControl, 1.0h);
+    splatControl /= (weight + HALF_MIN);
+
+    mixedDiffuse = diff[0].rgb * (_DiffuseRemapScale0.rgb * splatControl.r) + diff[1].rgb * (_DiffuseRemapScale1.rgb * splatControl.g)
+                 + diff[2].rgb * (_DiffuseRemapScale2.rgb * splatControl.b) + diff[3].rgb * (_DiffuseRemapScale3.rgb * splatControl.a);
+
+#ifdef _NORMALMAP
+    float reach = _WildsTerrainNear > 0.0 ? _WildsTerrainNear : WILDS_TERRAIN_NEAR;
+    half detail = (half)saturate((reach - distance(IN.positionWS, GetCameraPositionWS())) / WILDS_NORMAL_FADE);
+    half3 nrm = half(0.0);
+    // layer 2 is the rock of both islands: the cliffs keep their relief at any distance
+    UNITY_BRANCH if (splatControl.b > WILDS_LAYER_MIN) WILDS_LAYER_NORMAL(2, splatControl.b, uv2, dx2, dy2);
+    half ground = splatControl.r + splatControl.g + splatControl.a;
+    UNITY_BRANCH if (detail > 0.0h)
+    {
+        half3 flatPart = half3(0.0h, 0.0h, ground * (1.0h - detail));
+        half3 rockPart = nrm;
+        nrm = half(0.0);
+        UNITY_BRANCH if (splatControl.r > WILDS_LAYER_MIN) WILDS_LAYER_NORMAL(0, splatControl.r, uv0, dx0, dy0);
+        UNITY_BRANCH if (splatControl.g > WILDS_LAYER_MIN) WILDS_LAYER_NORMAL(1, splatControl.g, uv1, dx1, dy1);
+        UNITY_BRANCH if (splatControl.a > WILDS_LAYER_MIN) WILDS_LAYER_NORMAL(3, splatControl.a, uv3, dx3, dy3);
+        nrm = rockPart + flatPart + nrm * detail;
+    }
+    else
+        nrm.z += ground;
+    #if !HALF_IS_FLOAT
+        nrm.z += half(0.01);
+    #else
+        nrm.z += 1e-5f;
+    #endif
+    mixedNormal = normalize(nrm);
+#endif
+}
+#endif
+
 void SplatmapFinalColor(inout half4 color, half fogCoord)
 {
     color.rgb *= color.a;
@@ -585,9 +692,10 @@ void SplatmapFragment(
     half4 splatControl = SAMPLE_TEXTURE2D(_Control, sampler_Control, splatUV);
 
     half4 masks[4];
-    ComputeMasks(masks, hasMask, IN, splatControl);
-
+    half4 defaultSmoothness;
     half alpha = dot(splatControl, 1.0h);
+#ifdef WILDS_TERRAIN_FULL
+    ComputeMasks(masks, hasMask, IN, splatControl);
 #ifdef _TERRAIN_BLEND_HEIGHT
     // disable Height Based blend when there are more than 4 layers (multi-pass breaks the normalization)
     if (_NumLayersCount <= 4)
@@ -596,9 +704,12 @@ void SplatmapFragment(
 
     half weight;
     half4 mixedDiffuse;
-    half4 defaultSmoothness;
     SplatmapMix(IN.uvMainAndLM, IN.uvSplat01, IN.uvSplat23, splatControl, weight, mixedDiffuse, defaultSmoothness, normalTS);
     half3 albedo = mixedDiffuse.rgb;
+#else
+    half3 albedo;
+    WildsSplat(IN, hasMask, splatControl, masks, albedo, defaultSmoothness, normalTS);
+#endif
 
     half4 defaultMetallic = half4(_Metallic0, _Metallic1, _Metallic2, _Metallic3);
     half4 defaultOcclusion = half4(_MaskMapRemapScale0.g, _MaskMapRemapScale1.g, _MaskMapRemapScale2.g, _MaskMapRemapScale3.g) +
