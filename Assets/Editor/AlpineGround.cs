@@ -17,7 +17,7 @@ namespace Wilds.EditorTools
     ///  - bare soil: clearings of a few metres in the meadow, round the boulders and the logs, and mud along the water;
     ///  - fallen logs and stumps at the edge of the forest;
     ///  - ground cover: dense patches of grass (3D tufts near, a card further away) with bare ground in between, ferns under the
-    ///    trees, nettles and brush by the rocks and the banks, few flowers, small stones.
+    ///    trees, nettles and brush by the rocks and the banks, few flowers, small stones, reeds in groups along the river.
     /// Repeatable. The paint starts from the weights found the first time: they are kept in Temp/ for the rest of the Editor
     /// session; in a later session the paint is left as it is and only the rest is redone. Rocks, trees and heights are only read.
     /// </summary>
@@ -28,8 +28,8 @@ namespace Wilds.EditorTools
         const string AtlasPath = "Assets/Art/Imported/Alpine/Grass/AlpineGrassAtlas.png";
         const string LayerDir = "Assets/Art/Imported/Alpine/Layers";
         const string CoverDataPath = Gen + "/CoverExtension.asset", CoverName = "GroundCover_Extension", DebrisName = "Debris_Extension";
-        const string WeightCache = "Temp/AlpineGround_weights.bytes";
-        const float ClearShare = 0.22f, PatchShare = 0.45f;     // of the meadow: bare soil, dense grass
+        internal const string WeightCache = "Temp/AlpineGround_weights.bytes";
+        const float ClearShare = 0.35f, PatchShare = 0.45f;     // of the meadow: bare soil, dense grass
         const int GrassCap = 95000;
 
         static float Smooth(float a, float b, float x) => ValleyWetSoil.Smooth(a, b, x);
@@ -163,6 +163,49 @@ namespace Wilds.EditorTools
             return old;
         }
 
+        /// <summary>
+        /// A clump of reeds, 1.6 m tall: long blades that rise almost straight and lean out near the tip, and a few brown heads over
+        /// them. Strips cut close to the pictures of AlpineGrassAtlas (ambientCG Foliage 005 and 002), so little of what is drawn is
+        /// transparent. The far version has fewer and wider blades.
+        /// </summary>
+        static Mesh Reeds(string name, int blades, float width, int parts, int heads, float headWidth, int seed)
+        {
+            var rnd = new System.Random(seed); float R() => (float)rnd.NextDouble();
+            var g = new MeshGeo(1);
+            void Strip(Vector3 root, float yaw, float height, float half, float lean, int n, System.Func<float, float, Vector2> uv)
+            {
+                var side = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                float to = R() * 6.283f; var dir = new Vector3(Mathf.Cos(to), 0f, Mathf.Sin(to)); var away = new Vector3(root.x, 0f, root.z);
+                if (away.sqrMagnitude > 0.003f) dir = (dir * 0.6f + away.normalized).normalized;
+                int first = g.Count;
+                for (int k = 0; k <= n; k++)
+                {
+                    float f = k / (float)n; var p = root + Vector3.up * (height * (f - 0.10f * lean * f * f)) + dir * (height * lean * f * f * 0.55f);
+                    for (int e = -1; e <= 1; e += 2)
+                        g.Vtx(p + side * (half * e), Vector3.Lerp(side * e + dir * 0.4f, Vector3.up, 0.7f), uv(f, e * 0.5f + 0.5f), Mathf.Lerp(0.38f, 1f, Mathf.Clamp01(f * 1.6f)), f * f);
+                }
+                for (int k = 0; k < n; k++) { int a = first + k * 2; g.Tri(0, a, a + 2, a + 1); g.Tri(0, a + 1, a + 2, a + 3); }
+            }
+            Vector3 Root(float spread) { float a = R() * 6.283f, d = Mathf.Sqrt(R()) * spread; return new Vector3(Mathf.Cos(a) * d, -0.05f, Mathf.Sin(a) * d); }
+            for (int i = 0; i < blades; i++)
+            {
+                bool dead = i % 7 == 6, wide = i % 2 == 0;                   // now and then a straw-coloured one
+                float u0 = dead ? 0.160f : wide ? 0.105f : 0.170f, u1 = dead ? 0.800f : wide ? 0.940f : 0.890f, v0 = dead ? 0.598f : wide ? 0.870f : 0.735f, v1 = dead ? 0.634f : wide ? 0.914f : 0.771f;
+                Strip(Root(0.34f), R() * 3.1416f, Mathf.Lerp(0.95f, 1.6f, Mathf.Sqrt(R())), width * (0.85f + 0.3f * R()), 0.14f + 0.62f * R() * R(), parts, (f, e) => new Vector2(Mathf.Lerp(u0, u1, f), Mathf.Lerp(v0, v1, e)));
+            }
+            float[] su0 = { 0.826f, 0.388f }, su1 = { 0.893f, 0.452f };
+            for (int i = 0; i < heads; i++)
+            {
+                int q = i % 2;
+                Strip(Root(0.26f), R() * 3.1416f, 1.45f + 0.35f * R(), headWidth, 0.06f + 0.14f * R(), 2, (f, e) => new Vector2(Mathf.Lerp(su0[q], su1[q], e), Mathf.Lerp(0.026f, 0.452f, f)));
+            }
+            string path = Gen + "/Floor/" + name + ".asset";
+            var mesh = g.ToMesh(name); var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (old == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+            EditorUtility.CopySerialized(mesh, old); EditorUtility.SetDirty(old); Object.DestroyImmediate(mesh);
+            return old;
+        }
+
         // ------------------------------------------------------------------ what the rules read
         class Site
         {
@@ -211,7 +254,7 @@ namespace Wilds.EditorTools
             public float AboveWater(float x, float z) => g.Height(x, z) - water.level[water.Index(x, z)];
         }
 
-        static float ClearNoise(float x, float z) => 0.68f * Noise(x, z, 8.5f, 23.7f) + 0.32f * Noise(x, z, 3.1f, 57.1f);
+        static float ClearNoise(float x, float z) => 0.68f * Noise(x, z, 7f, 23.7f) + 0.32f * Noise(x, z, 2.7f, 57.1f);
         static float PatchNoise(float x, float z) => 0.62f * Noise(x, z, 6.5f, 91.3f) + 0.38f * Noise(x, z, 2.6f, 14.9f);
 
         static float Percentile(List<float> v, float share) { v.Sort(); return v.Count == 0 ? 1f : v[Mathf.Clamp((int)(v.Count * share), 0, v.Count - 1)]; }
@@ -256,14 +299,15 @@ namespace Wilds.EditorTools
                     }
             }
 
-            float Clear(float x, float z, float dist) => ClearNoise(x, z) + 0.10f * (1f - Smooth(3f, 14f, dist));
+            var hollow = ValleyWetSoil.Hollows(s.t, res);                  // damp low ground: more soil there
+            float Clear(float x, float z, int i) => ClearNoise(x, z) + 0.10f * (1f - Smooth(3f, 14f, s.water.dist[i])) + 0.10f * hollow[i];
             var sample = new List<float>();
             for (int z = 0; z < res; z += 2)
                 for (int x = 0; x < res; x += 2)
                     if (a[z, x, 1] > 0.5f)
                     {
                         float wx = s.o.x + (x + 0.5f) * texel, wz = s.o.z + (z + 0.5f) * texel;
-                        if (s.Faces(wx, wz)) sample.Add(Clear(wx, wz, s.water.dist[z * res + x]));
+                        if (s.Faces(wx, wz)) sample.Add(Clear(wx, wz, z * res + x));
                     }
             float limit = Percentile(sample, 1f - ClearShare);
 
@@ -276,7 +320,7 @@ namespace Wilds.EditorTools
                     float p0 = a[z, x, 0], p1 = a[z, x, 1], p2 = a[z, x, 2], p3 = a[z, x, 3];
                     before += p1;
                     float fine = Noise(wx, wz, 1.7f, 71.9f);
-                    float soil = Smooth(limit - 0.035f, limit + 0.045f, Clear(wx, wz, dist)) * 0.92f;
+                    float soil = Smooth(limit - 0.035f, limit + 0.045f, Clear(wx, wz, i)) * 0.92f;
                     soil = Mathf.Max(soil, (1f - Smooth(0.1f, 0.7f + 1.3f * fine, edge[i])) * 0.85f);
                     float take = p1 * soil;
                     p1 -= take; p3 += take * 0.86f; p0 += take * 0.14f;
@@ -361,7 +405,8 @@ namespace Wilds.EditorTools
             var fern = new Color(0.74f, 0.80f, 0.62f); var weed = new Color(0.78f, 0.82f, 0.66f);
             CoverField.Kind K(string name, Mesh mesh, Material m, float radius, Mesh far = null) =>
                 new CoverField.Kind { name = name, mesh = mesh, material = m, radius = radius, farMesh = far, farFrom = far != null ? 12f : 0f, farBlend = far != null ? 3f : 0f };
-            const int Olive = 0, Olive2 = 1, Dry = 2, Fern2 = 3, Fern3 = 4, Fern = 5, Nettle = 6, Brush = 7, Gentian = 8, Yellow = 9, Edelweiss = 10, StoneA = 11, StoneB = 12;
+            const int Olive = 0, Olive2 = 1, Dry = 2, Fern2 = 3, Fern3 = 4, Fern = 5, Nettle = 6, Brush = 7, Gentian = 8, Yellow = 9, Edelweiss = 10, StoneA = 11, StoneB = 12, ReedA = 13, ReedB = 14;
+            var reed = Plant(s, "Reed", Mats + "/Floor_Grass.mat", new Color(0.60f, 0.70f, 0.62f), 0.16f, atlas);
             var stone = Load<Material>(RockMeshes + "/Rock_Alpine.mat");
             var kinds = new[]
             {
@@ -378,6 +423,8 @@ namespace Wilds.EditorTools
                 K("edelweiss", Card("edelweiss"), Flower("edelweiss"), 30f),
                 K("piedra_a", Load<Mesh>(RockMeshes + "/Meshes/Rock_Alpine_1_LOD1.asset"), stone, 40f),
                 K("piedra_b", Load<Mesh>(RockMeshes + "/Meshes/Rock_Alpine_3_LOD1.asset"), stone, 40f),
+                K("junco_a", Reeds("Reed_A", 20, 0.034f, 3, 2, 0.062f, 61), reed, 62f, Reeds("Reed_A_Far", 10, 0.066f, 2, 2, 0.080f, 61)),
+                K("junco_b", Reeds("Reed_B", 18, 0.031f, 3, 0, 0f, 87), reed, 62f, Reeds("Reed_B_Far", 9, 0.062f, 2, 0, 0f, 87)),
             };
 
             var rnd = new System.Random(5150); float R() => (float)rnd.NextDouble();
@@ -473,6 +520,43 @@ namespace Wilds.EditorTools
                 {
                     float a = from + (R() - 0.5f) * 3.4f, d = 0.7f + R() * 2.4f; float pick = R();
                     Put(t.x + Mathf.Cos(a) * d, t.y + Mathf.Sin(a) * d, pick < 0.4f ? Fern2 : pick < 0.7f ? Fern3 : Fern, pick < 0.7f ? 0.55f + 0.5f * R() : 0.8f + 0.7f * R(), 2f);
+                }
+            }
+
+            Banks();
+
+            // reeds: loose groups along the river, in the shallows and on the first metre of the bank, with open bank between them
+            void Banks()
+            {
+                var v = RiverSplineBuilder.ReadValleyPath();
+                for (int side = -1; side <= 1; side += 2) Along(v.x, v.z, v.water, side, 150, 8f, 7f, 30f, 5f, 22f, 2.2f, 1.4f, 0.80f, 1.30f);
+                if (v.sx != null) for (int side = -1; side <= 1; side += 2) Along(v.sx, v.sz, v.swater, side, 60, 4f, 1.5f, 5f, 9f, 22f, 0.4f, 0.7f, 0.55f, 0.85f);
+            }
+            // samples are 0.5 to 0.9 m apart; `into` and `out` = how far a group reaches from the water's edge
+            void Along(float[] px, float[] pz, float[] level, int side, int first, float last, float shortest, float longest, float gapLeast, float gapMost, float into, float outTo, float small, float big)
+            {
+                int n = px.Length; float step = Vector2.Distance(new Vector2(px[n / 2], pz[n / 2]), new Vector2(px[n / 2 + 1], pz[n / 2 + 1]));
+                float at = first * step + R() * gapMost;
+                while (at < (n - 1) * step - last)
+                {
+                    float length = Mathf.Lerp(shortest, longest, R() * R()), density = Mathf.Lerp(1.6f, 2.7f, R()), deep = Mathf.Lerp(0.5f, 1f, R());
+                    int many = Mathf.RoundToInt(length * (into + outTo) * deep * density); bool tall = R() < 0.6f;
+                    for (int m = 0; m < many; m++)
+                    {
+                        float f = (R() + R()) * 0.5f, across = R();                                  // thicker in the middle of the group
+                        int i = Mathf.Clamp(Mathf.RoundToInt((at + f * length) / step), 6, n - 7);
+                        var d = new Vector2(px[i + 6] - px[i - 6], pz[i + 6] - pz[i - 6]).normalized; var o = new Vector2(d.y, -d.x) * side;
+                        float edge = 0.4f; while (edge < 13f && g.Height(px[i] + o.x * edge, pz[i] + o.y * edge) < level[i]) edge += 0.2f;
+                        if (edge > 12.5f) continue;
+                        float off = edge + Mathf.Lerp(-into, outTo, across) * Mathf.Lerp(1f, deep, 0.7f);
+                        if (off < 0.35f) continue;
+                        float x = px[i] + o.x * off, z = pz[i] + o.y * off, h = g.Height(x, z);
+                        if (h < 0.9f || level[i] - h > 0.6f || h - level[i] > 0.7f || g.Paint(x, z, 2) > 0.4f || !s.boulders.Free(x, z, 0f, 0.9f) || !s.trunks.Free(x, z, 0.4f, 1f)) continue;
+                        float size = Mathf.Lerp(small, big, R()) * Mathf.Lerp(1f, 0.78f, Mathf.Abs(f - 0.5f) * 2f), turn = R() * 360f;
+                        int k = R() < (tall ? 0.75f : 0.25f) ? ReedA : ReedB;
+                        sc.Add(new Vector3(x, h - 0.02f, z), turn, size, k, Quaternion.Euler(0f, turn, 0f)); per[k]++;
+                    }
+                    at += length + Mathf.Lerp(gapLeast, gapMost, R());
                 }
             }
 

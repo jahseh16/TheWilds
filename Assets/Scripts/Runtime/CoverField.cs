@@ -69,7 +69,8 @@ namespace Wilds
                 var p = data.positions[i];
                 var q = data.rotation != null && data.rotation.Length == n ? data.rotation[i] : Quaternion.Euler(0, data.yaw[i], 0);
                 matrices[i] = Matrix4x4.TRS(p, q, Vector3.one * data.scale[i]);
-                radius[i] = 1.6f * Mathf.Max(1f, data.scale[i]);
+                float over = Mathf.Max(0f, kinds[data.kind[i]].mesh.bounds.max.y * data.scale[i] - 1.5f);      // reeds stand taller than the box below
+                radius[i] = 1.6f * Mathf.Max(1f, data.scale[i]) + over;
                 min = Vector2.Min(min, new Vector2(p.x, p.z)); max = Vector2.Max(max, new Vector2(p.x, p.z));
             }
             if (n == 0) { min = max = Vector2.zero; }
@@ -85,7 +86,8 @@ namespace Wilds
                 var p = data.positions[i];
                 int c = (int)((p.x - origin.x) / chunkSize) + (int)((p.z - origin.y) / chunkSize) * cw;
                 tmp[c].Add(i);
-                var b = new Bounds(p + Vector3.up * 0.6f, new Vector3(2.5f, 1.8f, 2.5f));
+                float over = Mathf.Max(0f, kinds[data.kind[i]].mesh.bounds.max.y * data.scale[i] - 1.5f);
+                var b = new Bounds(p + Vector3.up * (0.6f + over * 0.5f), new Vector3(2.5f, 1.8f + over, 2.5f));
                 if (has[c]) chunkBounds[c].Encapsulate(b); else { chunkBounds[c] = b; has[c] = true; }
             }
             chunkItems = new int[tmp.Length][];

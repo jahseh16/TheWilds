@@ -75,11 +75,44 @@ namespace Wilds.EditorTools
         internal static float Smooth(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
         internal static float Noise(float x, float z, float scale, float seed) => Mathf.Clamp01(Mathf.PerlinNoise(x / scale + seed, z / scale + seed * 1.7f));
 
-        /// <summary>Wetness 0..255 per mask texel, or null for a terrain without river (Island).</summary>
+        /// <summary>0..1 per texel: gentle ground that lies lower than what surrounds it (some 9 m around), where water gathers.</summary>
+        internal static float[] Hollows(Terrain t, int res)
+        {
+            var o = t.transform.position; float texel = t.terrainData.size.x / res;
+            var y = new float[res * res];
+            for (int z = 0; z < res; z++)
+                for (int x = 0; x < res; x++) y[z * res + x] = t.SampleHeight(new Vector3(o.x + (x + 0.5f) * texel, 0f, o.z + (z + 0.5f) * texel)) + o.y;
+            int r = Mathf.Max(1, Mathf.RoundToInt(8.2f / texel));
+            var mean = (float[])y.Clone();
+            for (int pass = 0; pass < 4; pass++)                       // two box blurs in x and two in z
+            {
+                var to = new float[mean.Length]; int step = pass % 2 == 0 ? 1 : res, line = pass % 2 == 0 ? res : 1;
+                for (int l = 0; l < res; l++)
+                {
+                    int At(int i) => l * line + Mathf.Clamp(i, 0, res - 1) * step;
+                    double sum = 0; for (int i = -r; i <= r; i++) sum += mean[At(i)];
+                    for (int i = 0; i < res; i++) { to[At(i)] = (float)(sum / (2 * r + 1)); sum += mean[At(i + r + 1)] - mean[At(i - r)]; }
+                }
+                mean = to;
+            }
+            var hollow = new float[res * res];
+            for (int z = 1; z < res - 1; z++)
+                for (int x = 1; x < res - 1; x++)
+                {
+                    int i = z * res + x; float dx = y[i + 1] - y[i - 1], dz = y[i + res] - y[i - res];
+                    float slope = Mathf.Atan(Mathf.Sqrt(dx * dx + dz * dz) / (2f * texel)) * Mathf.Rad2Deg;
+                    float wx = o.x + (x + 0.5f) * texel, wz = o.z + (z + 0.5f) * texel;
+                    hollow[i] = Smooth(0.35f, 0.75f, mean[i] - y[i] + (Noise(wx, wz, 6f, 27.1f) - 0.5f) * 0.5f) * (1f - Smooth(9f, 17f, slope)) * Smooth(1f, 2f, y[i]) * (1f - Smooth(24f, 32f, y[i]));
+                }
+            return hollow;
+        }
+
+        /// <summary>Wetness 0..255 per mask texel (banks, stream, hollows, sea strand), or null for a terrain without river (Island).</summary>
         public static byte[] Wetness(Terrain t, int res)
         {
             if (t.name != Valley) return null;
             var g = ReadWater(t, res); if (g == null) return null;
+            var hollow = Hollows(t, res);
             var wet = new byte[res * res];
             for (int z = 0; z < res; z++)
                 for (int x = 0; x < res; x++)
@@ -91,7 +124,7 @@ namespace Wilds.EditorTools
                     float bank = (1f - Smooth(0.4f, 2.2f + 2.6f * n, g.dist[i])) * (1f - Smooth(0.35f, 1.3f, y - g.level[i]));
                     if (g.dist[i] == 0f) bank *= Mathf.Lerp(1f, 0.3f, Smooth(0.1f, 0.6f, g.level[i] - y));   // submerged: no sheen, stones stay readable
                     float shore = 0.8f * (1f - Smooth(0.2f, 0.7f + 0.9f * n, y));        // the strand along the sea (level 0)
-                    wet[i] = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(Mathf.Max(bank, shore)));
+                    wet[i] = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(Mathf.Max(Mathf.Max(bank, shore), g.dist[i] > 0f ? 0.7f * hollow[i] : 0f)));
                 }
             return wet;
         }

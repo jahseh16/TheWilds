@@ -428,8 +428,8 @@ namespace Wilds.EditorTools
     /// Builds the water of a RiverSpline. Shared rules:
     ///  - curves are centripetal Catmull-Rom (alpha 0.5: no cusps or self-intersections inside a segment, Yuksel, Schaefer &
     ///    Keyser 2011);
-    ///  - every cross-section has 7 vertices: an outer skirt on each side that always ends under the terrain, the bank vertices
-    ///    and three inside; rows every ~0.75 m;
+    ///  - every cross-section has 9 vertices: an outer skirt on each side that always ends under the terrain, the bank vertices
+    ///    and five inside; rows every ~0.75 m;
     ///  - stretches dropping >= fallSlope m per m (>= 1 m in total) are the waterfall: a separate Water_Cascada mesh (white water,
     ///    vertex G) sharing the border vertices with the river (no gap), laid on the upper hull of the cliff profile (smooth,
     ///    never inside the rock), with an even depth and one flow direction per curtain so the foam streaks do not band;
@@ -447,7 +447,7 @@ namespace Wilds.EditorTools
         const string BucketMap = "Assets/Art/Generated/Island2/Water/Bucket/Island2_WaterLevels.bytes";
         const float Step = 0.75f;
         const float SeaLevel = 0f;
-        const int V = 7;
+        const int V = 9;
 
         public static float Ground(Terrain t, Vector2 xz)
         {
@@ -593,7 +593,7 @@ namespace Wilds.EditorTools
         static Color VColor(float y, float g, float across01, bool skirt, float foam, float fade)
         {
             float a = Mathf.Abs(across01);                       // 0 = middle, 1 = bank
-            float vis = skirt ? 0f : Mathf.Max(y - g, 1.2f * (1f - a));
+            float vis = skirt ? 0f : Mathf.Max(y - g, 0.35f * (1f - a));      // the real depth: bars and riffles look shallow
             var c = new Color(Mathf.Clamp01(vis / 16f), foam, 0f, fade);
             if (foam >= 1f) c.r = skirt ? 0f : 2.5f * (1f - 0.6f * a) / 16f;      // white water: an even depth across the curtain
             else if (foam > 0f) c.r = Mathf.Max(c.r, 0.15f * (1f - a));
@@ -643,7 +643,7 @@ namespace Wilds.EditorTools
             Falls(W, along, r.fallSlope, rw);
             rw.length = along[n - 1];
 
-            float[] ts = { -1.18f, -1f, -0.5f, 0f, 0.5f, 1f, 1.18f };
+            float[] ts = { -1.18f, -1f, -0.7f, -0.35f, 0f, 0.35f, 0.7f, 1f, 1.18f };
             for (int k = 0; k < n; k++)
             {
                 var rt = new Vector2(rw.tan[k].y, -rw.tan[k].x);
@@ -710,7 +710,7 @@ namespace Wilds.EditorTools
             Falls(S, along, r.fallSlope, rw);
             rw.length = along[n - 1];
 
-            float[] ts = { -0.2f, 0f, 0.25f, 0.5f, 0.75f, 1f, 1.2f };       // across, from the left bank (0) to the right bank (1)
+            float[] ts = { -0.2f, 0f, 0.13f, 0.3f, 0.5f, 0.7f, 0.87f, 1f, 1.2f };       // across, from the left bank (0) to the right bank (1)
             int inAir = 0;
             for (int k = 0; k < n; k++)
             {
@@ -729,7 +729,7 @@ namespace Wilds.EditorTools
                     float g = G(p.x, p.z);
                     float y = p.y;
                     if (skirt) { y = Mathf.Min(y, g - 0.25f); if (y > g + 0.05f) rw.floating++; }
-                    else if ((j == 1 || j == 5) && y > g + 0.3f) inAir++;            // a bank point the user left in the air
+                    else if ((j == 1 || j == V - 2) && y > g + 0.3f && g > SeaLevel) inAir++;            // a bank point the user left in the air
                     rw.vp[k * V + j] = new Vector3(p.x, y, p.z);
                     rw.vc[k * V + j] = VColor(y, g, Mathf.Abs(tc * 2f - 1f), skirt, rw.foam[k], fade);
                     rw.vu[k * V + j] = flow;
@@ -865,12 +865,20 @@ namespace Wilds.EditorTools
         }
 
         // ---------------------------------------------------------------- the valley river from the sculpted path
-        [System.Serializable] class ValleyPath { public float[] x, z, bed, water; public float halfBed; }
+        [System.Serializable] internal class ValleyPath
+        {
+            public float[] x, z, bed, water, left, right;       // left / right: how far each bank may be from the middle (m)
+            public float halfBed;
+            public float[] sx, sz, swater, shalf;               // the side stream: middle line, water level, half width
+            public float[] spurs;                               // x, z, direction x, z of each spur of land (rocks go on its tip)
+        }
+        internal static ValleyPath ReadValleyPath() => JsonUtility.FromJson<ValleyPath>(File.ReadAllText(PathFile));
 
         /// <summary>
-        /// Wilds -> Río y poza del valle: rebuilds Rio_Valle (two banks) and Poza_Valle (round lake) of Island_Extension from
-        /// the path file the channel was carved with. Each bank is where the terrain rises over the water level, so the water
-        /// fills the carved channel exactly. The two objects stay editable in "Ríos por Puntos".
+        /// Wilds -> Río y poza del valle: rebuilds Rio_Valle and Arroyo_Valle (two banks) and Poza_Valle (round lake) of
+        /// Island_Extension from the path file the channel was carved with (Tools/rio/make.py). Each bank point is put a little
+        /// inside the ground that rises over the water level, so the water fills the carved channel exactly and its edge is the
+        /// terrain's. The objects stay editable in "Ríos por Puntos".
         /// </summary>
         [MenuItem("Wilds/Río y poza del valle (Island_Extension)")]
         public static void BuildValleyMenu() => Debug.Log(BuildValley());
@@ -879,7 +887,7 @@ namespace Wilds.EditorTools
         {
             var terrain = ValleyTerrain();
             if (terrain == null) return "Ríos: no " + TerrainName + " in the scene.";
-            var path = JsonUtility.FromJson<ValleyPath>(File.ReadAllText(PathFile));
+            var path = ReadValleyPath();
             var root = GameObject.Find(WaterRoot);
             if (root == null) root = new GameObject(WaterRoot);
             RiverSpline Fresh(string name, RiverKind kind)
@@ -898,52 +906,70 @@ namespace Wilds.EditorTools
             pool.points.Add(new Vector3(centre.x, PoolLevel, centre.y));
             pool.lakeLevel = PoolLevel; pool.lakeRadius = PoolRadius;
 
-            // the river: a cross-section every SectionEvery metres, from the pool's lip to the sea
-            const float SectionEvery = 4f, MaxHalf = 7.5f;
+            int first = 0;                                                          // the river starts at the pool's lip: over the pool it hung in the air
+            for (int i = 0; i < path.x.Length; i++) if (Vector2.Distance(new Vector2(path.x[i], path.z[i]), centre) < PoolRadius - 3f) first = i + 1;
             var river = Fresh("Rio_Valle", RiverKind.DosOrillas);
-            river.rowStep = 1.5f; river.fallSlope = 0.8f;
-            int n = path.x.Length;
-            float walked = SectionEvery;
-            for (int i = 0; i < n; i++)
+            river.rowStep = 2f; river.fallSlope = 0.8f;
+            Banks(river, terrain, path.x, path.z, path.water, path.bed, path.left, path.right, first, 3f, 1.5f);
+            string report = Generate(pool) + "\n" + Generate(river);
+
+            if (path.sx != null && path.sx.Length > 8)
             {
-                if (i > 0) walked += Vector2.Distance(new Vector2(path.x[i], path.z[i]), new Vector2(path.x[i - 1], path.z[i - 1]));
-                var c = new Vector2(path.x[i], path.z[i]);
-                if (walked < SectionEvery && i < n - 1) continue;
-                if (Vector2.Distance(c, centre) < PoolRadius - 1f) continue;                 // inside the pool
-                float level = path.water[i];
-                if (path.bed[i] < SeaLevel - 1.5f) break;                                       // under the sea: the sea sheet covers it
-                walked = 0f;
-                var d = new Vector2(path.x[Mathf.Min(i + 4, n - 1)] - path.x[Mathf.Max(i - 4, 0)], path.z[Mathf.Min(i + 4, n - 1)] - path.z[Mathf.Max(i - 4, 0)]).normalized;
-                var across = new Vector2(d.y, -d.x);                                           // to the right, looking downstream
-                float Half(float side)
-                {
-                    float o = 1.5f;
-                    while (o < MaxHalf && Ground(terrain, c + across * (side * o)) < level + 0.08f) o += 0.25f;
-                    return o;
-                }
-                float hl = Half(-1f), hr = Half(1f);
-                Vector2 l = c - across * hl, rr = c + across * hr;
-                river.left.Add(new Vector3(l.x, level, l.y));
-                river.right.Add(new Vector3(rr.x, level, rr.y));
+                var stream = Fresh("Arroyo_Valle", RiverKind.DosOrillas);
+                stream.rowStep = 1.5f; stream.fallSlope = 1.2f;
+                var reach = new float[path.shalf.Length]; for (int i = 0; i < reach.Length; i++) reach[i] = path.shalf[i] + 1.1f;
+                Banks(stream, terrain, path.sx, path.sz, path.swater, null, reach, reach, 0, 2f, 0.5f);
+                report += "\n" + Generate(stream);
             }
-            EnsureRiverMaterial();
-            return Generate(pool) + "\n" + Generate(river);
+            return report;
         }
 
-        /// <summary>Glacial turquoise for Wilds/WaterLite with vertex water: no textures, its own material (Island's water is not touched).</summary>
+        /// <summary>Bank points every `every` m (1 m where the water falls), each where the terrain rises over the level or a little farther in.</summary>
+        static void Banks(RiverSpline r, Terrain terrain, float[] x, float[] z, float[] level, float[] bed, float[] left, float[] right, int first, float every, float from)
+        {
+            int n = x.Length; float walked = 1e3f;
+            Vector2 C(int i) => new Vector2(x[i], z[i]);
+            Vector2 Across(int i) { var d = (C(Mathf.Min(i + 6, n - 1)) - C(Mathf.Max(i - 6, 0))).normalized; return new Vector2(d.y, -d.x); }     // right, looking downstream
+            for (int i = first; i < n; i++)
+            {
+                if (i > first) walked += Vector2.Distance(C(i), C(i - 1));
+                bool steep = level[Mathf.Max(i - 6, 0)] - level[Mathf.Min(i + 6, n - 1)] > 2f;
+                if (walked < (steep ? 1f : every) && i < n - 1) continue;
+                if (bed != null && bed[i] < SeaLevel - 1.5f) break;                     // under the sea: the sea sheet covers it
+                walked = 0f;
+                float Half(float side, float most)
+                {
+                    float o = 0f;
+                    for (int k = Mathf.Max(i - 3, first); k <= Mathf.Min(i + 3, n - 1); k += 3)      // the widest of the stretch this section stands for
+                    {
+                        float w = from;
+                        while (w < most && Ground(terrain, C(k) + Across(k) * (side * w)) < level[k] + 0.08f) w += 0.25f;
+                        o = Mathf.Max(o, w);
+                    }
+                    foreach (float more in new[] { 1.2f, 0.9f, 0.6f, 0.3f })
+                        if (Ground(terrain, C(i) + Across(i) * (side * (o + more))) >= level[i]) return o + more;
+                    return o;
+                }
+                Vector2 l = C(i) - Across(i) * Half(-1f, left != null && left.Length == n ? left[i] : 7.5f), q = C(i) + Across(i) * Half(1f, right != null && right.Length == n ? right[i] : 7.5f);
+                r.left.Add(new Vector3(l.x, level[i], l.y));
+                r.right.Add(new Vector3(q.x, level[i], q.y));
+            }
+        }
+
+        /// <summary>Olive-brown valley water for Wilds/WaterLite with vertex water: no textures, its own material (Island's water is not touched).</summary>
         static void EnsureRiverMaterial()
         {
             if (AssetDatabase.LoadAssetAtPath<Material>(MatPath) != null) return;
             var m = new Material(Shader.Find("Wilds/WaterLite")) { renderQueue = 2990 };
             m.EnableKeyword("_VERTEXWATER"); m.SetFloat("_VertexWater", 1f);
-            m.SetColor("_ShallowColor", new Color(0.36f, 0.62f, 0.60f));
-            m.SetColor("_DeepColor", new Color(0.06f, 0.25f, 0.29f));
-            m.SetColor("_SkyColor", new Color(0.36f, 0.50f, 0.64f));
-            m.SetFloat("_Absorption", 1.4f);
+            m.SetColor("_ShallowColor", new Color(0.345f, 0.325f, 0.205f));
+            m.SetColor("_DeepColor", new Color(0.13f, 0.125f, 0.08f));
+            m.SetColor("_SkyColor", new Color(0.19f, 0.19f, 0.13f));
+            m.SetFloat("_Absorption", 4.2f);
             m.SetFloat("_WaveStrength", 0.4f);
             m.SetFloat("_WaveScale", 2f);
             m.SetFloat("_FoamWidth", 0.3f);
-            m.SetFloat("_ShoreFoam", 0.25f);
+            m.SetFloat("_ShoreFoam", 0.10f);
             AssetDatabase.CreateAsset(m, MatPath);
         }
 
