@@ -16,9 +16,9 @@ namespace Wilds
         public UniversalRenderPipelineAsset asset;
         public int targetFrameRate = 60;
 
-        [Header("Terrain cost on the phone (measured on the Redmi 15: up to -16 ms)")]
+        [Header("Terrain detail")]
         public bool flatGround = true;                  // ground normal maps off, only the rock keeps its own
-        public float terrainBasemapDistance = 25f;      // past this each terrain patch is one baked texture
+        public float terrainBasemapDistance = 40f;      // past this each terrain patch is one baked texture
 
         [Header("Mountain from afar (Wilds terrain shader)")]
         public Texture2D farRock;                     // real rock scan for the far terrain (limestone, rock023)
@@ -53,7 +53,15 @@ namespace Wilds
 
         void Start()
         {
-            foreach (var t in Terrain.activeTerrains) t.basemapDistance = terrainBasemapDistance;   // Island and Island_Extension
+            foreach (var t in Terrain.activeTerrains) SetBasemapDistance(t, terrainBasemapDistance);
+        }
+
+        // Both islands share the same switch distance. Keep the shader's 28–39 m band in
+        // proportion when PerfProbe changes the distance, including the 100 m scope.
+        internal static void SetBasemapDistance(Terrain terrain, float distance)
+        {
+            terrain.basemapDistance = distance;
+            Shader.SetGlobalFloat("_WildsTerrainFadeScale", 40f / Mathf.Max(1f, distance));
         }
 
         /// <summary>

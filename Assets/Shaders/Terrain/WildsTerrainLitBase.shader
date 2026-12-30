@@ -81,6 +81,7 @@ Shader "Hidden/Wilds/Terrain Lit (Base Pass)"
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local_fragment _WILDS_CLIFF
             #pragma shader_feature_local_fragment _WILDS_NEEDLES
+            #pragma multi_compile_fragment _ WILDS_TERRAIN_MACRO
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
             #define TERRAIN_SPLAT_BASEPASS 1

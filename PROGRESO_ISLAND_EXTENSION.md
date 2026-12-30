@@ -17,6 +17,7 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 ## Falta
 - **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), piso de resolución 0.5, `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
 - Referencia Build 1 (0.5): inicio 39,3 ms; árboles ~8, terreno ~3,7, troncos/tocones ~3,4, UI ~3, pasto ~1,8. Si inicio no llega a 30 FPS: troncos y tocones.
+- **Suelo lejano (sin medir en el Redmi):** basemap 40 m con fundido (Astra) y switches en `PerfProbe`: `anisoN`, `macro`/`macroN`/`macrokN`, `basemapN`, `bmres1024`, `ref`. En editor, ni 80 m ni 1024 cambian lo que se ve; medir `aniso2` y `macro` en el Redmi.
 - Mira real sin hacer: árboles no se dibujan tras 290 m, animales tras 105 m, colisión de árbol solo a 12 m.
 - Sin aprobar: LOD de troncos y tocones, que la resolución dinámica vuelva a subir, agua.
 - Escucha y noche en el móvil; créditos CC BY (`Assets/Art/Imported/CREDITS.md`) en el juego antes de publicar; menú de volumen.

@@ -8,6 +8,9 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DBuffer.hlsl"
 
+float _WildsTerrainFadeScale;   // 40 m / current basemap distance, including scope and probes
+float4 _WildsTerrainMacro;      // PerfProbe "macro": x = 1 / tile (1/m), y = strength
+
 // Far terrain (base pass, beyond basemapDistance): the baked basemap is only colour, so a real rock scan (the limestone,
 // one fetch) is projected vertically along the slope - horizontal strata on the cliffs - and steep faces are shaded a little
 // darker. Flat ground is left as the basemap paints it.
@@ -138,6 +141,19 @@ half3 WildsAlpine(half3 albedo, float3 p, half3 n, half rock)
         half3 m = WildsRockAt(p.xz * kFar, dx.xz * kFar, dy.xz * kFar);
         albedo *= lerp(1.0h, WildsLuma(m) / WILDS_ROCK_MEAN, 0.7h * top);
     }
+
+#ifdef WILDS_TERRAIN_MACRO
+    // PerfProbe "macro" (off by default): grey grain for the far ground, 8-20 m per repeat, from the rock scan both passes
+    // already bind (no extra texture slot). It grows in with distance, finished at the basemap switch, so both passes match.
+    {
+        float dist = distance(p, GetCameraPositionWS()) * _WildsTerrainFadeScale;
+        half amount = (half)smoothstep(12.0, 39.0, dist) * (1.0h - k) * (half)_WildsTerrainMacro.y;
+        // turned 30 degrees, so the grain does not line up with the layer tiles
+        float2 uv = float2(p.x * 0.866 - p.z * 0.5, p.x * 0.5 + p.z * 0.866) * _WildsTerrainMacro.x;
+        half grain = WildsLuma(SAMPLE_TEXTURE2D(WILDS_ROCK_TEX, WILDS_ROCK_SAMPLER, uv).rgb) / WILDS_ROCK_MEAN;
+        albedo *= lerp(1.0h, clamp(grain, 0.5h, 1.6h), amount);
+    }
+#endif
 
     // snow: a wavy line in height; it lies on gentle ground and on the lit ledges of the rock, never on sheer faces
     UNITY_BRANCH if (p.y > WILDS_SNOW_START - 14.0)
@@ -335,15 +351,8 @@ void NormalMapMix(float4 uvSplat01, float4 uvSplat23, inout half4 splatControl, 
     #endif
 }
 
-void SplatmapMix(float4 uvMainAndLM, float4 uvSplat01, float4 uvSplat23, inout half4 splatControl, out half weight, out half4 mixedDiffuse, out half4 defaultSmoothness, inout half3 mixedNormal)
+void SplatmapMix(half4 diffAlbedo[4], float4 uvSplat01, float4 uvSplat23, inout half4 splatControl, out half weight, out half4 mixedDiffuse, out half4 defaultSmoothness, inout half3 mixedNormal)
 {
-    half4 diffAlbedo[4];
-
-    diffAlbedo[0] = SAMPLE_TEXTURE2D(_Splat0, sampler_Splat0, uvSplat01.xy);
-    diffAlbedo[1] = SAMPLE_TEXTURE2D(_Splat1, sampler_Splat0, uvSplat01.zw);
-    diffAlbedo[2] = SAMPLE_TEXTURE2D(_Splat2, sampler_Splat0, uvSplat23.xy);
-    diffAlbedo[3] = SAMPLE_TEXTURE2D(_Splat3, sampler_Splat0, uvSplat23.zw);
-
     // This might be a bit of a gamble -- the assumption here is that if the diffuseMap has no
     // alpha channel, then diffAlbedo[n].a = 1.0 (and _DiffuseHasAlphaN = 0.0)
     // Prior to coming in, _SmoothnessN is actually set to max(_DiffuseHasAlphaN, _SmoothnessN)
@@ -542,7 +551,7 @@ Varyings SplatmapVert(Attributes v)
 #define WILDS_MEAN_LUMA half4(0.034h, 0.131h, 0.172h, 0.169h)
 #endif
 
-void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN, half4 ctl)
+void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN, half4 diffAlbedo[4], half mipBias)
 {
     masks[0] = 0.5h;
     masks[1] = 0.5h;
@@ -553,8 +562,8 @@ void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN, half4 ctl)
     // PerfProbe "nomask": no mask reads. Each layer gets the mean occlusion, height and smoothness of its own mask, and its
     // height also follows the brightness of its colour (read anyway), so one ground still breaks into the other grain by grain.
     half3 lumaW = half3(0.21h, 0.72h, 0.07h);
-    half4 luma = half4(dot(SAMPLE_TEXTURE2D(_Splat0, sampler_Splat0, IN.uvSplat01.xy).rgb, lumaW), dot(SAMPLE_TEXTURE2D(_Splat1, sampler_Splat0, IN.uvSplat01.zw).rgb, lumaW),
-                       dot(SAMPLE_TEXTURE2D(_Splat2, sampler_Splat0, IN.uvSplat23.xy).rgb, lumaW), dot(SAMPLE_TEXTURE2D(_Splat3, sampler_Splat0, IN.uvSplat23.zw).rgb, lumaW));
+    half4 luma = half4(dot(diffAlbedo[0].rgb, lumaW), dot(diffAlbedo[1].rgb, lumaW),
+                       dot(diffAlbedo[2].rgb, lumaW), dot(diffAlbedo[3].rgb, lumaW));
     half4 height = WILDS_MEAN_HEIGHT + (luma - WILDS_MEAN_LUMA) * 2.0h;
     masks[0] = lerp(masks[0], half4(0.0h, WILDS_MEAN_AO.x, height.x, WILDS_MEAN_SMOOTH.x), hasMask.x);
 #ifdef _WILDS_NEEDLES
@@ -565,15 +574,15 @@ void ComputeMasks(out half4 masks[4], half4 hasMask, Varyings IN, half4 ctl)
     masks[2] = lerp(masks[2], half4(0.0h, WILDS_MEAN_AO.z, height.z, WILDS_MEAN_SMOOTH.z), hasMask.z);
     masks[3] = lerp(masks[3], half4(0.0h, WILDS_MEAN_AO.w, height.w, WILDS_MEAN_SMOOTH.w), hasMask.w);
 #elif defined(_MASKMAP)
-    masks[0] = lerp(masks[0], SAMPLE_TEXTURE2D(_Mask0, sampler_Mask0, IN.uvSplat01.xy), hasMask.x);
+    masks[0] = lerp(masks[0], SAMPLE_TEXTURE2D_BIAS(_Mask0, sampler_Mask0, IN.uvSplat01.xy, mipBias), hasMask.x);
 #ifdef _WILDS_NEEDLES
     // the needle litter takes the texture slot of this mask (16 at most on GLES3): the relief of layer 1 is its own brightness
-    masks[1] = half4(0.0h, 1.0h, saturate(dot(SAMPLE_TEXTURE2D(_Splat1, sampler_Splat0, IN.uvSplat01.zw).rgb, half3(0.21h, 0.72h, 0.07h)) * 5.0h), 0.0h);
+    masks[1] = half4(0.0h, 1.0h, saturate(dot(diffAlbedo[1].rgb, half3(0.21h, 0.72h, 0.07h)) * 5.0h), 0.0h);
 #else
-    masks[1] = lerp(masks[1], SAMPLE_TEXTURE2D(_Mask1, sampler_Mask0, IN.uvSplat01.zw), hasMask.y);
+    masks[1] = lerp(masks[1], SAMPLE_TEXTURE2D_BIAS(_Mask1, sampler_Mask0, IN.uvSplat01.zw, mipBias), hasMask.y);
 #endif
-    masks[2] = lerp(masks[2], SAMPLE_TEXTURE2D(_Mask2, sampler_Mask0, IN.uvSplat23.xy), hasMask.z);
-    masks[3] = lerp(masks[3], SAMPLE_TEXTURE2D(_Mask3, sampler_Mask0, IN.uvSplat23.zw), hasMask.w);
+    masks[2] = lerp(masks[2], SAMPLE_TEXTURE2D_BIAS(_Mask2, sampler_Mask0, IN.uvSplat23.xy, mipBias), hasMask.z);
+    masks[3] = lerp(masks[3], SAMPLE_TEXTURE2D_BIAS(_Mask3, sampler_Mask0, IN.uvSplat23.zw, mipBias), hasMask.w);
 #endif
 
     masks[0] *= _MaskMapRemapScale0.rgba;
@@ -618,8 +627,20 @@ void SplatmapFragment(
     float2 splatUV = (IN.uvMainAndLM.xy * (_Control_TexelSize.zw - 1.0f) + 0.5f) * _Control_TexelSize.xy;
     half4 splatControl = SAMPLE_TEXTURE2D(_Control, sampler_Control, splatUV);
 
+    half fade = 0.0h; // Keep the flat0+basemap150 reference unchanged.
+#ifdef WILDS_SPLAT_FLATGROUND
+    // Finish one metre before the patch switch. Bias the existing reads by up to one mip.
+    float dist = distance(IN.positionWS, GetCameraPositionWS()) * _WildsTerrainFadeScale;
+    fade = (half)smoothstep(28.0, 39.0, dist);
+#endif
+    half4 diffAlbedo[4];
+    diffAlbedo[0] = SAMPLE_TEXTURE2D_BIAS(_Splat0, sampler_Splat0, IN.uvSplat01.xy, fade);
+    diffAlbedo[1] = SAMPLE_TEXTURE2D_BIAS(_Splat1, sampler_Splat0, IN.uvSplat01.zw, fade);
+    diffAlbedo[2] = SAMPLE_TEXTURE2D_BIAS(_Splat2, sampler_Splat0, IN.uvSplat23.xy, fade);
+    diffAlbedo[3] = SAMPLE_TEXTURE2D_BIAS(_Splat3, sampler_Splat0, IN.uvSplat23.zw, fade);
+
     half4 masks[4];
-    ComputeMasks(masks, hasMask, IN, splatControl);
+    ComputeMasks(masks, hasMask, IN, diffAlbedo, fade);
 
     half alpha = dot(splatControl, 1.0h);
 #ifdef _TERRAIN_BLEND_HEIGHT
@@ -631,7 +652,8 @@ void SplatmapFragment(
     half weight;
     half4 mixedDiffuse;
     half4 defaultSmoothness;
-    SplatmapMix(IN.uvMainAndLM, IN.uvSplat01, IN.uvSplat23, splatControl, weight, mixedDiffuse, defaultSmoothness, normalTS);
+    SplatmapMix(diffAlbedo, IN.uvSplat01, IN.uvSplat23, splatControl, weight, mixedDiffuse, defaultSmoothness, normalTS);
+    normalTS = lerp(normalTS, half3(0.0h, 0.0h, 1.0h), fade);
     half3 albedo = mixedDiffuse.rgb;
 
     half4 defaultMetallic = half4(_Metallic0, _Metallic1, _Metallic2, _Metallic3);
@@ -648,7 +670,7 @@ void SplatmapFragment(
 
     half4 maskOcclusion = half4(masks[0].g, masks[1].g, masks[2].g, masks[3].g);
     defaultOcclusion = lerp(defaultOcclusion, maskOcclusion, hasMask);
-    half occlusion = dot(splatControl, defaultOcclusion);
+    half occlusion = lerp(dot(splatControl, defaultOcclusion), 1.0h, fade);
     half rock = splatControl.b;      // layer 2 = rock on both islands
 #endif
 

@@ -114,6 +114,7 @@ Shader "Wilds/Terrain Lit"
             // PerfProbe "nomask" / "flat": cheaper terrain to compare on the phone (off for players)
             #pragma multi_compile_fragment _ WILDS_SPLAT_NOMASK
             #pragma multi_compile_fragment _ WILDS_SPLAT_FLATGROUND
+            #pragma multi_compile_fragment _ WILDS_TERRAIN_MACRO
             // Sample normal in pixel shader when doing instancing
             #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
 

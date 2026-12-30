@@ -16,8 +16,12 @@ namespace Wilds
     /// longer. Comparisons: "nomask" (terrain without mask reads), "flat0+basemap150" (the terrain before C+A, which is the
     /// default now), "imp0" (Island's far trees without impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
     /// see "max" for a hitch), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
-    /// grass without its far mesh), "terrain0" / "basemap0" (both islands), "debris0" (logs and stumps). Places (stay for the
-    /// next steps): "at=x_z_yaw_pitch", "home" (the spawn point). Nothing changes for players.
+    /// grass without its far mesh), "terrain0" (both islands), "debris0" (logs and stumps). Far ground (both islands):
+    /// "basemapN" (full detail to N metres, the fade band follows), "bmres1024" (double the basemap resolution), "anisoN"
+    /// (anisotropic level of the ground textures; 1 is the default), "macro" or "macroN" (grey grain every 14 or N metres
+    /// on the far ground) and "macrokN" (its strength, percent, 50 by default). "ref" marks a step: the ones after it also
+    /// log their difference in ms against it. Places (stay for the next steps): "at=x_z_yaw_pitch", "home" (the spawn
+    /// point). Nothing changes for players.
     /// </summary>
     public class PerfProbe : MonoBehaviour
     {
@@ -44,6 +48,7 @@ namespace Wilds
         WildlifeField wildlife; AvatarAnimator avatar;
         string[] steps; int step = -1; float t, acc; int frames;
         float settle = 2f, window = 5f;
+        float refMs;                    // frame time of the last "ref" step
         readonly float[] samples = new float[4096];
         PlayerController player; CharacterController cc; CameraRig rig; InputBridge input; DynamicResolution dyn;
         bool walking, turning;
@@ -78,7 +83,10 @@ namespace Wilds
         void Apply(string tok)
         {
             float F(string p) => float.Parse(tok.Substring(p.Length), System.Globalization.CultureInfo.InvariantCulture);
-            if (tok == "base" || tok.Length == 0) return;
+            if (tok == "base" || tok == "ref" || tok.Length == 0) return;
+            if (tok.StartsWith("aniso")) { Aniso((int)F("aniso")); return; }
+            if (tok.StartsWith("macrok")) { Macro(macroTile, F("macrok") / 100f); return; }
+            if (tok.StartsWith("macro")) { Macro(tok.Length > 5 ? F("macro") : 14f, macroStrength); return; }
             if (tok == "dense") { MoveToDenseForest(); return; }
             if (tok == "home") { Place(home, homeYaw, homePitch); return; }
             if (tok.StartsWith("at="))
@@ -141,7 +149,30 @@ namespace Wilds
                 return;
             }
             if (tok.StartsWith("covr")) { float o = cover.radiusScale; cover.radiusScale = F("covr"); undo.Add(() => cover.radiusScale = o); return; }
-            if (tok.StartsWith("basemap")) { foreach (var t in Terrain.activeTerrains) { var tt = t; float o = t.basemapDistance; tt.basemapDistance = F("basemap"); undo.Add(() => tt.basemapDistance = o); } return; }
+            if (tok == "bmres1024")
+            {
+                foreach (var terrain in Terrain.activeTerrains)
+                {
+                    var data = terrain.terrainData;
+                    int previous = data.baseMapResolution;
+                    if (previous == 1024) continue;
+                    undo.Add(() => { data.baseMapResolution = previous; data.SetBaseMapDirty(); });
+                    data.baseMapResolution = 1024;
+                    data.SetBaseMapDirty();
+                }
+                return;
+            }
+            if (tok.StartsWith("basemap"))
+            {
+                float distance = F("basemap");
+                foreach (var terrain in Terrain.activeTerrains)
+                {
+                    float previous = terrain.basemapDistance;
+                    HighQuality.SetBasemapDistance(terrain, distance);
+                    undo.Add(() => HighQuality.SetBasemapDistance(terrain, previous));
+                }
+                return;
+            }
             if (tok.StartsWith("pixerr")) { foreach (var t in Terrain.activeTerrains) { var tt = t; float o = t.heightmapPixelError; tt.heightmapPixelError = F("pixerr"); undo.Add(() => tt.heightmapPixelError = o); } return; }
             if (tok == "clip1") { HighQuality.DepthPrimedShading = false; undo.Add(() => HighQuality.DepthPrimedShading = true); return; }
             if (tok == "trans0" || tok == "nmap0")
@@ -368,6 +399,53 @@ namespace Wilds
             if (on) Shader.EnableKeyword(HighQuality.FlatGroundKeyword); else Shader.DisableKeyword(HighQuality.FlatGroundKeyword);
         }
 
+        /// <summary>The anisotropic level of every ground texture (the Mobile quality level uses each texture's own).</summary>
+        void Aniso(int level)
+        {
+            foreach (var tex in GroundTextures())
+            {
+                var tx = tex; int o = tx.anisoLevel;
+                tx.anisoLevel = level; undo.Add(() => tx.anisoLevel = o);
+            }
+        }
+
+        static HashSet<Texture> GroundTextures()
+        {
+            var set = new HashSet<Texture>();
+            foreach (var t in Terrain.activeTerrains)
+                foreach (var l in t.terrainData.terrainLayers)
+                    foreach (var tex in new[] { l.diffuseTexture, l.maskMapTexture, l.normalMapTexture })
+                        if (tex != null) set.Add(tex);
+            return set;
+        }
+
+        const string MacroKeyword = "WILDS_TERRAIN_MACRO";
+        float macroTile = 14f, macroStrength = 0.5f;
+
+        void Macro(float tile, float strength)
+        {
+            float oldTile = macroTile, oldStrength = macroStrength; bool was = Shader.IsKeywordEnabled(MacroKeyword);
+            macroTile = Mathf.Max(1f, tile); macroStrength = strength;
+            Shader.SetGlobalVector("_WildsTerrainMacro", new Vector4(1f / macroTile, macroStrength, 0f, 0f));
+            Shader.EnableKeyword(MacroKeyword);
+            undo.Add(() =>
+            {
+                macroTile = oldTile; macroStrength = oldStrength;
+                Shader.SetGlobalVector("_WildsTerrainMacro", new Vector4(1f / macroTile, macroStrength, 0f, 0f));
+                if (!was) Shader.DisableKeyword(MacroKeyword);
+            });
+        }
+
+        /// <summary>What the far ground was drawn with, so every log line says so itself.</summary>
+        string GroundState()
+        {
+            var t = Terrain.activeTerrain;
+            if (t == null) return "";
+            var first = t.terrainData.terrainLayers[0].diffuseTexture;
+            string macro = Shader.IsKeywordEnabled(MacroKeyword) ? $"{macroTile:F0}m {macroStrength * 100f:F0}%" : "off";
+            return $"ground bm {t.basemapDistance:F0} res {t.terrainData.baseMapResolution} aniso {first.anisoLevel} macro {macro}";
+        }
+
         /// <summary>A 4x sniper scope: narrow view, the tree bands four times farther and the terrain's detail to 100 m.</summary>
         void Zoom(bool on)
         {
@@ -379,12 +457,16 @@ namespace Wilds
                 cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(zoomFov * 0.5f * Mathf.Deg2Rad) / ScopePower) * Mathf.Rad2Deg;
                 zoomTerrains = Terrain.activeTerrains;
                 zoomBasemaps = new float[zoomTerrains.Length];
-                for (int i = 0; i < zoomTerrains.Length; i++) { zoomBasemaps[i] = zoomTerrains[i].basemapDistance; zoomTerrains[i].basemapDistance = ScopeBasemap; }
+                for (int i = 0; i < zoomTerrains.Length; i++)
+                {
+                    zoomBasemaps[i] = zoomTerrains[i].basemapDistance;
+                    HighQuality.SetBasemapDistance(zoomTerrains[i], ScopeBasemap);
+                }
             }
             else
             {
                 cam.fieldOfView = zoomFov;
-                for (int i = 0; i < zoomTerrains.Length; i++) zoomTerrains[i].basemapDistance = zoomBasemaps[i];
+                for (int i = 0; i < zoomTerrains.Length; i++) HighQuality.SetBasemapDistance(zoomTerrains[i], zoomBasemaps[i]);
             }
             trees.SetZoom(on ? ScopePower : 1f);
         }
@@ -422,8 +504,11 @@ namespace Wilds
                 int m = Mathf.Min(frames, samples.Length);
                 Array.Sort(samples, 0, m);
                 float p95 = samples[Mathf.Clamp((int)(m * 0.95f), 0, m - 1)] * 1000f;
+                string versus = "";
+                if (Array.IndexOf(steps[step].Split('+'), "ref") >= 0) refMs = ms;
+                else if (refMs > 0f) versus = $" | vs ref {ms - refMs:+0.0;-0.0;0.0} ms";
                 Debug.Log($"WildsProbe: {steps[step]} {ms:F1} ms ({1000f / ms:F1} fps) p95 {p95:F1} ms max {(m > 0 ? samples[m - 1] * 1000f : 0f):F0} ms, {frames} frames | scale {asset.renderScale:F2} | pos {(player != null ? player.transform.position : Vector3.zero):F0} | " +
-                          $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)} | animals {(wildlife != null ? wildlife.ActiveCount : 0)}/{(wildlife != null ? wildlife.VisibleCount : 0)}");
+                          $"trees near {trees.VisibleNear} mid {trees.VisibleMedium} far {trees.VisibleFar} shadow {trees.MediumShadowCasters} near {trees.ProxyCount}/{trees.NearShadowsOn} | cover {cover.Visible} | shafts {(shafts != null ? shafts.Lit : 0)} | animals {(wildlife != null ? wildlife.ActiveCount : 0)}/{(wildlife != null ? wildlife.VisibleCount : 0)} | {GroundState()}{versus}");
                 Next();
             }
         }
