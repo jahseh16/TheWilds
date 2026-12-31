@@ -109,6 +109,7 @@ Shader "Wilds/GradientSky"
                     col = lerp(col, _MoonColor.rgb * shade * 1.15, disc * moonVis);
                 }
                 UNITY_BRANCH if (_WildsCloudLight.a > 0.01h) col = WildsClouds(col, haze, d);                     // in front of the sun, the moon and the stars
+                col = lerp(col, _WildsMist.rgb, WildsSkyMist(up));      // the forest mist hides the open sky
                 return half4(WildsTonemap(col), 1);
             }
             ENDHLSL

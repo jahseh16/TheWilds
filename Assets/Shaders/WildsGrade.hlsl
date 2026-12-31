@@ -1,7 +1,7 @@
 // Final look shared by every Wilds shader (vegetation, terrain, water, sky, survivor), done inside the shaders: no URP
 // Volume and no full-screen post-processing pass.
 //  - height fog: an exponential layer of haze that lies in the valleys and over the water, on top of the distance fog, in
-//    the same fog colour (= the sky's horizon colour, so it never shows a seam against the sky);
+//    its own colour (_WildsMist). The sky takes the same mist (WildsSkyMist), so far trees and sky never show a seam;
 //  - ACES filmic tonemapping (Narkowicz fit) with an exposure: highlights (sunlit leaves, the bright sky) roll off softly
 //    instead of clipping.
 // TimeOfDay sets the globals per moment of the day:
@@ -34,6 +34,15 @@ half WildsHeightFog(float3 positionWS)
     return (half)min(1.0 - exp(-_WildsHeightFog.x * mean * dist), _WildsHeightFog.w);
 }
 
+// The same mist in front of the sky and of the far mountains: the integral of the profile along a ray that never ends
+// (iquilezles.org/articles/fog). Thick towards the horizon, thin overhead; nothing once the camera is above the layer.
+half WildsSkyMist(float up)
+{
+    if (_WildsHeightFog.w <= 0.0) return 0.0h;
+    float h0 = max(GetCameraPositionWS().y - _WildsHeightFog.y, 0.0) / max(_WildsHeightFog.z, 0.01);
+    return (half)min(1.0 - exp(-_WildsHeightFog.x * _WildsHeightFog.z * exp(-h0) / max(up, 0.02)), _WildsHeightFog.w);
+}
+
 half3 WildsTonemap(half3 c)
 {
     UNITY_BRANCH if (_WildsTonemap.y < 0.5) return c;
@@ -59,6 +68,6 @@ float WildsAltitudeFog(float y)
 // After the distance fog: the height fog (precomputed amount), then the tonemap.
 half3 WildsGrade(half3 colAfterFog, half heightFog)
 {
-    return WildsTonemap(lerp(colAfterFog, (half3)unity_FogColor.rgb, heightFog));
+    return WildsTonemap(lerp(colAfterFog, _WildsMist.rgb, heightFog));
 }
 #endif

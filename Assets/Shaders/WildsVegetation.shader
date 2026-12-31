@@ -152,6 +152,7 @@ Shader "Wilds/Vegetation"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma instancing_options assumeuniformscaling      // one matrix per plant instead of two: twice as many per draw
             #pragma multi_compile_fog
             // hard shadows only: they are filtered by the hardware (bilinear PCF). URP's soft shadows on Android pick their
             // quality with a dynamic branch that compiles all three filters into every pixel shader (~100 ms/frame on Adreno 610)
@@ -198,11 +199,16 @@ Shader "Wilds/Vegetation"
                 float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
                 o.positionWS = ws;
                 o.lodDist = LodDistance(origin);
-                o.positionCS = TransformWorldToHClip(ws);
+                precise float4 cs = TransformWorldToHClip(ws);      // same bits in the depth prepass and here, or ZTest Equal drops the tree
+                o.positionCS = cs;
             #if defined(_WILDS_BILLBOARD)
                 float3 right, toCam;
                 BillboardAxes(origin, right, toCam);
+            #if defined(_NORMALMAP)
+                o.normalWS = toCam;             // the baked normals of the real tree (TreeImpostors) are in the quad's own frame
+            #else
                 o.normalWS = right * i.normalOS.x + float3(0, i.normalOS.y, 0) + toCam * i.normalOS.z;
+            #endif
             #else
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
             #endif
@@ -214,7 +220,12 @@ Shader "Wilds/Vegetation"
                 o.aoFog.x *= 1.0h - 0.5h * SAMPLE_TEXTURE2D_LOD(_ShadeMask, sampler_ShadeMask, (origin.xz - _ShadeRect.xy) * _ShadeRect.zw, 0).r;
             #endif
             #if defined(_NORMALMAP)
+            #if defined(_WILDS_BILLBOARD)
+                o.tangentWS = half4(right, dot(cross(toCam, right), float3(0, 1, 0)) > 0.0 ? 1.0 : -1.0);     // mirrored trees keep "up" up
+                o.aoFog.z = frac(dot(origin.xz, float2(0.137, 0.291)));                                          // no two far trees the same green
+            #else
                 o.tangentWS = half4(TransformObjectToWorldDir(i.tangentOS.xyz), i.tangentOS.w * GetOddNegativeScale());
+            #endif
             #endif
                 return o;
             }
@@ -273,6 +284,7 @@ Shader "Wilds/Vegetation"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma instancing_options assumeuniformscaling      // one matrix per plant instead of two: twice as many per draw
             #pragma shader_feature_local_vertex _WILDS_BILLBOARD
             #pragma shader_feature_local _WILDS_SOLID
 
@@ -300,7 +312,8 @@ Shader "Wilds/Vegetation"
                 float3 origin;
                 float3 ws = VegetationPositionWS(i.positionOS.xyz, i.tangentOS, i.color.a, origin);
                 o.lodDist = LodDistance(origin);
-                o.positionCS = TransformWorldToHClip(ws);
+                precise float4 cs = TransformWorldToHClip(ws);      // same bits in the depth prepass and here, or ZTest Equal drops the tree
+                o.positionCS = cs;
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 return o;
             }
@@ -328,6 +341,7 @@ Shader "Wilds/Vegetation"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma instancing_options assumeuniformscaling      // one matrix per plant instead of two: twice as many per draw
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
 

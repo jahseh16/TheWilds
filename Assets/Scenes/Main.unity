@@ -46785,7 +46785,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.DynamicResolution
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   minFps: 30
-  minScale: 0.5
+  minScale: 1
   maxScale: 1
   step: 0.05
   raiseHeadroom: 0.8
@@ -62513,7 +62513,7 @@ MonoBehaviour:
   nearRadius: 12
   lod0Radius: 40
   lod1Radius: 80
-  farRadius: 290
+  farRadius: 450
   chunkSize: 64
   proxyHysteresis: 4
   prewarmPerKind: 8

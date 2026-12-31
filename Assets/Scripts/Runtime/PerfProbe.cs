@@ -14,7 +14,9 @@ namespace Wilds
     /// of the forest facing the most trees (stays for the next steps), "walk" walks forward while slowly turning, "turn"
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
     /// longer. Comparisons: "nomask" (terrain without mask reads), "flat0+basemap150" (the terrain before C+A, which is the
-    /// default now), "imp0" (Island's far trees without impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
+    /// default now), "imp0" (Island's far trees without impostors),
+    /// "impold" (their first set, without light or volume), "covdistN" (far grass to N metres, 0 = off), "atmos0" and "mist0"
+    /// (the daylight and the mist as they were before), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
     /// see "max" for a hitch), "lodbiasN" (logs and stumps: 0.5 is the default, 1.4 as before), "rimquad" (HUD rims as
     /// full quads, as before), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" (both islands), "debris0" (logs and stumps). Far ground (both islands):
@@ -111,6 +113,14 @@ namespace Wilds
                 // "imp" is the default; "imp0" draws the far trees with their crown meshes again
                 bool was = trees.farImpostors;
                 trees.SetFarImpostors(tok == "imp"); undo.Add(() => trees.SetFarImpostors(was)); return;
+            }
+            if (tok == "impold") { trees.SetFarImpostors(true, true); undo.Add(() => trees.SetFarImpostors(true)); return; }
+            if (tok == "atmos0") { TimeOfDay.AtmosphereOff = true; undo.Add(() => TimeOfDay.AtmosphereOff = false); return; }
+            if (tok == "mist0") { TimeOfDay.MistOff = true; undo.Add(() => TimeOfDay.MistOff = false); return; }
+            if (tok.StartsWith("covdist"))
+            {
+                foreach (var f in FindObjectsByType<CoverField>(FindObjectsSortMode.None)) { var ff = f; float o = ff.distantRadius; ff.distantRadius = F("covdist"); undo.Add(() => ff.distantRadius = o); }
+                return;
             }
             if (tok == "zoom4") { Zoom(true); undo.Add(() => Zoom(false)); return; }
             if (tok == "scope") { scoping = true; undo.Add(() => { scoping = false; Zoom(false); }); return; }

@@ -14,6 +14,7 @@ CBUFFER_START(WildsGlobals)
     float4 _WildsTonemap;        // WildsGrade.hlsl: exposure, on
     float4 _WildsAltFog;         // WildsGrade.hlsl: altitude fog - start height, end height, factor at the end (0,0,0 = off)
     float4 _WildsFarRock_ST;     // far terrain rock detail: 1/tile (m), strength, 1/mean luminance of the texture
+    half4 _WildsMist;            // WildsGrade.hlsl: colour of the height fog (linear), set by TimeOfDay
     half4 _WildsAmbSky, _WildsAmbEq, _WildsAmbGnd;   // trilight ambient (linear), set by TimeOfDay: replaces the per-pixel SampleSH
 CBUFFER_END
 

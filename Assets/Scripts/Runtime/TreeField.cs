@@ -108,7 +108,7 @@ namespace Wilds
 
         /// <summary>Draws the far band from the impostors in Resources/Impostors (Wilds/Impostores bakes them) or from the
         /// kinds' own crown meshes. A kind without an impostor keeps its mesh.</summary>
-        public void SetFarImpostors(bool on)
+        public void SetFarImpostors(bool on, bool oldSet = false)
         {
             if (crownMeshes == null)
             {
@@ -119,8 +119,8 @@ namespace Wilds
             for (int k = 0; k < kinds.Length; k++)
             {
                 if (crownMeshes[k] == null) continue;
-                var mesh = on ? Resources.Load<Mesh>("Impostors/Imp_" + kinds[k].name) : null;
-                var mat = on ? Resources.Load<Material>("Impostors/ImpMat_" + kinds[k].name) : null;
+                var mesh = on ? Resources.Load<Mesh>((oldSet ? "Impostors/Imp_" : "Impostors/ImpLit_") + kinds[k].name) : null;
+                var mat = on ? Resources.Load<Material>((oldSet ? "Impostors/ImpMat_" : "Impostors/ImpLitMat_") + kinds[k].name) : null;
                 bool swap = mesh != null && mat != null;      // the spruces of Island_Extension are 24 triangles already
                 kinds[k].lod2 = swap ? mesh : crownMeshes[k];
                 kinds[k].lod2Materials = swap ? new[] { mat } : crownMaterials[k];
@@ -193,6 +193,28 @@ namespace Wilds
                     }
                 }
             return found;
+        }
+
+        /// <summary>How many standing trees (no saplings, no bushes) grow within radius of p: how deep in the forest it is. No allocation.</summary>
+        public int TreesWithin(Vector3 p, float radius)
+        {
+            if (chunks == null) return 0;
+            int x0 = Mathf.Clamp((int)((p.x - radius - origin.x) / chunkSize), 0, cw - 1), x1 = Mathf.Clamp((int)((p.x + radius - origin.x) / chunkSize), 0, cw - 1);
+            int z0 = Mathf.Clamp((int)((p.z - radius - origin.y) / chunkSize), 0, ch - 1), z1 = Mathf.Clamp((int)((p.z + radius - origin.y) / chunkSize), 0, ch - 1);
+            int count = 0;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    var list = chunks[x, z];
+                    for (int j = 0; j < list.Count; j++)
+                    {
+                        int i = list[j];
+                        if (felled[i] || kinds[data.kind[i]].maxDistance > 0f) continue;
+                        float dx = data.positions[i].x - p.x, dz = data.positions[i].z - p.z;
+                        if (dx * dx + dz * dz < radius * radius) count++;
+                    }
+                }
+            return count;
         }
 
         // Hand-gathered bushes have no hit proxy, stump or falling trunk.

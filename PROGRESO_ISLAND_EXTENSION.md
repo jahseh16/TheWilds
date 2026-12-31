@@ -1,4 +1,4 @@
-# Progreso `Island_Extension` (corte: 2026-12-29)
+# Progreso `Island_Extension` (corte: 2026-12-31)
 Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: `Assets/Scenes/Main.unity`. Rama: `main`.
 
 ## Hecho y guardado en `Main`
@@ -20,11 +20,14 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 
 ## Falta
 - **Crash al arrancar (resuelto 31-12 al reiniciar el Redmi):** error KGSL errno 35 + SIGSEGV. Antes `40c2e5f` 8/10 y `0eb9e3f` 2/7 (7 días encendido); tras reiniciar, 0/10 en ambas. Si vuelve, reiniciar antes de culpar al código.
-- **Redmi en inicio (0.5, sin animales), tras reiniciar:** `0eb9e3f` día 36,3–36,8 / noche 35 / noche+2 fogatas 35,6–37; `40c2e5f` día 36. Los +6–9 ms del 30-12 no se repiten. HUD ≈2 ms (`ui0`); faltan ~3 ms para 30 FPS.
-- **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), piso de resolución 0.5, `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
+- **Redmi en inicio de día (0.5, sin animales), `b79a48b`:** 34,55 ms (28,9 FPS); antes 36,15. `lodBias` 0,5 ≈ −1,5 ms; aros del HUD: nada medible. Faltan ≈1,2 ms para 33,3. Árboles ≈6,1 ms (medios 2,5, lejanos 2D 1,9, cercanos 1,1, sombras 0,6).
+- **Aplicado sin commit (31-12, en `Main`):** resolución fija al 100 % (`DynamicResolution.minScale` 1) y árboles hasta 450 m. No bajar resolución (decisión del usuario); a 100 % el inicio midió ≈91 ms (11 FPS): falta recuperar rendimiento sin tocarla.
+- **Vulkan primero (31-12, sin commit):** Android `Vulkan,OpenGLES3`, Editor Linux `Vulkan,OpenGLCore`; `WildsTerrainLitPasses.hlsl:336` usa `sampler_Normal2` (sin eso Vulkan no dibuja el suelo). Editor 25 → 14-16 ms. Falta medir en el Redmi: el 02-12 Vulkan fue más lento allí. Al compilar hay que incluir `ProjectSettings.asset`.
+- **Ambiente tipo *The Forest* (31-12, sin commit):** `ForestMist.cs` (bruma cerrada con 8-30 árboles a 30 m, abierta en altura) y `TimeOfDay.Atmosphere()` (sombras frías, menos brillo; noche intacta); árboles lejanos con luz (`ImpLit_*`; los `Imp_*` viejos quedan para comparar, borrarlos al aprobar); pasto lejano a 120 m con el color del suelo (`CoverField.distant*`). `PerfProbe`: `impold`, `covdist0`, `atmos0`, `mist0`. PC: +0-0,5 ms (lago ≈55 FPS). Falta medir en el Redmi.
+- **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
 - Referencia Build 1 (0.5): inicio 39,3 ms; árboles ~8, terreno ~3,7, troncos/tocones ~3,4, UI ~3, pasto ~1,8. Si inicio no llega a 30 FPS: troncos y tocones.
 - **Suelo lejano (sin medir en el Redmi):** basemap 40 m con fundido (Astra) y switches en `PerfProbe`: `anisoN`, `macro`/`macroN`/`macrokN`, `basemapN`, `bmres1024`, `ref`. En editor, ni 80 m ni 1024 cambian lo que se ve; medir `aniso2` y `macro` en el Redmi.
-- Mira real sin hacer: árboles no se dibujan tras 290 m, animales tras 105 m, colisión de árbol solo a 12 m.
+- Mira real sin hacer: árboles no se dibujan tras 450 m, animales tras 105 m, colisión de árbol solo a 12 m.
 - Sin aprobar: LOD de troncos y tocones, que la resolución dinámica vuelva a subir, agua.
 - Escucha y noche en el móvil; créditos CC BY (`Assets/Art/Imported/CREDITS.md`) en el juego antes de publicar; menú de volumen.
 
@@ -38,7 +41,7 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 
 ## Reglas vigentes
 - NO hacer commit ni build sin pedirlo. RAM justa (8 GB): abrir Unity **una sola vez** al final y cerrarlo.
-- NO tocar geometría de `Island`, `CameraRig.cs`, `TouchControls.cs`, `WildsGrade.hlsl`, niebla ni assets de renderer/pipeline.
+- NO tocar geometría de `Island`, `CameraRig.cs`, `TouchControls.cs`, ni `WildsGrade.hlsl`/niebla (salvo el ambiente del 31-12) ni assets de renderer/pipeline.
 - Mantener Depth Priming en `Forced` y OpenGL ES3 (≤ 16 texturas). Sin Camera Depth Texture ni backups.
 - NO ejecutar *Vida de Island_Extension* (`IslandExtensionLife.cs`) ni `Phase3B` (recolocan rocas/árboles).
 - NO subir `ASSETS_DESCARGADOS_REVISION/`, `Assets/NewBrush*.brush`, `Packages/*`, `ProjectSettings/*`, `Assets/TutorialInfo/*`.

@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ImpLitMat_Pine0
+  m_Shader: {fileID: 4800000, guid: e6e5b5c76a1ed49f1a2a797a75488d94, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _NORMALMAP
+  - _RECEIVE_SHADOWS_OFF
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2450
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 5847d726a6e4248bab38c878f56712c1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: f6d68d5e7a156695ba561547477cc7ab, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShadeMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AOStrength: 0
+    - _Billboard: 0
+    - _BumpScale: 1
+    - _Cull: 0
+    - _Cutoff: 0.4
+    - _FadeEnd: 0
+    - _FadeStart: 0
+    - _FlipBackNormals: 0
+    - _GrassWiden: 0
+    - _NoReceive: 1
+    - _SunScale: 1
+    - _TintVar: 0.45
+    - _TransPower: 3.5
+    - _TransStrength: 0.55
+    - _UseNormalMap: 1
+    - _UseShadeMask: 0
+    - _Wind: 0
+    - _Wrap: 0.4
+    m_Colors:
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _LodIn: {r: 68, g: 74, b: 0, a: 0}
+    - _LodOut: {r: 0, g: 0, b: 0, a: 0}
+    - _ShadeRect: {r: 0, g: 0, b: 0, a: 0}
+    - _TintDark: {r: 0.8, g: 0.9, b: 0.78, a: 1}
+    - _TintLight: {r: 1.12, g: 1.08, b: 0.8, a: 1}
+    - _TransColor: {r: 0.7, g: 0.86, b: 0.36, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

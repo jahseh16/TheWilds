@@ -42,7 +42,7 @@ Shader "Wilds/Skyline"
             float _WildsUnderwater;                          // UnderwaterEffect: 1 while the camera is under the surface
 
             struct A { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float haze : TEXCOORD1; half3 light : TEXCOORD2; };
+            struct V { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float haze : TEXCOORD1; half3 light : TEXCOORD2; float3 dir : TEXCOORD3; };
 
             V vert(A i)
             {
@@ -56,6 +56,7 @@ Shader "Wilds/Skyline"
                 #endif
                 if (_WildsUnderwater > 0.5) o.positionCS = float4(0, 0, -10, 1);    // no mountains through the water
                 o.uv = i.uv;
+                o.dir = ws - GetCameraPositionWS();
                 o.haze = (ws.y - _HazeBottom) / max(_HazeTop - _HazeBottom, 1.0);
 
                 half3 sun = _MainLightColor.rgb, amb = unity_AmbientSky.rgb;
@@ -73,6 +74,7 @@ Shader "Wilds/Skyline"
                 half h = saturate(i.haze);
                 half haze = lerp(1.0, _HazeMin, h * h * (3.0 - 2.0 * h));
                 half3 col = lerp(t.rgb * i.light, (half3)unity_FogColor.rgb, haze);
+                col = lerp(col, _WildsMist.rgb, WildsSkyMist(normalize(i.dir).y));
                 return half4(WildsTonemap(col), a);
             }
             ENDHLSL

@@ -21,6 +21,7 @@ namespace Wilds
         [Header("Final look (WildsGrade.hlsl, inside every Wilds shader)")]
         public bool tonemap = true;                 // ACES filmic; exposure, contrast, saturation, fill and mist per moment: the Look tables below
         public float heightFogBase = 2f, heightFogFalloff = 12f, heightFogMax = 0.45f;
+        public static bool AtmosphereOff, MistOff;  // PerfProbe "atmos0", "mist0": the light and the mist as they were before 2026-12-31
         public static bool GradeOff;                // PerfProbe: measure the cost of the final look
         public static LightShadows SunShadows = LightShadows.Hard;   // 1 hardware-filtered tap on the Adreno 610 (PerfProbe "soft" measures the 4-tap cost)
 
@@ -74,7 +75,9 @@ namespace Wilds
 
         // ---------- lifecycle ----------
 
-        void Awake() { Init(true); Apply(); }
+        ForestMist place;                       // under the trees or on a hill: null in edit mode (Preview)
+
+        void Awake() { place = gameObject.AddComponent<ForestMist>(); Init(true); Apply(); }
 
         void Init(bool instantiate)
         {
@@ -209,10 +212,35 @@ namespace Wilds
             look = Look.Lerp(looks[i - 1], looks[i], k);
         }
 
+        // ---------- the atmosphere of The Forest ----------
+        // Measured on its official Steam screenshots (daylight): mean luminance 57-94 of 255 and saturation 0.19-0.36, against
+        // 108-119 and 0.53-0.57 here. So by day: less exposure and saturation, a cool blue-green fill in the shade against a warm
+        // sun (contrast of colour, not only of brightness), pale teal mist between the trunks and a milky sky seen from under
+        // the trees. Nothing here costs GPU time: only the numbers of the same shaders change.
+        static readonly Color ShadeSky = new Color(0.54f, 0.61f, 0.70f), ShadeEq = new Color(0.46f, 0.51f, 0.54f), ShadeGnd = new Color(0.23f, 0.24f, 0.22f);
+        static readonly Color DayMist = new Color(0.66f, 0.76f, 0.77f);
+
+        static void Atmosphere(ref Env env, ref Look look, float elev, float forest)
+        {
+            float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 20f, elev));     // dawn and dusk keep most of their own colours, the night all of them
+            if (day <= 0f) return;
+            env.ambSky = Color.Lerp(env.ambSky, ShadeSky, day); env.ambEq = Color.Lerp(env.ambEq, ShadeEq, day); env.ambGnd = Color.Lerp(env.ambGnd, ShadeGnd, day);
+            env.horizon = Color.Lerp(env.horizon, DayMist, 0.5f * day);
+            env.sunInt *= Mathf.Lerp(1f, 1.08f, day);
+            look.exposure *= Mathf.Lerp(1f, 0.80f - 0.02f * forest, day);
+            look.saturation *= Mathf.Lerp(1f, 0.74f - 0.04f * forest, day);
+            look.fill *= Mathf.Lerp(1f, 0.94f + 0.06f * forest, day);
+        }
+
+        // the mist (WildsHeightFog): density per metre, falloff in height and thickest amount, in the open valley / under the
+        // trees / on a hill. Under the trees it closes to about half at 80 m and hides the end of the forest; on a hill it
+        // stays down in the valley and the distance fog thins too, so the trees at 450 m can be seen.
+        const float ForestDensity = 0.0090f, ForestFalloff = 38f, ForestMax = 0.88f, HillDistanceFog = 0.60f;
+
         static readonly Color MoonLight = new Color(0.60f, 0.67f, 0.89f);     // pale: the night's cold grey comes from its lights, not from the grade
         const float MoonIntensity = 0.21f;
         static readonly int AmbSkyId = Shader.PropertyToID("_WildsAmbSky"), AmbEqId = Shader.PropertyToID("_WildsAmbEq"), AmbGndId = Shader.PropertyToID("_WildsAmbGnd");
-        static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog"), MoonId = Shader.PropertyToID("_WildsMoon");
+        static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog"), MoonId = Shader.PropertyToID("_WildsMoon"), MistId = Shader.PropertyToID("_WildsMist");
 
         /// <summary>The same azimuth, at least minDeg above the horizon.</summary>
         static Vector3 Raised(Vector3 dir, float minDeg)
@@ -238,6 +266,8 @@ namespace Wilds
             float elev = Mathf.Asin(sinE) * Mathf.Rad2Deg;
             Vector3 sunDir = SunDirection(time), moonDir = -sunDir;
             Evaluate(elev, time < 0.5f, out Env env, out Look look);
+            float forest = place != null && !MistOff ? place.Forest : 0f, high = place != null && !MistOff ? place.High : 0f;
+            if (!AtmosphereOff) Atmosphere(ref env, ref look, elev, forest);
 
             // One directional light: the sun while it is up, then the moon. The light never comes from under the terrain or
             // along it (grazing light gave black, cut-off shadow bands on the trunks): the sun's LIGHT direction is held at
@@ -268,9 +298,9 @@ namespace Wilds
             RenderSettings.ambientSkyColor = env.ambSky; RenderSettings.ambientEquatorColor = env.ambEq; RenderSettings.ambientGroundColor = env.ambGnd;
             // sky reflections on the ground and bark: weak (a forest floor under a canopy does not mirror the open sky; at
             // grazing angles it turned the shaded trails navy blue)
-            RenderSettings.reflectionIntensity = 0.45f;
+            RenderSettings.reflectionIntensity = AtmosphereOff ? 0.45f : 0.28f;
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = env.horizon; RenderSettings.fogDensity = env.fogDensity;
+            RenderSettings.fogColor = env.horizon; RenderSettings.fogDensity = env.fogDensity * Mathf.Lerp(1f, HillDistanceFog, high);
 
             float night = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-2f, -14f, elev));
             if (sky != null)
@@ -286,7 +316,12 @@ namespace Wilds
             // (less fill by day: the shaded side of trunks and the ground under the canopy stay rich, not grey)
             float amb = look.fill;
             Shader.SetGlobalColor(AmbSkyId, env.ambSky.linear * amb); Shader.SetGlobalColor(AmbEqId, env.ambEq.linear * amb); Shader.SetGlobalColor(AmbGndId, env.ambGnd.linear * amb);
-            Shader.SetGlobalVector(HeightFogId, new Vector4(look.mist, heightFogBase, heightFogFalloff, GradeOff ? 0f : heightFogMax));
+            float mist = Mathf.Lerp(look.mist * Mathf.Lerp(1f, 0.6f, high), Mathf.Max(ForestDensity, look.mist * 1.5f), forest);
+            float mistBase = place != null ? Mathf.Lerp(heightFogBase, place.GroundY, forest) : heightFogBase;
+            Shader.SetGlobalVector(HeightFogId, new Vector4(mist, mistBase, Mathf.Lerp(heightFogFalloff, ForestFalloff, forest), GradeOff ? 0f : Mathf.Lerp(heightFogMax, ForestMax, forest)));
+            // white-blue by day; at dawn, dusk and night the colour of the horizon, so the dark night stays dark
+            float dayMist = AtmosphereOff ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 20f, elev));
+            Shader.SetGlobalColor(MistId, Color.Lerp(env.horizon, DayMist, dayMist).linear);
 
             var refl = Color.Lerp(env.horizon, env.zenith, 0.35f);
             foreach (var m in seas) if (m != null) m.SetColor("_SkyColor", refl);

@@ -34,10 +34,22 @@ namespace Wilds
         [Range(0f, 0.8f)] public float ditherFraction = 0.4f;   // outer part of the radius where tufts thin out (dither)
         [Range(0f, 0.5f)] public float shrinkFraction = 0.15f;  // outer part where they also shrink towards their root
 
+        [Header("Far grass")]
+        public float distantRadius = 120f;                      // m; 0 = off (PerfProbe "covdist"). Past its own radius the green grass goes on as light, low tufts
+        [Range(0.05f, 1f)] public float distantKeep = 0.45f;    // how many of the tufts go on
+        public float distantWiden = 1.25f, distantTall = 0.85f;
+        public Color distantTint = new Color(1.01f, 0.97f, 2.22f, 1f), distantTintAlpine = new Color(1.12f, 1.03f, 1.2f, 1f);     // fitted to the ground behind the tufts (screenshots, pixel by pixel): Island grass, Extension grass
+
+        class Distant { public Bounds bounds; public Matrix4x4[][] tufts; public int[][] ids; }   // [kind][tuft]
+        Distant[] distant;
+        List<Matrix4x4>[] farLists;
+        MaterialPropertyBlock[] farBlocks;
+        float appliedDistant = -1f;
+
         Matrix4x4[] matrices;
         MaterialPropertyBlock[] blocks;                   // per list: near mesh, then far mesh
         float appliedScale = -1f, appliedDither = -1f, appliedShrink = -1f;
-        static readonly int LodInId = Shader.PropertyToID("_LodIn"), LodOutId = Shader.PropertyToID("_LodOut");
+        static readonly int LodInId = Shader.PropertyToID("_LodIn"), LodOutId = Shader.PropertyToID("_LodOut"), BaseColorId = Shader.PropertyToID("_BaseColor"), AOStrengthId = Shader.PropertyToID("_AOStrength"), WrapId = Shader.PropertyToID("_Wrap"), TransId = Shader.PropertyToID("_TransStrength");
         static readonly int FadeStartId = Shader.PropertyToID("_FadeStart"), FadeEndId = Shader.PropertyToID("_FadeEnd");
         float[] radius;                                   // per tuft: bounding sphere radius around its root + 0.6 m
         int[][] chunkItems;
@@ -64,6 +76,12 @@ namespace Wilds
             int index = Array.IndexOf(items, i);
             if (index < 0) return;
             items[index] = -1;
+            for (int d = 0; d < distant.Length; d++)
+            {
+                var ids = distant[d].ids[data.kind[i]];
+                int at = ids == null ? -1 : Array.IndexOf(ids, i);
+                if (at >= 0) { distant[d].tufts[data.kind[i]][at] = Matrix4x4.Scale(Vector3.zero); break; }
+            }
         }
 
         public int Visible { get; private set; }
@@ -113,6 +131,119 @@ namespace Wilds
                 blocks[k] = new MaterialPropertyBlock(); blocks[kinds.Length + k] = new MaterialPropertyBlock();
             }
             if (viewCamera == null) viewCamera = Camera.main;
+            BuildDistant();
+        }
+
+        const float DistantChunk = 32f;
+
+        /// <summary>Green grass with a far mesh goes on past its radius; the dry one does not (its gold read as dots on the hills).</summary>
+        static bool GoesOn(Kind k) => k.farMesh != null && (k.name.StartsWith("GrassOlive") || k.name.StartsWith("pasto_oliva"));
+
+        /// <summary>The far tufts, picked once and stored ready to draw in 32 m squares: per frame only whole squares are tested.</summary>
+        void BuildDistant()
+        {
+            var squares = new Dictionary<Vector2Int, List<int>[]>();
+            for (int i = 0; i < data.positions.Length; i++)
+            {
+                int k = data.kind[i];
+                if (!GoesOn(kinds[k])) continue;
+                var p = data.positions[i];
+                float h = Mathf.Repeat(p.x * 12.9898f + p.z * 78.233f, 1f);       // the same tufts every time
+                if (h > distantKeep) continue;
+                var key = new Vector2Int(Mathf.FloorToInt(p.x / DistantChunk), Mathf.FloorToInt(p.z / DistantChunk));
+                if (!squares.TryGetValue(key, out var per)) squares[key] = per = new List<int>[kinds.Length];
+                (per[k] ??= new List<int>()).Add(i);
+            }
+            distant = new Distant[squares.Count];
+            int d = 0;
+            var wide = Matrix4x4.Scale(new Vector3(distantWiden, distantTall, distantWiden));
+            foreach (var per in squares.Values)
+            {
+                var s = new Distant { tufts = new Matrix4x4[kinds.Length][], ids = new int[kinds.Length][] };
+                bool any = false;
+                for (int k = 0; k < kinds.Length; k++)
+                {
+                    if (per[k] == null) continue;
+                    s.ids[k] = per[k].ToArray(); s.tufts[k] = new Matrix4x4[per[k].Count];
+                    for (int j = 0; j < s.ids[k].Length; j++)
+                    {
+                        s.tufts[k][j] = OnSlope(data.positions[s.ids[k][j]]) * matrices[s.ids[k][j]] * wide;
+                        var b = new Bounds(data.positions[s.ids[k][j]] + Vector3.up * 0.6f, new Vector3(3f, 2f, 3f));
+                        if (any) s.bounds.Encapsulate(b); else { s.bounds = b; any = true; }
+                    }
+                }
+                distant[d++] = s;
+            }
+            farLists = new List<Matrix4x4>[kinds.Length]; farBlocks = new MaterialPropertyBlock[kinds.Length];
+            for (int k = 0; k < kinds.Length; k++)
+                if (GoesOn(kinds[k])) { farLists[k] = new List<Matrix4x4>(4096); farBlocks[k] = new MaterialPropertyBlock(); }
+        }
+
+        /// <summary>Leans a far tuft with the ground, so it takes the light of the slope under it and not that of flat ground (light dots on a shaded hill).</summary>
+        static Matrix4x4 OnSlope(Vector3 p)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                Vector3 o = t.transform.position, size = t.terrainData.size;
+                float u = (p.x - o.x) / size.x, v = (p.z - o.z) / size.z;
+                if (u < 0f || u >= 1f || v < 0f || v >= 1f) continue;
+                var lean = Quaternion.FromToRotation(Vector3.up, t.terrainData.GetInterpolatedNormal(u, v));
+                return Matrix4x4.Translate(p) * Matrix4x4.Rotate(lean) * Matrix4x4.Translate(-p);
+            }
+            return Matrix4x4.identity;
+        }
+
+        /// <summary>Fades in over the band where the near tufts thin out (same dither, the other half of the pixels) and out before distantRadius.</summary>
+        void ApplyDistantBands()
+        {
+            appliedDistant = distantRadius;
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                if (farBlocks[k] == null) continue;
+                float r = Radius(k);
+                farBlocks[k].SetVector(LodInId, new Vector4(r * (1f - Mathf.Max(0.05f, ditherFraction)), r, 0f, 0f));
+                farBlocks[k].SetVector(LodOutId, new Vector4(distantRadius * 0.65f, distantRadius, 0f, 0f));
+                farBlocks[k].SetFloat(FadeStartId, distantRadius * 0.7f);
+                farBlocks[k].SetFloat(FadeEndId, distantRadius);
+                farBlocks[k].SetFloat(AOStrengthId, 0.3f);               // no dark foot: at this size it made every tuft a dark dot
+                farBlocks[k].SetFloat(WrapId, 0f);                        // lit like the ground: no light wrapped round or shining through
+                farBlocks[k].SetFloat(TransId, 0f);
+                farBlocks[k].SetColor(BaseColorId, kinds[k].material.GetColor(BaseColorId) * (kinds[k].name.StartsWith("pasto_") ? distantTintAlpine : distantTint));
+            }
+        }
+
+        int DrawDistant(Vector3 c)
+        {
+            if (distantRadius <= 0f) return 0;
+            if (appliedDistant != distantRadius) ApplyDistantBands();
+            for (int k = 0; k < farLists.Length; k++) farLists[k]?.Clear();
+            for (int d = 0; d < distant.Length; d++)
+            {
+                var s = distant[d];
+                if (s.bounds.SqrDistance(c) > distantRadius * distantRadius) continue;
+                Vector3 e = s.bounds.extents, v = s.bounds.center - c;
+                float reach = new Vector3(Mathf.Abs(v.x) + e.x, Mathf.Abs(v.y) + e.y, Mathf.Abs(v.z) + e.z).sqrMagnitude;     // its farthest corner
+                bool seen = false;
+                for (int k = 0; k < s.tufts.Length; k++)
+                {
+                    if (s.tufts[k] == null) continue;
+                    float start = Radius(k) * (1f - ditherFraction);
+                    if (reach < start * start) continue;                      // all of it inside the near grass
+                    if (!seen) { if (!GeometryUtility.TestPlanesAABB(planes, s.bounds)) break; seen = true; }
+                    farLists[k].AddRange(s.tufts[k]);
+                }
+            }
+            int n = 0;
+            for (int k = 0; k < farLists.Length; k++)
+            {
+                var list = farLists[k];
+                if (list == null || list.Count == 0) continue;
+                n += list.Count;
+                var rp = new RenderParams(kinds[k].material) { worldBounds = WorldBounds, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false, matProps = farBlocks[k] };
+                for (int start = 0; start < list.Count; start += 1023)
+                    Graphics.RenderMeshInstanced(rp, kinds[k].farMesh, 0, list, Mathf.Min(1023, list.Count - start), start);
+            }
+            return n;
         }
 
         /// <summary>How much of the wanted kinds (feel[kind] == what) grows round p: the summed height (m) of the tufts whose root
@@ -147,6 +278,7 @@ namespace Wilds
         /// shrinkFraction (both end exactly at the radius, where the tuft is gone - nothing is cut off while still visible).</summary>
         void ApplyBands()
         {
+            appliedDistant = -1f;               // its fade-in follows the near bands
             appliedScale = radiusScale; appliedDither = ditherFraction; appliedShrink = shrinkFraction;
             maxRadius = 0f;
             for (int k = 0; k < kinds.Length; k++)
@@ -236,7 +368,7 @@ namespace Wilds
                 for (int start = 0; start < list.Count; start += 1023)
                     Graphics.RenderMeshInstanced(rp, mesh, 0, list, Mathf.Min(1023, list.Count - start), start);
             }
-            Visible = vis;
+            Visible = vis + DrawDistant(c);
         }
     }
 }

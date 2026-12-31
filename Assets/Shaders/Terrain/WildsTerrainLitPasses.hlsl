@@ -333,7 +333,7 @@ void NormalMapMix(float4 uvSplat01, float4 uvSplat23, inout half4 splatControl, 
         half3 nrm = half(0.0);
     #ifdef WILDS_SPLAT_FLATGROUND
         // PerfProbe "flat": one normal read instead of four - the rock (layer 2 on both islands) keeps its relief, the ground is flat
-        nrm += splatControl.b * UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal2, sampler_Normal0, uvSplat23.xy), _NormalScale2);
+        nrm += splatControl.b * UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal2, sampler_Normal2, uvSplat23.xy), _NormalScale2);
         nrm.z += splatControl.r + splatControl.g + splatControl.a;
     #else
         nrm += splatControl.r * UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal0, sampler_Normal0, uvSplat01.xy), _NormalScale0);
