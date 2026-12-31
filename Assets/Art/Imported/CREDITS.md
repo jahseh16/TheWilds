@@ -160,6 +160,18 @@ de la pradera sale del brillo de su color, en el shader.
 | Agujas bajo los abetos (mezcladas con la máscara de bosque) | `CC0/Terrain/forrest_ground_03_diff.jpg` | [Poly Haven - Forrest Ground 03](https://polyhaven.com/a/forrest_ground_03) | Rob Tuytel | CC0 |
 | Atlas de pasto: `GrassAtlas` menos amarillo, más 4 tarjetas lejanas dibujadas desde las matas `Tuft_*` | `Alpine/Grass/AlpineGrassAtlas.png` | ambientCG Foliage 005 y 002 (ya registrados arriba) | ambientCG | CC0 |
 
+## Fogatas (`CC0/Campfire/`, descargado el 2026-12-30, todo CC0 1.0)
+
+| Uso | Archivo | Fuente | Autor |
+|---|---|---|---|
+| Piedras | `campfire_stone_*` | [Poly Haven - Stone Fire Pit](https://polyhaven.com/a/stone_fire_pit) | Sebastian Platen |
+| Palos | `campfire_wood_*` | [Poly Haven - Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01) | Rico Cilliers |
+| Hojas | `campfire_litter_diff (izq.)` | [Poly Haven - Dry Decay Leaves](https://polyhaven.com/a/dry_decay_leaves) | Amal Kumar |
+| Ceniza | `campfire_litter_diff (der.)` | [Poly Haven - Burned Ground 01](https://polyhaven.com/a/burned_ground_01) | Rob Tuytel |
+| Llamas | `campfire_flame_15x4` | [Unity Labs - SmallFlame01](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) | Unity Labs Paris |
+
+Reducidos y montados en `campfire_cc0.fbx` (Blender). `campfire_coals` y `campfire_spark` son propios. Prefabs: *Wilds → Fogatas realistas* (`CampfireSetup.cs`).
+
 ## Peces y fauna marina (descargado el 2026-12-29) - ATRIBUCIÓN OBLIGATORIA
 
 Carpeta `Assets/Art/Imported/SeaLife/`. Reducidos con Blender (`Tools/sea_models.py`): una malla por especie, sin esqueleto.

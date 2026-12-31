@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Wilds.Gameplay;
 
 namespace Wilds
 {
@@ -128,7 +129,8 @@ namespace Wilds
 
         Matrix4x4[] matrices;
         bool[] felled, casting;
-        readonly Dictionary<int, int> health = new Dictionary<int, int>();   // only the trees that have been hit
+        internal ForageField Forage { get; set; }
+        readonly Dictionary<int, TreeHarvest> health = new Dictionary<int, TreeHarvest>();   // only the trees that have been hit
         readonly Dictionary<int, Proxy> proxies = new Dictionary<int, Proxy>();
         Stack<Proxy>[] pools;
         List<int>[,] chunks;
@@ -191,6 +193,16 @@ namespace Wilds
                     }
                 }
             return found;
+        }
+
+        // Hand-gathered bushes have no hit proxy, stump or falling trunk.
+        internal void RemoveBush(int i)
+        {
+            if (felled[i] || kinds[data.kind[i]].nearPrefab != null) return;
+            felled[i] = true;
+            var p = data.positions[i];
+            RefreshChunk((int)((p.x - origin.x) / chunkSize), (int)((p.z - origin.y) / chunkSize),
+                viewCamera != null ? viewCamera.transform.position : p);
         }
 
         void Awake()
@@ -445,17 +457,18 @@ namespace Wilds
         public void HitTree(int i, ResourceNode node, Vector3 from)
         {
             if (i < 0 || i >= felled.Length || felled[i]) return;
-            if (!health.TryGetValue(i, out int hp)) hp = node != null ? node.hitsToBreak : 6;
-            hp--;
+            if (Forage == null || !Forage.Pack.CanChop || node == null || node.treeIndex != i) return;
+            if (!health.TryGetValue(i, out var harvest)) harvest = new TreeHarvest(TrunkRadius(i));
+            if (!harvest.Strike(Forage.Pack)) return;
             var root = data.positions[i];
             var dir = new Vector3(from.x - root.x, 0f, from.z - root.z);
             dir = dir.sqrMagnitude < 1e-4f ? Vector3.forward : dir.normalized;
             float r = TrunkRadius(i);
             chips.Burst(root + dir * r + Vector3.up * 1.1f, dir);
             Sounded?.Invoke(TreeSound.Hit, root + dir * r + Vector3.up * 1.1f, r);
-            if (hp > 0) { health[i] = hp; return; }
+            if (harvest.HitsLeft > 0) { health[i] = harvest; return; }
             health.Remove(i);
-            Fell(i, node, -dir);
+            Fell(i, harvest, -dir);
         }
 
         float TrunkRadius(int i)
@@ -465,7 +478,7 @@ namespace Wilds
         }
 
         /// <summary>The tree leaves every list at once: a static stump takes its place and a rigid copy of the tree falls away from the player.</summary>
-        void Fell(int i, ResourceNode node, Vector3 away)
+        void Fell(int i, TreeHarvest harvest, Vector3 away)
         {
             felled[i] = true; casting[i] = false; FelledCount++;
             Sounded?.Invoke(TreeSound.Crack, data.positions[i] + Vector3.up, TrunkRadius(i));
@@ -494,19 +507,18 @@ namespace Wilds
                 var col = go.AddComponent<CapsuleCollider>(); col.radius = 0.45f; col.height = 0.6f; col.center = new Vector3(0, 0.3f, 0);
             }
             // the tree goes down as one rigid body; where it lands it becomes chips and cut logs
-            var prefab = node != null ? node.dropPrefab : null; int count = node != null ? node.dropCount : 0;
             var kind = kinds[data.kind[i]];
             var mesh = kind.lod0 != null ? kind.lod0 : kind.lod1;
             var mats = kind.lod0 != null ? kind.lod0Materials : kind.lod1Materials;
             var foot = new Vector3(p.x, Ground(p), p.z);
             if (mesh != null && mats != null)
                 FallingTree.Spawn(mesh, mats, foot, Quaternion.Euler(0, data.yaw[i], 0), data.scale[i], kind.trunkRadius > 0f ? kind.trunkRadius : 0.4f,
-                                  away, (f, dir) => Landed(f, dir, mesh.bounds.max.y * data.scale[i], r, prefab, count));
-            else Landed(foot, away, 10f, r, prefab, count);
+                                  away, (f, dir) => Landed(f, dir, mesh.bounds.max.y * data.scale[i], r, harvest));
+            else Landed(foot, away, 10f, r, harvest);
         }
 
         /// <summary>The fallen trunk hit the ground: chips along it and the cut logs in a row where it lies.</summary>
-        void Landed(Vector3 foot, Vector3 dir, float height, float trunk, GameObject prefab, int count)
+        void Landed(Vector3 foot, Vector3 dir, float height, float trunk, TreeHarvest harvest)
         {
             var ter = WildsTerrain.At(foot);
             float Ground(Vector3 q) => ter != null ? ter.SampleHeight(q) + ter.transform.position.y : q.y;
@@ -517,14 +529,7 @@ namespace Wilds
                 var at = foot + dir * (height * 0.22f * b); at.y = Ground(at) + 0.3f;
                 chips.Burst(at, Vector3.up * 0.6f + side * (b % 2 == 0 ? 1f : -1f));
             }
-            if (prefab == null) return;
-            for (int j = 0; j < count; j++)
-            {
-                var q = foot + dir * (1.6f + 1.9f * j) + side * UnityEngine.Random.Range(-0.3f, 0.3f);
-                q.y = Ground(q) + 0.12f;
-                var rot = Quaternion.LookRotation(side) * Quaternion.Euler(0, UnityEngine.Random.Range(-10f, 10f), 0);
-                Instantiate(prefab, q, rot);
-            }
+            Forage.LandTree(harvest, foot, dir);
         }
 
         // ------------------------------------------------------------------ LOD lists

@@ -180,7 +180,9 @@ half3 WildsTerrainLighting(InputData d, half3 albedo, half smoothness, half occl
     half nh = saturate(dot(d.normalWS, h));
     half spec = pow(nh, exp2(smoothness * 9.0h + 2.0h)) * smoothness * 0.45h;
     half3 direct = l.color * (ndl * l.shadowAttenuation);
-    return albedo * (direct + WildsAmbient(d.normalWS) * occlusion) + direct * spec;
+    half3 light = direct + WildsAmbient(d.normalWS) * occlusion;
+    UNITY_BRANCH if (_WildsFireColor.r > 0.0h) light += WildsFire(d.positionWS, d.normalWS);     // campfire (same light as trees and grass); skipped when none is lit
+    return albedo * light + direct * spec;
 }
 
 

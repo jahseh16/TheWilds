@@ -46762,6 +46762,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.HighQuality
   asset: {fileID: 11400000, guid: 5b5bfb1efe03ce9b8b90201d1406d524, type: 2}
   targetFrameRate: 60
+  flatGround: 1
+  terrainBasemapDistance: 40
   farRock: {fileID: 2800000, guid: d136908dcf316250a94623812ba75d59, type: 3}
   farRockTile: 14
   farRockStrength: 0.85
@@ -59052,7 +59054,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.GameLoop
   build: {fileID: 1974982422}
-  goalBuildLabel: Fogata
 --- !u!114 &1974982422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -59078,6 +59079,8 @@ MonoBehaviour:
     stones: 0
     halfExtents: {x: 1.5, y: 0.15, z: 1.5}
     grid: 3
+  basicFirePrefab: {fileID: 0}
+  brazierPrefab: {fileID: 5350027443647635906, guid: d93b0a4d3270e29af8352f17ed75b84e, type: 3}
   player: {fileID: 1896924558}
   rig: {fileID: 1264015878}
   inventory: {fileID: 1974982423}
@@ -59096,8 +59099,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ac6ad7915f036116b0c7693f5d6e28e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.Inventory
-  Logs: 0
-  Stones: 0
+  initialLogs: 0
+  initialStones: 0
 --- !u!114 &1974982424
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -62520,6 +62523,7 @@ MonoBehaviour:
   drawNear: 1
   drawMedium: 1
   drawFar: 1
+  farImpostors: 1
   shadowMargin: 4
   shadowHysteresis: 6
   terrainOcclusion: 1

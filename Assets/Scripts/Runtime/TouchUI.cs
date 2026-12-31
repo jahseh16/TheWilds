@@ -3,11 +3,13 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using Wilds.Gameplay;
+using Symbol = Wilds.Gameplay.SiteIcon.Symbol;
 
 namespace Wilds
 {
     /// <summary>Builds the whole mobile HUD in code: joystick, look area, action buttons, build menu, inventory, goal, messages.</summary>
-    public class TouchUI : MonoBehaviour
+    public partial class TouchUI : MonoBehaviour
     {
         public InputBridge input;
         public PlayerActions actions;
@@ -21,12 +23,25 @@ namespace Wilds
         public HudIcons icons = new HudIcons();
 
         Font font;
-        Text inventoryText, goalText, messageText;
+        Text inventoryText, resourceText, messageText;
         Image hitIcon, horaIcon, viewIcon;
         CameraRig rig;
         TimeOfDay tod;
         float labelTimer;
-        GameObject actionGroup, buildMenu, previewGroup, winPanel;
+        GameObject actionGroup, buildMenu, previewGroup, siteGroup;
+        Text pickupHint;
+        RectTransform supply, remove;
+        SiteIcon removeIcon, actionIcon;
+        readonly SiteIcon[] materialIcons = new SiteIcon[3];
+        readonly Text[] counts = new Text[3];
+        static readonly Color Amber = new Color(1f, 0.75f, 0.35f);
+        int secondsShown;
+        string currentHint;
+        float confirmUntil;
+        bool inventoryDirty;
+        internal BuildSiteState ShownSite { get; private set; }
+        internal long ShownRevision { get; private set; }
+        internal bool ConfirmingRemoval => confirmUntil > Time.time;
         Coroutine msgRoutine;
 
         void Awake()
@@ -46,16 +61,15 @@ namespace Wilds
             if (actions != null) actions.Message += ShowMessage;
             build.Message += ShowMessage;
             build.PreviewChanged += OnPreviewChanged;
-            loop.StateChanged += OnState;
         }
 
         void OnDisable()
         {
+            if (matOpen) CloseMat();
             inventory.Changed -= RefreshInventory;
             if (actions != null) actions.Message -= ShowMessage;
             build.Message -= ShowMessage;
             build.PreviewChanged -= OnPreviewChanged;
-            loop.StateChanged -= OnState;
         }
 
         void Start()
@@ -91,6 +105,9 @@ namespace Wilds
 
         void Update()
         {
+            UpdateCraftControls();
+            if (matOpen) return;
+            RefreshInteraction();
             labelTimer -= Time.unscaledDeltaTime;
             if (labelTimer > 0f) return;
             labelTimer = 0.3f; RefreshLabels();
@@ -102,20 +119,140 @@ namespace Wilds
             if (rig != null) OnViewChanged(rig.FirstPerson);      // the rig may load the saved view after this HUD starts
         }
 
-        void RefreshInventory() { inventoryText.text = inventory.Logs.ToString(); }
+        void RefreshInventory()
+        {
+            inventoryText.text = inventory.Logs.ToString();
+            var pack = inventory.State;
+            resourceText.text = $"Palos {pack[ItemId.Stick]}   Hojas {pack[ItemId.Leaf]}   Piedras {pack[ItemId.Stone]}";
+            inventoryDirty = true;
+            RefreshCraftControls();
+        }
+
+        internal void AskRemoval()
+        {
+            confirmUntil = Time.time + 3f;
+            removeIcon.Show(Symbol.Check);
+            removeIcon.color = Amber;
+        }
+
+        void RefreshInteraction()
+        {
+            bool active = !build.Previewing && !buildMenu.activeSelf;
+            var hint = active && actions != null ? actions.PickupHint : null;
+            if (hint != currentHint)
+            {
+                currentHint = hint;
+                pickupHint.text = hint == null ? "" : "Recoger · " + hint;
+            }
+            var site = active ? build.Focus : null;
+            int seconds = site == null ? 0 : (int)System.Math.Ceiling(site.FuelSeconds);
+            if (site == ShownSite)
+            {
+                if (site == null) return;
+                if (ShownRevision == site.Revision && !inventoryDirty && (confirmUntil == 0 || ConfirmingRemoval))
+                {
+                    if (secondsShown != seconds) ShowTime(seconds);
+                    return;
+                }
+            }
+
+            if (site != ShownSite || site == null || site.Revision != ShownRevision || !ConfirmingRemoval)
+                confirmUntil = 0;
+            ShownSite = site;
+            siteGroup.SetActive(site != null);
+            if (site == null) return;
+            inventoryDirty = false;
+            ShownRevision = site.Revision;
+            secondsShown = seconds;
+            bool ready = site.Status == BuildStatus.Completed;
+            remove.gameObject.SetActive(!ready);
+            removeIcon.Show(ConfirmingRemoval ? Symbol.Check : Symbol.Remove);
+            removeIcon.color = ConfirmingRemoval ? Amber : Color.white;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                materialIcons[i].gameObject.SetActive(false);
+                counts[i].gameObject.SetActive(false);
+            }
+            if (ready)
+            {
+                bool feed = site.IsLit || seconds == 0;
+                PlaceSupply(feed ? 222 : 160, false);
+                actionIcon.Show(feed ? Symbol.Plus : Symbol.Fire);
+                actionIcon.color = Amber;
+                if (feed)
+                {
+                    materialIcons[0].gameObject.SetActive(true);
+                    materialIcons[0].Show(Symbol.Leaf);
+                    materialIcons[0].color = Color.white;
+                    materialIcons[0].rectTransform.anchoredPosition = new Vector2(25, 0);
+                }
+                counts[0].gameObject.SetActive(true);
+                counts[0].rectTransform.anchoredPosition = new Vector2(feed ? -50 : -20, 0);
+                counts[0].color = site.IsLit ? Amber : Color.white;
+                ShowTime(seconds);
+                return;
+            }
+
+            var cost = site.Plan.Cost;
+            bool stone = cost[ItemId.Stone] > 0;
+            int slots = cost[ItemId.Log] > 0 ? 1 : stone ? 3 : 2;
+            float width = 70 + 108 * slots;
+            PlaceSupply(width, true);
+            actionIcon.Show(Symbol.Plus);
+            actionIcon.color = Color.white;
+            var next = site.NextMaterial(inventory.State);
+            if (slots == 1) MaterialCount(0, ItemId.Log, Symbol.Log, next);
+            else
+            {
+                MaterialCount(0, ItemId.Stick, Symbol.Stick, next);
+                MaterialCount(1, ItemId.Leaf, Symbol.Leaf, next);
+                if (stone) MaterialCount(2, ItemId.Stone, Symbol.Stone, next);
+            }
+        }
+
+        void ShowTime(int seconds)
+        {
+            secondsShown = seconds;
+            counts[0].text = $"{seconds / 60}:{seconds % 60:00}";
+        }
+
+        void PlaceSupply(float width, bool removable)
+        {
+            supply.sizeDelta = new Vector2(width, 108);
+            supply.anchoredPosition = new Vector2(removable ? 64 : 0, 108);
+            remove.anchoredPosition = new Vector2(-width / 2 - 8, 108);
+            actionIcon.rectTransform.anchoredPosition = new Vector2(width / 2 - 36, 0);
+        }
+
+        void MaterialCount(int slot, ItemId item, Symbol icon, ItemId next)
+        {
+            var site = ShownSite;
+            var tint = site.Needed(item) == 0 ? new Color(0.6f, 0.85f, 0.64f) :
+                item == next ? Amber : Color.white;
+            Counter(slot, -supply.sizeDelta.x / 2 + 40 + slot * 108, icon,
+                $"{site.Delivered(item)}/{site.Plan.Cost[item]}", tint);
+        }
+
+        void Counter(int slot, float x, Symbol icon, string value, Color tint)
+        {
+            var glyph = materialIcons[slot];
+            var count = counts[slot];
+            glyph.gameObject.SetActive(true);
+            glyph.rectTransform.anchoredPosition = new Vector2(x, 0);
+            glyph.Show(icon);
+            glyph.color = tint;
+            count.gameObject.SetActive(true);
+            count.rectTransform.anchoredPosition = new Vector2(x + 47, 0);
+            count.text = value;
+            count.color = tint;
+        }
 
         void OnPreviewChanged(bool on)
         {
             actionGroup.SetActive(!on);
             previewGroup.SetActive(on);
             buildMenu.SetActive(false);
-            if (on) ShowMessage("Verde = puedes construir, rojo = no");
-        }
-
-        void OnState(RunState s)
-        {
-            if (s == RunState.Running) goalText.text = "";
-            if (s == RunState.Won) { goalText.text = "¡Fogata encendida!"; winPanel.SetActive(true); }
+            if (on) ShowMessage("Marca gratis en verde · Busca suelo plano y seco");
         }
 
         void ShowMessage(string m)
@@ -163,7 +300,7 @@ namespace Wilds
             if (icons.log != null) Icon(logs, icons.log, 42, new Vector2(-30, 0));
             inventoryText = Label(logs, "Count", 30, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(60, 0), new Vector2(60, 60));
             inventoryText.color = Color.white;
-            goalText = Label(root, "Goal", 30, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -90), new Vector2(1100, 90));
+            resourceText = Label(root, "Resources", 28, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -106), new Vector2(720, 48));
             messageText = Label(root, "Message", 38, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -190), new Vector2(1200, 70));
             messageText.rectTransform.pivot = new Vector2(0.5f, 1);
 
@@ -197,13 +334,15 @@ namespace Wilds
             buildMenu = new GameObject("BuildMenu", typeof(RectTransform), typeof(Image));
             var bm = (RectTransform)buildMenu.transform; bm.SetParent(root, false);
             bm.anchorMin = bm.anchorMax = bm.pivot = new Vector2(0.5f, 1);            // under the top buttons
-            bm.anchoredPosition = new Vector2(0, -130); bm.sizeDelta = new Vector2(520, 60 + 110 * build.defs.Length);
+            bm.anchoredPosition = new Vector2(0, -130); bm.sizeDelta = new Vector2(520, 60 + 110 * build.Menu.Length);
             buildMenu.GetComponent<Image>().color = new Color(HudStyle.Fill.r, HudStyle.Fill.g, HudStyle.Fill.b, 0.8f);
-            for (int i = 0; i < build.defs.Length; i++)
+            for (int i = 0; i < build.Menu.Length; i++)
             {
-                int idx = i; var d = build.defs[i];
-                string cost = (d.logs > 0 ? d.logs + " troncos" : "") + (d.logs > 0 && d.stones > 0 ? ", " : "") + (d.stones > 0 ? d.stones + " piedras" : "");
-                Button(bm, "Opt" + i, d.label + "\n" + cost, new Vector2(0.5f, 1), new Vector2(0, -70 - 110 * i), new Vector2(460, 95), 28, () => build.BeginPreview(idx));
+                int idx = i; var d = build.Menu[i];
+                int seconds = StarterRules.InitialFuel(d.Plan);
+                string title = seconds > 0 ? $"{d.label} · {seconds / 60} min" : d.label;
+                string cost = d.Cost;
+                Button(bm, "Opt" + i, title + "\n" + cost, new Vector2(0.5f, 1), new Vector2(0, -70 - 110 * i), new Vector2(460, 95), 28, () => build.BeginPreview(idx));
             }
             buildMenu.SetActive(false);
 
@@ -211,20 +350,53 @@ namespace Wilds
             previewGroup = new GameObject("PreviewButtons", typeof(RectTransform));
             var pg = (RectTransform)previewGroup.transform; pg.SetParent(root, false);
             Stretch(pg);
-            Button(pg, "Confirmar", "CONFIRMAR", new Vector2(1, 0), new Vector2(-190, 190), new Vector2(280, 130), 34, () => build.Confirm());
+            Button(pg, "Confirmar", "MARCAR", new Vector2(1, 0), new Vector2(-190, 190), new Vector2(280, 130), 34, () => build.Confirm());
             Button(pg, "Cancelar", "CANCELAR", new Vector2(1, 0), new Vector2(-190, 340), new Vector2(280, 90), 30, () => build.EndPreview());
+            Button(pg, "Girar", "GIRAR", new Vector2(1, 0), new Vector2(-190, 450), new Vector2(280, 90), 30, build.Rotate);
             previewGroup.SetActive(false);
 
-            // win panel
-            winPanel = new GameObject("WinPanel", typeof(RectTransform), typeof(Image));
-            var wp = (RectTransform)winPanel.transform; wp.SetParent(root, false);
-            wp.anchorMin = wp.anchorMax = new Vector2(0.5f, 0.5f); wp.sizeDelta = new Vector2(760, 380);
-            winPanel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.05f, 0.9f);
-            var wt = Label(wp, "WinText", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(700, 100));
-            wt.text = "¡Fogata encendida!\nSobreviviste la primera noche";
-            Button(wp, "Seguir", "SEGUIR JUGANDO", new Vector2(0.5f, 0), new Vector2(-190, 80), new Vector2(330, 90), 28, () => winPanel.SetActive(false));
-            Button(wp, "Reiniciar", "REINICIAR", new Vector2(0.5f, 0), new Vector2(190, 80), new Vector2(330, 90), 28, () => loop.Restart());
-            winPanel.SetActive(false);
+            // Keep pickup available even if a resource lies inside a pending plan.
+            var bottom = new Vector2(0.5f, 0);
+            pickupHint = Label(ag, "PickupTarget", 30, TextAnchor.MiddleCenter, bottom, new Vector2(0, 300), new Vector2(540, 60));
+            siteGroup = new GameObject("Worksite", typeof(RectTransform));
+            var group = (RectTransform)siteGroup.transform;
+            group.SetParent(ag, false);
+            Stretch(group);
+            supply = Pressable(group, "Aportar", bottom, Vector2.zero, new Vector2(286, 108), null);
+            supply.gameObject.AddComponent<SiteButton>().Hud = this;
+            actionIcon = Glyph(supply, 42);
+            var center = new Vector2(0.5f, 0.5f);
+            for (int i = 0; i < counts.Length; i++)
+            {
+                materialIcons[i] = Glyph(supply, 38);
+                counts[i] = Label(supply, "Amount", 28, TextAnchor.MiddleCenter,
+                    center, Vector2.zero, new Vector2(74, 50));
+                counts[i].rectTransform.pivot = center;
+            }
+
+            remove = Pressable(group, "Retirar", bottom, Vector2.zero, new Vector2(108, 108), null);
+            removeIcon = Glyph(remove, 48);
+            var cancel = remove.gameObject.AddComponent<SiteButton>();
+            cancel.Hud = this;
+            var ring = Icon(remove, HudStyle.HoldRing, 112, Vector2.zero);
+            ring.color = Amber;
+            ring.type = Image.Type.Filled;
+            ring.fillMethod = Image.FillMethod.Radial360;
+            ring.fillOrigin = (int)Image.Origin360.Top;
+            ring.fillAmount = 0;
+            cancel.Ring = ring;
+            siteGroup.SetActive(false);
+            BuildCraftControls(root, ag);
+        }
+
+        static SiteIcon Glyph(RectTransform parent, float size)
+        {
+            var go = new GameObject("Symbol", typeof(RectTransform), typeof(SiteIcon));
+            var glyph = go.GetComponent<SiteIcon>();
+            glyph.rectTransform.SetParent(parent, false);
+            glyph.rectTransform.sizeDelta = new Vector2(size, size);
+            glyph.raycastTarget = false;
+            return glyph;
         }
 
         static void Stretch(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
@@ -267,7 +439,7 @@ namespace Wilds
             r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f);
             r.anchoredPosition = pos; r.sizeDelta = size;
             var b = go.GetComponent<UnityEngine.UI.Button>(); b.targetGraphic = go.GetComponent<Image>();
-            b.onClick.AddListener(onClick);
+            if (onClick != null) b.onClick.AddListener(onClick);
             HudStyle.Paint(b);
             return r;
         }

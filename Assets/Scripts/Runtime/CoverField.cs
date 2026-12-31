@@ -56,6 +56,16 @@ namespace Wilds
             return go != null && go.TryGetComponent(out CoverField f) ? f : FindFirstObjectByType<CoverField>();
         }
 
+        // Remove only from this run's spatial index. The baked placement asset stays intact.
+        internal void RemoveResource(int i)
+        {
+            var p = data.positions[i];
+            var items = chunkItems[(int)((p.x - origin.x) / chunkSize) + (int)((p.z - origin.y) / chunkSize) * cw];
+            int index = Array.IndexOf(items, i);
+            if (index < 0) return;
+            items[index] = -1;
+        }
+
         public int Visible { get; private set; }
 
         /// <summary>Recomputes the fade bands on the next frame (after a kind's far mesh was switched by PerfProbe).</summary>
@@ -119,7 +129,9 @@ namespace Wilds
                     var items = chunkItems[x + z * cw];
                     for (int j = 0; j < items.Length; j++)
                     {
-                        int i = items[j], k = data.kind[i];
+                        int i = items[j];
+                        if (i < 0) continue;
+                        int k = data.kind[i];
                         if (feel[k] != what) continue;
                         var q = data.positions[i]; float dx = q.x - p.x, dz = q.z - p.z;
                         if (dx * dx + dz * dz < reach * reach) sum += kinds[k].mesh.bounds.max.y * data.scale[i];
@@ -187,6 +199,7 @@ namespace Wilds
                     for (int j = 0; j < items.Length; j++)
                     {
                         int i = items[j];
+                        if (i < 0) continue;
                         int k = data.kind[i];
                         float r = kinds[k].radius * radiusScale;
                         var pos = data.positions[i];

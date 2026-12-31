@@ -26,7 +26,7 @@ namespace Wilds
             float mag = Mathf.Min(1f, dir.magnitude);
             if (dir.sqrMagnitude > 1f) dir.Normalize();
             // a light push walks, a full push (or Shift) runs
-            float target = (mag > 0.8f || input.Run) ? runSpeed : walkSpeed;
+            float target = input.Shoulders?.IsLoaded != true && (mag > 0.8f || input.Run) ? runSpeed : walkSpeed;
             Vector3 vel = dir * target;
             if (cc.isGrounded && vy < 0f) vy = -2f;
             bool wantJump = input.ConsumeJump();   // always consumed so a press in mid-air is not queued

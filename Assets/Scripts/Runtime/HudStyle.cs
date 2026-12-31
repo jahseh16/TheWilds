@@ -18,7 +18,8 @@ namespace Wilds
         const float RimWidth = 1.5f;
         const int FillSize = 256;
 
-        static Sprite fill;
+        static Sprite fill, holdRing;
+        internal static Sprite HoldRing => holdRing ? holdRing : holdRing = Shape(112, 5);
         static readonly Dictionary<int, Sprite> rims = new Dictionary<int, Sprite>();   // one per height: the rim keeps its width
 
         /// <summary>Paints a non-interactive shape. Call it once the rect has its final size.</summary>

@@ -1,30 +1,28 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
+using Wilds.Gameplay;
 
 namespace Wilds
 {
-    public enum ItemType { Log, Stone }
+    // Keep existing pickup prefab IDs stable.
+    public enum ItemType { Log = 0, Stone = 1, Stick = 2, Leaf = 3, Sap = 4 }
 
     public class Inventory : MonoBehaviour
     {
-        public int Logs;
-        public int Stones;
+        [FormerlySerializedAs("Logs"), SerializeField] int initialLogs = 0;
+        [FormerlySerializedAs("Stones"), SerializeField] int initialStones = 0;
+        public InventoryState State { get; } = new InventoryState(StarterRules.Limits);
+        public int Logs => State.Shoulders.Logs;
+        public int Stones => State[ItemId.Stone];
         public event Action Changed;
 
-        public void Add(ItemType t, int n)
+        void Awake()
         {
-            if (t == ItemType.Log) Logs += n; else Stones += n;
-            Changed?.Invoke();
+            for (int i = 0; i < initialLogs && State.Shoulders.TryLift(); i++) { }
+            if (initialStones > 0) State.TryAdd(ItemId.Stone, Mathf.Min(initialStones, State.Limits[ItemId.Stone]));
         }
 
-        public bool Has(int logs, int stones) { return Logs >= logs && Stones >= stones; }
-
-        public bool Spend(int logs, int stones)
-        {
-            if (!Has(logs, stones)) return false;
-            Logs -= logs; Stones -= stones;
-            Changed?.Invoke();
-            return true;
-        }
+        internal void NotifyChanged() => Changed?.Invoke();
     }
 }

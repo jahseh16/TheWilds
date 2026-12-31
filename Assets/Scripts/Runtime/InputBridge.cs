@@ -12,11 +12,22 @@ namespace Wilds
         public Vector2 UiMove;
         public Vector2 UiLook;
         bool hit, pickup, jump, toggleView;
+        internal Gameplay.CarryState Shoulders { get; set; }
+        internal bool Crafting { get; private set; }
+
+        internal void SetCrafting(bool open)
+        {
+            Crafting = open;
+            Move = LookDelta = UiMove = UiLook = Vector2.zero;
+            Run = hit = pickup = jump = toggleView = UiHitHeld = false;
+        }
+
         public bool Run { get; private set; }
         /// <summary>The GOLPEAR / DISPARAR button is held down (touch), for automatic weapons.</summary>
         public bool UiHitHeld;
         /// <summary>The hit / fire key or button is held down right now.</summary>
-        public bool HitHeld => UiHitHeld || (Keyboard.current != null && Keyboard.current.fKey.isPressed);
+        public bool HitHeld => !Crafting && Shoulders?.IsLoaded != true &&
+            (UiHitHeld || (Keyboard.current != null && Keyboard.current.fKey.isPressed));
 
         public void RequestHit() { hit = true; }
         public void RequestPickup() { pickup = true; }
@@ -29,6 +40,7 @@ namespace Wilds
 
         void Update()
         {
+            if (Crafting) return;
             Vector2 move = UiMove;
             Vector2 look = UiLook;
             UiLook = Vector2.zero;
