@@ -14,7 +14,8 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 
 - **Rendimiento 5.2:** `C+A` por defecto (`HighQuality.cs`, −2 a −16 ms); probe con `imp`, `zoom4`, `scope`, `flat0+basemap150`. Impostores horneados en `Assets/Resources/Impostors` (*Wilds → Impostores de los árboles lejanos*). La licencia local de Unity vence cada ~30 días: `unity auth login`.
 - **Fogatas realistas (`283f143`):** `Campfire.prefab` y `CampfireStone.prefab` CC0 con `CampfireVisual`; el terreno ya recibe la luz del fuego. Herramienta `CampfireSetup.cs`.
-- **Noche oscura y fuego ámbar (sin commit):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
+- **Noche oscura y fuego ámbar (`bc4ef6b`):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
+- **Lona de crafteo (`bc4ef6b`) y fondo desenfocado:** foto fija a 1/8 al abrir la mochila (`CraftingBackdrop.cs`), se libera al cerrar. `PerfProbe` tiene `fires` (enciende ambas fogatas).
 
 ## Falta
 - Medir la fogata encendida en el Redmi y ver ahí si la noche se lee bien (`CampfireStone` ya asignada en `BuildSystem → Brazier Prefab`).

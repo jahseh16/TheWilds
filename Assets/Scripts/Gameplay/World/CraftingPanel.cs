@@ -25,6 +25,7 @@ namespace Wilds.Gameplay
         static readonly Color selected = new Color32(119, 87, 33, 215);
 
         readonly RectTransform root, modal, board;
+        readonly CraftingBackdrop backdrop;
         readonly Font stencil = Resources.Load<Font>("Crafting/SairaStencilOne-Regular");
         readonly Font condensed = Resources.Load<Font>("Crafting/BarlowCondensed-SemiBold");
         readonly Texture2D atlas = Resources.Load<Texture2D>("Crafting/Items");
@@ -51,16 +52,16 @@ namespace Wilds.Gameplay
             modal = Rect(root, "Crafting", 0, 0, 0, 0);
             modal.anchorMin = Vector2.zero;
             modal.anchorMax = Vector2.one;
-            modal.gameObject.AddComponent<Image>().color = new Color32(12, 15, 10, 255);
+            // The dark base masks the live HUD under the translucent camera still.
+            modal.gameObject.AddComponent<Image>().color = new Color32(10, 13, 17, 255);
             var backing = modal.gameObject.AddComponent<Canvas>();
             backing.overrideSorting = true;
             backing.sortingOrder = 30;
             modal.gameObject.AddComponent<GraphicRaycaster>();
-            var weave = Texture(modal, Resources.Load<Texture2D>("Crafting/Hessian"), 0, 0, 0, 0);
-            weave.rectTransform.anchorMin = Vector2.zero;
-            weave.rectTransform.anchorMax = Vector2.one;
-            weave.uvRect = new Rect(0, 0, 2, 1);
-            weave.color = new Color32(65, 74, 53, 255);
+            var glass = Rect(modal, "Fondo", 0, 0, 0, 0);
+            glass.anchorMin = Vector2.zero;
+            glass.anchorMax = Vector2.one;
+            backdrop = glass.gameObject.AddComponent<CraftingBackdrop>();
             board = Rect(modal, "Banco", 0, 0, 1770, 900);
 
             Heading(-852, "MOCHILA", 462);
@@ -125,6 +126,7 @@ namespace Wilds.Gameplay
         {
             Fit();
             modal.gameObject.SetActive(true);
+            backdrop.Capture(Camera.main);
             modal.SetAsLastSibling();
             Choose(mat.Suggested ?? mat.RecipeAt(0));
             suggestion = true;

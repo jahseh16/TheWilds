@@ -20,7 +20,7 @@ namespace Wilds
     /// "basemapN" (full detail to N metres, the fade band follows), "bmres1024" (double the basemap resolution), "anisoN"
     /// (anisotropic level of the ground textures; 1 is the default), "macro" or "macroN" (grey grain every 14 or N metres
     /// on the far ground) and "macrokN" (its strength, percent, 50 by default). "ref" marks a step: the ones after it also
-    /// log their difference in ms against it. Places (stay for the next steps): "at=x_z_yaw_pitch", "home" (the spawn
+    /// log their difference in ms against it. "fires" lights both campfires in front of the survivor. Places (stay for the next steps): "at=x_z_yaw_pitch", "home" (the spawn
     /// point). Nothing changes for players.
     /// </summary>
     public class PerfProbe : MonoBehaviour
@@ -232,6 +232,7 @@ namespace Wilds
                 tod.running = false; tod.time = tok == "night" ? TimeOfDay.MomentTimes[4] : 0.5f; tod.Apply();
                 undo.Add(() => { tod.time = o; tod.running = run; tod.Apply(); }); return;
             }
+            if (tok == "fires") { LightFires(); return; }
             if (tok == "dyn") { dyn.enabled = true; undo.Add(() => dyn.enabled = false); return; }
             if (tok.StartsWith("rs")) { float o = asset.renderScale; asset.renderScale = F("rs"); undo.Add(() => asset.renderScale = o); }
             else if (tok.StartsWith("msaa")) { int o = asset.msaaSampleCount; asset.msaaSampleCount = (int)F("msaa"); undo.Add(() => asset.msaaSampleCount = o); }
@@ -390,6 +391,24 @@ namespace Wilds
             best.y = Ground(best) + 0.1f;
             Place(best, bestYaw, 8f);
             Debug.Log($"WildsProbe: dense forest at {best} ({bestCount} trees within 40 m), facing {bestYaw} ({bestDir} trees ahead)");
+        }
+
+        /// <summary>Both campfires of the build menu, lit, 3.5 m ahead of the survivor. Put it after the place switch.</summary>
+        void LightFires()
+        {
+            var build = FindFirstObjectByType<BuildSystem>();
+            var forward = Quaternion.Euler(0f, rig.Yaw, 0f) * Vector3.forward;
+            var right = Vector3.Cross(Vector3.up, forward);
+            float side = -1.2f;
+            foreach (var def in build.Menu)
+            {
+                if (!def.IsFire) continue;
+                var p = player.transform.position + forward * 3.5f + right * side;
+                p.y = Ground(p);
+                var fire = Instantiate(def.prefab, p, Quaternion.identity);
+                undo.Add(() => Destroy(fire));
+                side += 2.4f;
+            }
         }
 
         void SetCanvases(bool on) { foreach (var c in canvases) if (c != null) c.enabled = on; }
