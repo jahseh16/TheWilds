@@ -6,17 +6,18 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Luz, niebla y ciclo día/noche (3.3–3.4):** `TimeOfDay.cs` por fases (`DuskLook`/`DawnLook`), luna y exposición nocturna reajustadas en 3.7. `ForestMask_Island_Extension` es RG16 (verde = humedad).
 - **Abetos alpinos (3.6, `b530194`):** 2490 árboles (`Abeto_A/B/C/Brote`, 1408–24 tris, atlas 1024). Los 3116 de `Island` intactos. Herramienta: `Assets/Editor/AlpineSpruce.cs` (*Wilds/Abetos alpinos de Island_Extension*).
 
-- **Suelo, pasto y noche (3.7, `b530194`):** `Floor_MeadowDirt` en capa 1, agujas bajo los abetos, troncos y tocones, luna `0.26` y exposición nocturna `1.80`; terreno en 16 texturas GLES3.
+- **Suelo, pasto y noche (3.7, `b530194`):** `Floor_MeadowDirt` en capa 1, agujas bajo los abetos, troncos y tocones, terreno en 16 texturas GLES3.
 - **Río, arroyo y tierra (3.8, `7880e7d`):** río irregular de 7–18 m, `Arroyo_Valle`, 3179 juncos y claros de tierra. Diseño en `Tools/rio/make.py`.
 - **Cascada (3.9, `5a60d36`):** `Water_Fall.mat`, 58 rocas mojadas y vegetación; quinta capa del terreno quitada. Herramienta `ValleyFall.cs`.
 - **Fauna, sonido y peces (4.0–4.1, `b7a2ba9`):** 78 territorios de animales (tope 10 activos), 91 clips con camas y ráfagas, peces instanciados en pozas y mar. Herramienta: *Wilds → Fauna, sonido y peces* (`LifeSetup.cs`). Capturas en `ASSETS_DESCARGADOS_REVISION/FAUNA_PECES_CAPTURAS/`.
 - **Rendimiento 5.0–5.1:** pasto de `Island` con malla de 6 triángulos desde 12 m. El shader de terreno con `textureGrad` en ramas (`a20e03b`) salió 2–3,5× más lento en el Redmi: revertido al de `b7a2ba9`, que sigue por defecto. `PerfProbe` para comparar: `nomask`, `flat`, `nomask+flat`, `basemap25`, `leaves0`, `terrain0`, `covfar0`, `debris0`, `at=x_z_yaw_pitch`, `home`, `dyn`.
 
 - **Rendimiento 5.2:** `C+A` por defecto (`HighQuality.cs`, −2 a −16 ms); probe con `imp`, `zoom4`, `scope`, `flat0+basemap150`. Impostores horneados en `Assets/Resources/Impostors` (*Wilds → Impostores de los árboles lejanos*). La licencia local de Unity vence cada ~30 días: `unity auth login`.
-- **Fogatas realistas (sin commit):** `Campfire.prefab` y `CampfireStone.prefab` CC0 con `CampfireVisual`; el terreno ya recibe la luz del fuego. Herramienta `CampfireSetup.cs`.
+- **Fogatas realistas (`283f143`):** `Campfire.prefab` y `CampfireStone.prefab` CC0 con `CampfireVisual`; el terreno ya recibe la luz del fuego. Herramienta `CampfireSetup.cs`.
+- **Noche oscura y fuego ámbar (sin commit):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
 
 ## Falta
-- Medir la fogata encendida en el Redmi (`CampfireStone` ya asignada en `BuildSystem → Brazier Prefab`).
+- Medir la fogata encendida en el Redmi y ver ahí si la noche se lee bien (`CampfireStone` ya asignada en `BuildSystem → Brazier Prefab`).
 - **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), piso de resolución 0.5, `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
 - Referencia Build 1 (0.5): inicio 39,3 ms; árboles ~8, terreno ~3,7, troncos/tocones ~3,4, UI ~3, pasto ~1,8. Si inicio no llega a 30 FPS: troncos y tocones.
 - **Suelo lejano (sin medir en el Redmi):** basemap 40 m con fundido (Astra) y switches en `PerfProbe`: `anisoN`, `macro`/`macroN`/`macrokN`, `basemapN`, `bmres1024`, `ref`. En editor, ni 80 m ni 1024 cambian lo que se ve; medir `aniso2` y `macro` en el Redmi.

@@ -39,7 +39,7 @@ namespace Wilds
             float k = 1f - flickerAmount + flickerAmount * 2f * n;
             lamp.intensity = baseIntensity * k;
             lamp.range = baseRange * (0.94f + 0.12f * n);
-            current = Color.Lerp(new Color(1f, 0.36f, 0.10f), baseColor, Mathf.Clamp01(0.35f + n));      // cooler-red dips, yellow peaks
+            current = Color.Lerp(new Color(1f, 0.46f, 0.12f), baseColor, Mathf.Clamp01(0.35f + n));      // redder dips, amber peaks
             lamp.color = current;
         }
 
@@ -63,8 +63,9 @@ namespace Wilds
             if (best == null) { Shader.SetGlobalVector(FirePos, new Vector4(0, -1000, 0, 1)); Shader.SetGlobalColor(FireColor, Color.black); return; }
             var p = best.transform.position; float r = Mathf.Max(0.1f, best.lamp.range);
             Shader.SetGlobalVector(FirePos, new Vector4(p.x, p.y, p.z, 1f / (r * r)));
-            var c = best.current * best.lamp.intensity * best.shaderGain;
-            Shader.SetGlobalColor(FireColor, new Color(c.r, c.g, c.b, 1f));
+            // SetGlobalColor does no sRGB conversion (Material.SetColor does): without .linear the amber reached the shaders almost white
+            var c = best.current.linear * (best.lamp.intensity * best.shaderGain);
+            Shader.SetGlobalVector(FireColor, new Vector4(c.r, c.g, c.b, 1f));
         }
     }
 }

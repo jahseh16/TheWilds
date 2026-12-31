@@ -1,0 +1,7 @@
+Hessian.jpg — Hessian 380, Poly Haven, CC0. Rico Cilliers and colormass.
+https://polyhaven.com/a/hessian_380
+Canvas.png and Items.png — Original generated artwork for TheWildsUnity.
+Saira Stencil One — SIL OFL 1.1, see Saira-License.txt.
+https://github.com/google/fonts/tree/main/ofl/sairastencilone
+Barlow Condensed SemiBold — SIL OFL 1.1, see Barlow-License.txt.
+https://github.com/google/fonts/tree/main/ofl/barlowcondensed

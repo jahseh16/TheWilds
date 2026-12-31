@@ -22,7 +22,7 @@ half3 WildsFire(float3 positionWS, half3 normalWS)
     float3 d = _WildsFirePos.xyz - positionWS;
     float d2 = dot(d, d);
     half att = saturate(1.0 - d2 * _WildsFirePos.w);
-    att *= att;
+    att *= att * rcp(1.0 + 0.22 * d2);      // bright next to the flames, soft tail: inverse square, bounded at the source
     half ndl = saturate(dot(normalWS, d * rsqrt(max(d2, 1e-4))) * 0.6 + 0.4);   // wrapped: leaves and grass glow on the far side too
     return _WildsFireColor.rgb * (att * ndl);
 }

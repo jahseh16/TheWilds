@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 303f5df1109f4b468bf44762f5b21d51
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 32
+  forceTextureCase: -2
+  includeFontData: 1
+  fontNames:
+  - Saira Stencil One
+  fallbackFontReferences: []
+  customCharacters:
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0

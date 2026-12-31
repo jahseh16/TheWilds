@@ -16,6 +16,29 @@ namespace Wilds.Gameplay
         public int RecipeCount => recipes.Length;
         public Recipe RecipeAt(int index) => recipes[index];
 
+        public Recipe Suggested
+        {
+            get
+            {
+                foreach (var recipe in recipes)
+                    if (pack.CanCraft(recipe)) return recipe;
+                return null;
+            }
+        }
+
+        // A recipe shortcut only selects what is owned. Never consume on selection.
+        public void Select(Recipe recipe)
+        {
+            Clear();
+            if (recipe == null) return;
+            for (int i = 0; i < selected.Length; i++)
+            {
+                var item = (ItemId)i;
+                selected[i] = Math.Min(pack[item], recipe.Inputs[item]);
+                Total += selected[i];
+            }
+        }
+
         public bool Add(ItemId item)
         {
             if (!ItemSet.IsKnown(item) || item == ItemId.Log || this[item] >= pack[item]) return false;

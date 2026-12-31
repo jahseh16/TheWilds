@@ -99,7 +99,7 @@ namespace Wilds.EditorTools
 
             var lgo = new GameObject("Luz"); lgo.transform.SetParent(fire, false); lgo.transform.localPosition = new Vector3(0, 0.15f, 0);
             var lamp = lgo.AddComponent<Light>();
-            lamp.type = LightType.Point; lamp.color = new Color(1f, 0.55f, 0.22f); lamp.intensity = 3.2f; lamp.range = 14f;
+            lamp.type = LightType.Point; lamp.color = new Color32(0xFF, 0x8A, 0x2B, 0xFF); lamp.intensity = 5.5f; lamp.range = 13f;
             lamp.shadows = LightShadows.None; lamp.renderMode = LightRenderMode.ForcePixel;
             lgo.AddComponent<FireFlicker>().flickerAmount = 0.2f;
 

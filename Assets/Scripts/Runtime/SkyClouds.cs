@@ -69,8 +69,8 @@ namespace Wilds
         public Color dawnGlow = new Color(1.0f, 0.76f, 0.58f);
 
         [Header("Colores de la noche")]
-        public Color nightLight = new Color(0.20f, 0.24f, 0.34f);
-        public Color nightShade = new Color(0.050f, 0.062f, 0.105f);
+        public Color nightLight = new Color(0.12f, 0.135f, 0.18f);
+        public Color nightShade = new Color(0.032f, 0.038f, 0.058f);
 
         /// <summary>PerfProbe: measure the cost of the clouds.</summary>
         public static bool Off;

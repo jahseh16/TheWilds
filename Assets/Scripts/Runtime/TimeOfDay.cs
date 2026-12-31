@@ -139,7 +139,7 @@ namespace Wilds
 
         static readonly Env[] Dusk =
         {
-            E(C(.10f,.10f,.20f), 0f,    C(.012f,.020f,.055f), C(.035f,.050f,.095f), C(.064f,.080f,.130f), C(.040f,.050f,.085f), C(.020f,.022f,.035f), 0.0025f, C(0,0,0,0)),
+            E(C(.10f,.10f,.20f), 0f,    C(.010f,.015f,.032f), C(.022f,.029f,.048f), C(.046f,.054f,.076f), C(.029f,.034f,.048f), C(.014f,.015f,.021f), 0.0025f, C(0,0,0,0)),
             E(C(.40f,.20f,.30f), 0f,    C(.050f,.080f,.220f), C(.420f,.300f,.400f), C(.175f,.185f,.280f), C(.120f,.120f,.220f), C(.050f,.050f,.090f), 0.0028f, C(.9f,.35f,.25f,.50f)),
             E(C(1.0f,.50f,.28f), .15f,  C(.120f,.160f,.360f), C(.720f,.500f,.470f), C(.380f,.370f,.470f), C(.420f,.340f,.340f), C(.200f,.160f,.150f), 0.0025f, C(1f,.38f,.12f,.90f)),
             E(C(1.0f,.64f,.37f), 1.05f, C(.200f,.300f,.550f), C(.900f,.620f,.460f), C(.520f,.510f,.580f), C(.580f,.470f,.390f), C(.320f,.240f,.180f), 0.0022f, C(1f,.45f,.10f,1.0f)),
@@ -149,7 +149,7 @@ namespace Wilds
         };
         static readonly Env[] Dawn =
         {
-            E(C(.10f,.10f,.20f), 0f,    C(.012f,.020f,.055f), C(.035f,.050f,.095f), C(.064f,.080f,.130f), C(.040f,.050f,.085f), C(.020f,.022f,.035f), 0.0025f, C(0,0,0,0)),
+            E(C(.10f,.10f,.20f), 0f,    C(.010f,.015f,.032f), C(.022f,.029f,.048f), C(.046f,.054f,.076f), C(.029f,.034f,.048f), C(.014f,.015f,.021f), 0.0025f, C(0,0,0,0)),
             E(C(.40f,.25f,.35f), 0f,    C(.060f,.090f,.240f), C(.360f,.360f,.550f), C(.175f,.190f,.285f), C(.120f,.120f,.220f), C(.050f,.050f,.090f), 0.0028f, C(.8f,.45f,.5f,.40f)),
             E(C(1.0f,.55f,.45f), .12f,  C(.160f,.200f,.420f), C(.850f,.580f,.580f), C(.380f,.380f,.480f), C(.430f,.350f,.360f), C(.200f,.160f,.150f), 0.0028f, C(1f,.55f,.50f,.90f)),
             E(C(1.0f,.74f,.48f), 1.0f,  C(.300f,.380f,.620f), C(.900f,.720f,.660f), C(.480f,.490f,.620f), C(.580f,.480f,.430f), C(.300f,.240f,.190f), 0.0026f, C(1f,.72f,.40f,1.0f)),
@@ -175,11 +175,12 @@ namespace Wilds
         }
 
         // same stops as the colours. A low sun barely lights flat ground, so twilight opens the exposure and the fill and lowers
-        // the contrast; with the day's grade the foreground went black. Deep night is really dark (as in The Forest): little exposure,
-        // little colour, and only the moon gives shape.
+        // the contrast; with the day's grade the foreground went black. Deep night is really dark (as in The Forest): the
+        // moon barely gives shape and a campfire is the only real light. Its saturation stays high because the grade also
+        // covers what the fire lights (at 0.60 the fire turned white): the colours of the night above are already pale.
         static readonly Look[] DuskLook =
         {
-            new Look(1.80f, 1.05f, 0.60f, 1.20f, 0.0030f),
+            new Look(1.60f, 1.05f, 0.82f, 1.35f, 0.0030f),
             new Look(1.60f, 1.07f, 0.80f, 1.05f, 0.0030f),
             new Look(1.75f, 1.07f, 1.00f, 1.25f, 0.0028f),
             new Look(1.25f, 1.10f, 1.02f, 1.05f, 0.0025f),
@@ -189,7 +190,7 @@ namespace Wilds
         };
         static readonly Look[] DawnLook =
         {
-            new Look(1.80f, 1.05f, 0.60f, 1.20f, 0.0030f),
+            new Look(1.60f, 1.05f, 0.82f, 1.35f, 0.0030f),
             new Look(1.60f, 1.07f, 0.80f, 1.05f, 0.0038f),
             new Look(1.70f, 1.07f, 1.00f, 1.25f, 0.0050f),
             new Look(1.20f, 1.10f, 1.02f, 1.00f, 0.0055f),
@@ -208,7 +209,8 @@ namespace Wilds
             look = Look.Lerp(looks[i - 1], looks[i], k);
         }
 
-        static readonly Color MoonLight = new Color(0.55f, 0.66f, 1.0f);
+        static readonly Color MoonLight = new Color(0.60f, 0.67f, 0.89f);     // pale: the night's cold grey comes from its lights, not from the grade
+        const float MoonIntensity = 0.21f;
         static readonly int AmbSkyId = Shader.PropertyToID("_WildsAmbSky"), AmbEqId = Shader.PropertyToID("_WildsAmbEq"), AmbGndId = Shader.PropertyToID("_WildsAmbGnd");
         static readonly int TonemapId = Shader.PropertyToID("_WildsTonemap"), HeightFogId = Shader.PropertyToID("_WildsHeightFog"), MoonId = Shader.PropertyToID("_WildsMoon");
 
@@ -257,7 +259,7 @@ namespace Wilds
             {
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, -12f, elev));
                 Shader.SetGlobalFloat(MoonId, 1f);      // leaves stop letting the light through (Wilds/Vegetation)
-                sun.color = MoonLight; sun.intensity = 0.26f * k;
+                sun.color = MoonLight; sun.intensity = MoonIntensity * k;
                 SetLightRotation(Quaternion.LookRotation(-Raised(moonDir, 50f)));
                 if (sun.shadows != LightShadows.None) sun.shadows = LightShadows.None;
             }

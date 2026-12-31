@@ -435,6 +435,40 @@ static class GameplayTests
         }
     }
 
+    static void RecipeShortcuts()
+    {
+        var pack = Pack();
+        var mat = new CraftingMat(pack);
+        Equal(null, mat.Suggested);
+        pack.TryAdd(Stick, 8);
+        pack.TryAdd(Stone, 5);
+        pack.TryAdd(Leaf, 11);
+        pack.TryAdd(Spear);
+        Equal(PlantCord, mat.Suggested);
+        mat.Select(SimpleSpear);
+        Equal(false, mat.TryCraft());
+        Equal(8, pack[Stick]);
+        mat.Select(Axe);
+        Equal(2, mat.Total);
+        Equal(false, mat.CanCraft);
+        Equal(false, mat.TryCraft());
+        mat.Select(PlantCord);
+        Equal(4, mat.Total);
+        Equal(11, pack[Leaf]);
+        Equal(true, mat.TryCraft());
+        Equal(7, pack[Leaf]);
+        Equal(1, pack[Cord]);
+        mat.Select(Axe);
+        Equal(true, mat.TryCraft());
+        Equal(false, mat.TryCraft());
+        Equal(1, pack[StoneAxe]);
+        Equal(0, pack[Cord]);
+        Equal(7, pack[Stick]);
+        Equal(4, pack[Stone]);
+        mat.Select(null);
+        Equal(0, mat.Total);
+    }
+
     static void MatSelectionAndCapacity()
     {
         var pack = Pack();
@@ -565,7 +599,7 @@ static class GameplayTests
         Action[] tests = { RecipesInAnyOrder, CraftIsAtomic, CapacityAndShoulders, Placement,
             IndependentSites, FirstCampfire, SixTrips, CancelAndRefund, RefundConservation,
             PartialHarvest, GatherBuildAndLight, TwoTripFoundation, IndependentFireTimers, FireFuelAndRelighting,
-            MatSelectionAndCapacity, BootstrapAndTimber, TreeSizesAndOverflow };
+            MatSelectionAndCapacity, RecipeShortcuts, BootstrapAndTimber, TreeSizesAndOverflow };
         foreach (var test in tests)
         {
             test();

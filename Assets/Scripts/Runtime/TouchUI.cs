@@ -47,11 +47,12 @@ namespace Wilds
         void Awake()
         {
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (FindFirstObjectByType<EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-                es.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
-            }
+            var events = EventSystem.current ?? FindFirstObjectByType<EventSystem>();
+            if (events == null) events = new GameObject("EventSystem").AddComponent<EventSystem>();
+            if (!events.TryGetComponent<InputSystemUIInputModule>(out var module))
+                module = events.gameObject.AddComponent<InputSystemUIInputModule>();
+            if (module.actionsAsset == null) module.AssignDefaultActions();
+            module.enabled = true;
             BuildCanvas();
         }
 
@@ -391,7 +392,7 @@ namespace Wilds
 
         static SiteIcon Glyph(RectTransform parent, float size)
         {
-            var go = new GameObject("Symbol", typeof(RectTransform), typeof(SiteIcon));
+            var go = new GameObject("Symbol", typeof(RectTransform), typeof(CanvasRenderer), typeof(SiteIcon));
             var glyph = go.GetComponent<SiteIcon>();
             glyph.rectTransform.SetParent(parent, false);
             glyph.rectTransform.sizeDelta = new Vector2(size, size);

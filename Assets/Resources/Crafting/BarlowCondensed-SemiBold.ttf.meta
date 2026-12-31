@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 5546cbfc84474519a72f1931c4613624
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 32
+  forceTextureCase: -2
+  includeFontData: 1
+  fontNames:
+  - Barlow Condensed SemiBold
+  fallbackFontReferences: []
+  customCharacters:
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
