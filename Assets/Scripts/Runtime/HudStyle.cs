@@ -20,7 +20,7 @@ namespace Wilds
 
         static Sprite fill, holdRing;
         internal static Sprite HoldRing => holdRing ? holdRing : holdRing = Shape(112, 5);
-        static readonly Dictionary<int, Sprite> rims = new Dictionary<int, Sprite>();   // one per height: the rim keeps its width
+        static readonly Dictionary<int, Sprite> rims = new Dictionary<int, Sprite>();   // only for QuadRims, one per height
 
         /// <summary>Paints a non-interactive shape. Call it once the rect has its final size.</summary>
         public static void Paint(Image im, Color color)
@@ -30,11 +30,36 @@ namespace Wilds
             if (!fill) fill = Shape(FillSize, 0f);
             im.sprite = fill; im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = FillSize / (float)h; im.color = color;
 
-            if (!rims.TryGetValue(h, out var rim) || !rim) rims[h] = rim = Shape(h, RimWidth);
-            var go = new GameObject("Rim", typeof(RectTransform), typeof(Image));
-            var rr = (RectTransform)go.transform; rr.SetParent(r, false); rr.SetAsFirstSibling();
-            rr.anchorMin = Vector2.zero; rr.anchorMax = Vector2.one; rr.offsetMin = rr.offsetMax = Vector2.zero;
-            var ri = go.GetComponent<Image>(); ri.sprite = rim; ri.type = Image.Type.Sliced; ri.color = Rim; ri.raycastTarget = false;
+            var go = new GameObject("Rim", typeof(RectTransform), typeof(CanvasRenderer), typeof(HudRing));
+            var rr = Fit(go, r); rr.SetAsFirstSibling();
+            var ring = go.GetComponent<HudRing>(); ring.color = Rim; ring.raycastTarget = false;
+        }
+
+        static RectTransform Fit(GameObject go, RectTransform parent)
+        {
+            var r = (RectTransform)go.transform; r.SetParent(parent, false);
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+            return r;
+        }
+
+        /// <summary>PerfProbe "rimquad": the rims as they were, a sliced sprite over the whole button, to compare the cost.</summary>
+        internal static void QuadRims(bool on)
+        {
+            foreach (var ring in Object.FindObjectsByType<HudRing>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                ring.enabled = !on;
+                var quad = ring.transform.Find("Quad");
+                if (quad == null && on)
+                {
+                    var size = ((RectTransform)ring.transform.parent).sizeDelta;
+                    int h = Mathf.RoundToInt(Mathf.Min(size.x, size.y) * 0.5f) * 2;
+                    if (!rims.TryGetValue(h, out var rim) || !rim) rims[h] = rim = Shape(h, RimWidth);
+                    var go = new GameObject("Quad", typeof(RectTransform), typeof(Image));
+                    quad = Fit(go, ring.rectTransform);
+                    var im = go.GetComponent<Image>(); im.sprite = rim; im.type = Image.Type.Sliced; im.color = Rim; im.raycastTarget = false;
+                }
+                if (quad != null) quad.gameObject.SetActive(on);
+            }
         }
 
         /// <summary>Paints a button; it lights up while pressed.</summary>

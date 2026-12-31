@@ -34,7 +34,7 @@ namespace Wilds
             if (asset != null) QualitySettings.renderPipeline = asset;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = targetFrameRate;
-            QualitySettings.lodBias = 1.4f;                       // LODGroups (logs, stumps) keep their detail far away
+            QualitySettings.lodBias = 0.5f;                       // only logs and stumps have LODGroups: gone past ~60 m and ~125 m
             QualitySettings.globalTextureMipmapLimit = 0;         // full-resolution textures
             Shader.SetGlobalFloat("_WildsFadeScale", 1f);         // ground cover at its full draw radius
             if (flatGround) Shader.EnableKeyword(FlatGroundKeyword);

@@ -15,7 +15,8 @@ namespace Wilds
     /// turns in place. "dyn" lets DynamicResolution run during the step (it is held at 100 % otherwise); "long" measures
     /// longer. Comparisons: "nomask" (terrain without mask reads), "flat0+basemap150" (the terrain before C+A, which is the
     /// default now), "imp0" (Island's far trees without impostors), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
-    /// see "max" for a hitch), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
+    /// see "max" for a hitch), "lodbiasN" (logs and stumps: 0.5 is the default, 1.4 as before), "rimquad" (HUD rims as
+    /// full quads, as before), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" (both islands), "debris0" (logs and stumps). Far ground (both islands):
     /// "basemapN" (full detail to N metres, the fade band follows), "bmres1024" (double the basemap resolution), "anisoN"
     /// (anisotropic level of the ground textures; 1 is the default), "macro" or "macroN" (grey grain every 14 or N metres
@@ -103,6 +104,8 @@ namespace Wilds
                 bool was = Shader.IsKeywordEnabled(HighQuality.FlatGroundKeyword);
                 SetFlat(tok == "flat"); undo.Add(() => SetFlat(was)); return;
             }
+            if (tok.StartsWith("lodbias")) { float o = QualitySettings.lodBias; QualitySettings.lodBias = F("lodbias"); undo.Add(() => QualitySettings.lodBias = o); return; }
+            if (tok == "rimquad") { HudStyle.QuadRims(true); undo.Add(() => HudStyle.QuadRims(false)); return; }
             if (tok == "imp" || tok == "imp0")
             {
                 // "imp" is the default; "imp0" draws the far trees with their crown meshes again

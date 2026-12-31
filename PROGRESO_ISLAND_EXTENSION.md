@@ -16,9 +16,11 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Fogatas realistas (`283f143`):** `Campfire.prefab` y `CampfireStone.prefab` CC0 con `CampfireVisual`; el terreno ya recibe la luz del fuego. Herramienta `CampfireSetup.cs`.
 - **Noche oscura y fuego ámbar (`bc4ef6b`):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
 - **Lona de crafteo (`bc4ef6b`) y fondo desenfocado:** foto fija a 1/8 al abrir la mochila (`CraftingBackdrop.cs`), se libera al cerrar. `PerfProbe` tiene `fires` (enciende ambas fogatas).
+- **HUD y troncos (31-12):** aros del HUD como anillo de malla (`HudRing.cs`) y `lodBias` 0,5 (troncos y tocones). `PerfProbe`: `rimquad` y `lodbias1.4` para volver a lo anterior.
 
 ## Falta
-- Medir la fogata encendida en el Redmi y ver ahí si la noche se lee bien (`CampfireStone` ya asignada en `BuildSystem → Brazier Prefab`).
+- **Crash al arrancar (resuelto 31-12 al reiniciar el Redmi):** error KGSL errno 35 + SIGSEGV. Antes `40c2e5f` 8/10 y `0eb9e3f` 2/7 (7 días encendido); tras reiniciar, 0/10 en ambas. Si vuelve, reiniciar antes de culpar al código.
+- **Redmi en inicio (0.5, sin animales), tras reiniciar:** `0eb9e3f` día 36,3–36,8 / noche 35 / noche+2 fogatas 35,6–37; `40c2e5f` día 36. Los +6–9 ms del 30-12 no se repiten. HUD ≈2 ms (`ui0`); faltan ~3 ms para 30 FPS.
 - **Build 2 sin medir:** `imp` por defecto (`TreeField.farImpostors`), piso de resolución 0.5, `LookArea` sin dibujar, `zoom4` con basemap 100 m. Medir inicio, `ui0` y cascada con `zoom4`.
 - Referencia Build 1 (0.5): inicio 39,3 ms; árboles ~8, terreno ~3,7, troncos/tocones ~3,4, UI ~3, pasto ~1,8. Si inicio no llega a 30 FPS: troncos y tocones.
 - **Suelo lejano (sin medir en el Redmi):** basemap 40 m con fundido (Astra) y switches en `PerfProbe`: `anisoN`, `macro`/`macroN`/`macrokN`, `basemapN`, `bmres1024`, `ref`. En editor, ni 80 m ni 1024 cambian lo que se ve; medir `aniso2` y `macro` en el Redmi.
