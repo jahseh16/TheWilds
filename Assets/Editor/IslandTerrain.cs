@@ -481,25 +481,64 @@ namespace Wilds.EditorTools
 
         // ---------------- water ----------------
 
-        static GameObject Quad(string name, float half, Material mat)
+        // Keep the GUID when changing density. Only the editor builds this grid.
+        [MenuItem("Wilds/Agua/Mar/Alta (9409 vértices)")]
+        static void HighGrid() => BakeSeaGrid(48);
+
+        [MenuItem("Wilds/Agua/Mar/Media (6561 vértices)")]
+        static void MediumGrid() => BakeSeaGrid(40);
+
+        [MenuItem("Wilds/Agua/Mar/Baja (4225 vértices)")]
+        static void LowGrid() => BakeSeaGrid(32);
+
+        public static Mesh BakeSeaGrid(int radius = 48)
         {
-            var mesh = new Mesh { name = name };
-            mesh.vertices = new[] { new Vector3(-half, 0, -half), new Vector3(half, 0, -half), new Vector3(-half, 0, half), new Vector3(half, 0, half) };
-            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
-            mesh.bounds = new Bounds(Vector3.zero, new Vector3(half * 2, 1, half * 2));
-            AssetDatabase.DeleteAsset(Gen + "/" + name + ".asset");
-            AssetDatabase.CreateAsset(mesh, Gen + "/" + name + ".asset");
-            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
-            return go;
+            const string path = Gen + "/SeaGrid.asset";
+            radius = Mathf.Clamp(radius, 32, 64);
+            int side = radius * 2 + 1;
+            var vertices = new Vector3[side * side];
+            var indices = new int[24 * radius * radius];
+            // Uniform to 48 m, then gradually relax sampling. Beyond the displacement
+            // cutoff only a few strips are needed to reach the old 1.4 km horizon.
+            float[] rings = { 48, 50, 52.5f, 55.5f, 59, 63, 67.5f, 73, 79, 86, 95, 107, 125, 157, 237, 477, 1400 };
+            float Axis(int i)
+            {
+                float r = Mathf.Abs(i - radius) * (48f / radius);
+                int k = Mathf.Clamp((int)r - 32, 0, rings.Length - 2);
+                float x = r <= 32 ? r * 1.5f : Mathf.Lerp(rings[k], rings[k + 1], r - 32 - k);
+                return i < radius ? -x : x;
+            }
+            int t = 0;
+            for (int z = 0; z < side; z++)
+                for (int x = 0; x < side; x++)
+                {
+                    int a = z * side + x;
+                    vertices[a] = new Vector3(Axis(x), 0, Axis(z));
+                    if (x == side - 1 || z == side - 1) continue;
+                    indices[t++] = a; indices[t++] = a + side; indices[t++] = a + 1;
+                    indices[t++] = a + 1; indices[t++] = a + side; indices[t++] = a + side + 1;
+                }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool create = mesh == null;
+            if (create) mesh = new Mesh();
+            mesh.Clear(false);
+            mesh.name = "SeaGrid";
+            mesh.vertices = vertices;
+            mesh.triangles = indices;
+            mesh.bounds = new Bounds(Vector3.zero, new Vector3(2800, 1, 2800));
+            if (create) AssetDatabase.CreateAsset(mesh, path);
+            else { EditorUtility.SetDirty(mesh); AssetDatabase.SaveAssetIfDirty(mesh); }
+            return mesh;
         }
 
-        /// <summary>The sea sheet with its component; the shore map is baked by Wilds -> Agua -> Rehornear orillas.</summary>
         public static GameObject Sea(Material mat)
         {
-            var go = Quad("SeaQuad", 1400f, mat);
-            go.name = "Sea";
+            var go = new GameObject("Sea", typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = BakeSeaGrid();
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
             go.AddComponent<Wilds.OceanFollow>();
             go.AddComponent<Wilds.WildsWater>();
             return go;

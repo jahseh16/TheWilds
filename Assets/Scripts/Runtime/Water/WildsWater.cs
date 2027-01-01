@@ -6,7 +6,7 @@ namespace Wilds
 {
     /// <summary>
     /// The water of the scene (on the "Sea" object):
-    ///  - hands the current sky (zenith, twilight band, sun) to the Wilds/Water Surface shader, which reflects it. It reads them
+    ///  - hands the current sky (zenith, twilight band, sun) to the water shaders, which reflects it. It reads them
     ///    from the sky material that TimeOfDay animates, so sunrise and sunset reach the water with no extra wiring;
     ///  - while the game camera is below a water surface (the sea or one of the lakes) it turns the fog into a dense blue-green
     ///    one, hides the sky behind it and enqueues UnderwaterPass (light blur, sway, tint).
@@ -45,6 +45,8 @@ namespace Wilds
             SunId = Shader.PropertyToID("_WildsSkySun"), UnderId = Shader.PropertyToID("_WildsUnderwater"), HeightFogId = Shader.PropertyToID("_WildsHeightFog"),
             MatZenith = Shader.PropertyToID("_Zenith"), MatGlow = Shader.PropertyToID("_GlowColor"), MatSun = Shader.PropertyToID("_SunDir"),
             MatSharp = Shader.PropertyToID("_HorizonSharp"), TintId = Shader.PropertyToID("_UwTint"), ParamsId = Shader.PropertyToID("_UwParams"), TonemapId = Shader.PropertyToID("_WildsTonemap");
+
+        static readonly int WaterLightId = Shader.PropertyToID("_WildsWaterLight"), MatMoon = Shader.PropertyToID("_MoonDir");
 
         struct Lake { public Bounds bounds; public Vector2[] xz; public int[] tris; public float level; }
         Lake[] lakeData;
@@ -167,6 +169,10 @@ namespace Wilds
             Shader.SetGlobalColor(GlowId, g);
             Vector4 s = sky.GetVector(MatSun); s.w = 1f / Mathf.Max(0.1f, sky.GetFloat(MatSharp));
             Shader.SetGlobalVector(SunId, s);
+            // TimeOfDay raises the directional light for terrain shadows. Track the actual sky disc instead.
+            Vector4 disc = s.y < 0f && sky.HasVector(MatMoon) ? sky.GetVector(MatMoon) : s;
+            disc.w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.19f, 0.32f, s.y));
+            Shader.SetGlobalVector(WaterLightId, disc);
         }
 
         void SetSubmerged(bool on)

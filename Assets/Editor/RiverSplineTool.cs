@@ -433,14 +433,14 @@ namespace Wilds.EditorTools
     ///  - stretches dropping >= fallSlope m per m (>= 1 m in total) are the waterfall: a separate Water_Cascada mesh (Water_Fall.mat,
     ///    white water in vertex G, see Curtain) that starts and ends on a section of the river (no gap), laid on the upper hull of the cliff profile (smooth,
     ///    never inside the rock), with one flow direction per curtain so the ripples do not band;
-    ///  - vertex colour r = depth / 16, g = white water, a = fade at the ends; UV0 = flow (m/s), as Wilds/WaterLite (_VERTEXWATER)
+    ///  - vertex colour r = depth / 16, g = white water, a = fade at the ends; UV0 = flow (m/s), as Wilds/Water Natural (_WATER_RIVER)
     ///    expects. No depth texture: the depth is baked in the vertices.
     /// The underwater level map (Island2_Underwater) gets every river's and lake's water surface.
     /// </summary>
     public static class RiverSplineBuilder
     {
         const string OutDir = "Assets/Art/Generated/IslandExtension/River";
-        const string MatPath = "Assets/Art/Water/Water_River.mat";          // Wilds/WaterLite, vertex water (not Island's water)
+        const string MatPath = "Assets/Art/Water/Water_River.mat";          // Wilds/Water Natural, vertex water (not Island's water)
         public const string WaterRoot = "Island_Extension_Water";
         const string TerrainName = "Island_Extension";
         const string PathFile = "Assets/Art/Generated/Island_Extension_RiverPath.json";
@@ -449,7 +449,7 @@ namespace Wilds.EditorTools
         const float SeaLevel = 0f;
         const int V = 9;
         const float Approach = 4f, Plunge = 15f;                            // metres of river before the lip and after the foot drawn with the waterfall
-        const string FallMatPath = "Assets/Art/Water/Water_Fall.mat", FallNoise = "Assets/Art/Water/Water_Waves.png";
+        const string FallMatPath = "Assets/Art/Water/Water_Fall.mat";
 
         public static float Ground(Terrain t, Vector2 xz)
         {
@@ -783,7 +783,7 @@ namespace Wilds.EditorTools
         public const int FallColumns = 21;
 
         /// <summary>
-        /// The waterfall between rows `from` and `to`, finer than the river, for Wilds/WaterLite with _FALLS. UV1 = metres across and the
+        /// The waterfall between rows `from` and `to`, finer than the river, for Wilds/Water Natural with _WATER_FALL. UV1 = metres across and the
         /// time (s) the water takes to get there from the top: a texture scrolled in that time runs faster and stretches as the water
         /// falls and bunches up in the pool, without shearing. UV2.x = real depth over the ground (m, negative = buried). Last come
         /// two low curtains of spray over the foot (colour B = 1, UV2.y = height 0..1).
@@ -1034,32 +1034,30 @@ namespace Wilds.EditorTools
             }
         }
 
-        /// <summary>Olive-brown valley water for Wilds/WaterLite with vertex water: no textures, its own material (Island's water is not touched).</summary>
         static void EnsureRiverMaterial()
         {
             if (AssetDatabase.LoadAssetAtPath<Material>(MatPath) != null) return;
-            var m = new Material(Shader.Find("Wilds/WaterLite")) { renderQueue = 2990 };
-            m.EnableKeyword("_VERTEXWATER"); m.SetFloat("_VertexWater", 1f);
-            m.SetColor("_ShallowColor", new Color(0.345f, 0.325f, 0.205f));
-            m.SetColor("_DeepColor", new Color(0.13f, 0.125f, 0.08f));
-            m.SetColor("_SkyColor", new Color(0.19f, 0.19f, 0.13f));
-            m.SetFloat("_Absorption", 4.2f);
-            m.SetFloat("_WaveStrength", 0.4f);
-            m.SetFloat("_WaveScale", 2f);
-            m.SetFloat("_FoamWidth", 0.3f);
-            m.SetFloat("_ShoreFoam", 0.10f);
+            var m = new Material(Shader.Find("Wilds/Water Natural")) { renderQueue = 2990 };
+            m.SetFloat("_Water", 2f);
+            m.EnableKeyword("_WATER_RIVER");
+            m.SetTexture("_Fields", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Water/Water_Fields.png"));
+            m.SetColor("_Shallow", new Color(0.24f, 0.31f, 0.24f));
+            m.SetColor("_Deep", new Color(0.065f, 0.15f, 0.14f));
+            m.SetFloat("_Absorption", 2.65f);
+            m.SetFloat("_Ripples", 0.26f);
+            m.SetFloat("_Reflection", 0.42f);
             AssetDatabase.CreateAsset(m, MatPath);
         }
 
-        /// <summary>The waterfall's material: the river's, always with its colours, plus fine foam from a noise texture the project already has.</summary>
         static Material FallMaterial(Material river)
         {
             var m = AssetDatabase.LoadAssetAtPath<Material>(FallMatPath);
             if (m == null) { m = new Material(river); AssetDatabase.CreateAsset(m, FallMatPath); }
-            m.shader = river.shader; m.CopyPropertiesFromMaterial(river); m.renderQueue = river.renderQueue;
-            m.EnableKeyword("_VERTEXWATER"); m.EnableKeyword("_FALLS"); m.SetFloat("_Falls", 1f);
-            m.SetTexture("_FallNoise", AssetDatabase.LoadAssetAtPath<Texture2D>(FallNoise));
-            m.SetColor("_FoamColor", new Color(0.76f, 0.77f, 0.72f));          // aerated valley water: warm grey, not pure white
+            m.shader = river.shader;
+            m.CopyPropertiesFromMaterial(river);
+            m.DisableKeyword("_WATER_RIVER");
+            m.EnableKeyword("_WATER_FALL");
+            m.SetFloat("_Water", 3f);
             EditorUtility.SetDirty(m);
             return m;
         }

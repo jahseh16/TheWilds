@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Wilds.EditorTools
 {
     /// <summary>
-    /// Bakes the shore map of the Wilds/Water Surface shader from every terrain of the open scene and from the rocks and props
+    /// Bakes the shore map of Wilds/Water Natural from every terrain of the open scene and from the rocks and props
     /// that stand in the water. R = depth below the surface (square-root encoded around 0.5, +-16 m), G = distance to the nearest
     /// shore or rock (0..16 m). Run it again after sculpting a shore, moving a lake or putting rocks in the water; it only
     /// writes the map and the materials' map slots, never the terrain or the scene.
@@ -15,6 +15,7 @@ namespace Wilds.EditorTools
     {
         public const string Dir = "Assets/Art/Water";
         const string MapPath = Dir + "/Water_ShoreMap.png";
+        const string BeachPath = Dir + "/Water_Beach.png";
         const float Range = 16f, Margin = 16f, Texel = 0.72f;        // m; the heightmap has a sample every 0.68 m
         const int Super = 2;                                         // the distance is solved on a finer grid, then averaged
 
@@ -73,6 +74,7 @@ namespace Wilds.EditorTools
             var solid = new bool[fw * fh];
             for (int i = 0; i < solid.Length; i++) solid[i] = depth[i] <= 0f;          // NaN (open sea beyond the tiles) is water
             int rocks = StampObjects(water, solid, depth, level, fw, fh, area, cx, cz);
+            BakeBeaches(water.seaLevel, solid, depth, level, fw, fh, cx, cz);
             var dist = Distance(solid, fw, fh, cx, cz);
 
             var px = new Color32[w * h];
@@ -100,30 +102,76 @@ namespace Wilds.EditorTools
             File.WriteAllBytes(MapPath, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
             AssetDatabase.ImportAsset(MapPath);
-            ImportMap();
+            ImportMap(MapPath, TextureImporterFormat.RG16);
 
             var map = AssetDatabase.LoadAssetAtPath<Texture2D>(MapPath);
+            var beach = AssetDatabase.LoadAssetAtPath<Texture2D>(BeachPath);
             var rect = new Vector4(area.xMin, area.yMin, 1f / area.width, 1f / area.height);
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Dir }))
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
-                if (!m.HasTexture("_ShoreMap")) continue;
+                if (!m.HasTexture("_ShoreMap") || m.IsKeywordEnabled("_WATER_RIVER") || m.IsKeywordEnabled("_WATER_FALL")) continue;
+                if (m.IsKeywordEnabled("_WATER_SEA")) m.SetTexture("_BeachMap", beach);
                 m.SetTexture("_ShoreMap", map); m.SetVector("_ShoreRect", rect);
                 EditorUtility.SetDirty(m); AssetDatabase.SaveAssetIfDirty(m);
             }
             return $"Orillas rehorneadas: {w} x {h}, {terrains.Length} terrenos, {water.lakes.Length} lagos, {rocks} objetos en el agua, {watch.ElapsedMilliseconds / 1000f:0.0} s";
         }
 
-        static void ImportMap()
+        // A water-solid contact alone never grants permission. Each R8 texel must
+        // actually see dry terrain, shallow sea and a gentle bank within 4 m.
+        // The guard exceeds the bilinear footprint, even at the coarser resolution.
+        static void BakeBeaches(float sea, bool[] solid, float[] depth, float[] level, int w, int h, float dx, float dz)
         {
-            var ti = (TextureImporter)AssetImporter.GetAtPath(MapPath);
+            const int stride = 2 * Super;
+            int width = w / stride, height = h / stride;
+            int rx = Mathf.CeilToInt(4f / dx), rz = Mathf.CeilToInt(4f / dz);
+            var mask = new byte[width * height];
+            for (int z = 0; z < height; z++)
+                for (int x = 0; x < width; x++)
+                {
+                    int u = x * stride + stride / 2, v = z * stride + stride / 2;
+                    if (u <= rx || v <= rz || u >= w - rx - 1 || v >= h - rz - 1) continue;
+                    int center = v * w + u;
+                    if (level[center] != sea || !(depth[center] > -0.4f && depth[center] < 1.1f)) continue;
+                    bool dry = false, wet = false;
+                    float maxSlope2 = 0;
+                    for (int j = -rz; j <= rz && maxSlope2 < 0.09f; j++)
+                        for (int i = -rx; i <= rx; i++)
+                        {
+                            if (i * i * dx * dx + j * j * dz * dz > 16f) continue;
+                            int k = center + j * w + i;
+                            float d = depth[k];
+                            if (level[k] != sea || float.IsNaN(d) || (solid[k] && d > 0f))
+                            { maxSlope2 = 1f; break; } // rock or prop over a wet cell
+                            dry |= d <= 0f;
+                            wet |= d > 0.02f;
+                            float sx = (depth[k + 1] - depth[k - 1]) / (2 * dx);
+                            float sz = (depth[k + w] - depth[k - w]) / (2 * dz);
+                            maxSlope2 = Mathf.Max(maxSlope2, sx * sx + sz * sz);
+                        }
+                    if (wet && dry && maxSlope2 < 0.09f)
+                        mask[z * width + x] = (byte)Mathf.RoundToInt(255f * Mathf.InverseLerp(0.30f, 0.17f, Mathf.Sqrt(maxSlope2)));
+                }
+            var tex = new Texture2D(width, height, TextureFormat.R8, false, true);
+            tex.SetPixelData(mask, 0);
+            tex.Apply();
+            File.WriteAllBytes(BeachPath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(BeachPath);
+            ImportMap(BeachPath, TextureImporterFormat.R8);
+        }
+
+        static void ImportMap(string path, TextureImporterFormat format)
+        {
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
             ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; ti.mipmapEnabled = false; ti.alphaSource = TextureImporterAlphaSource.None;
             ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Bilinear; ti.npotScale = TextureImporterNPOTScale.None; ti.maxTextureSize = 4096;
-            // two uncompressed 8-bit channels: block compression would put steps in the distance, visible as a jagged foam edge
+            // Raw data channels. Block compression would introduce jagged edges.
             foreach (var platform in new[] { "Standalone", "Android" })
             {
                 var s = ti.GetPlatformTextureSettings(platform);
-                s.overridden = true; s.maxTextureSize = 4096; s.format = TextureImporterFormat.RG16;
+                s.overridden = true; s.maxTextureSize = 4096; s.format = format;
                 ti.SetPlatformTextureSettings(s);
             }
             ti.SaveAndReimport();
