@@ -35,7 +35,7 @@ namespace Wilds
         [Tooltip("Trunk radius (m) of the thinnest tree, where the thick sounds begin, and of the thickest tree.")] public Vector3 trunk = new Vector3(0.10f, 0.34f, 0.69f);
         public AudioClip[] pickWood; public AudioClip[] pickLeaves; public AudioClip logThud, splash; public AudioClip[] hurt;
         [Header("Animals")]
-        public AudioClip deerBark; public AudioClip deerRut, wolfHowl, wolfGrowl, foxScream, rabbitRustle;
+        public AudioClip foxScream; public AudioClip rabbitRustle;          // deer and wolves are silent
 
         [Header("Scene")]
         public TimeOfDay timeOfDay; public TreeField trees; public WildlifeField wildlife; public WildlifeSites sites;
@@ -463,14 +463,6 @@ namespace Wilds
             bool night = timeOfDay != null && timeOfDay.SunElevationDeg < -4f;
             switch (species)
             {
-                case "Deer":
-                case "Stag":
-                    if (why == AnimalCall.Alarm) Shot(deerBark, at, 0.9f, 8f, 90f, 0.95f, 1.1f, Effects);
-                    else if (Random.value < 0.4f) Shot(deerRut, at, 0.8f, 10f, 120f, 0.95f, 1.05f, Effects);
-                    break;
-                case "Wolf":
-                    Shot(why == AnimalCall.Idle ? wolfHowl : wolfGrowl, at, 0.9f, why == AnimalCall.Idle ? 16f : 6f, why == AnimalCall.Idle ? 200f : 45f, 0.94f, 1.05f, Effects);
-                    break;
                 case "Fox":
                     if (night && why == AnimalCall.Idle && Random.value < 0.5f) Shot(foxScream, at, 0.7f, 10f, 120f, 0.95f, 1.05f, Effects);
                     break;

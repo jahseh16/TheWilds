@@ -42390,8 +42390,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: de9cc57377f237bcc96895eb5190f479, type: 3}
   - {fileID: 8300000, guid: 0b9ad86418e37d411a738c66c8d90298, type: 3}
   - {fileID: 8300000, guid: ac7987bea8050c6e39a9c510833608e7, type: 3}
-  - {fileID: 8300000, guid: c31d88d22ca2d80218a1df0f07e26d41, type: 3}
-  - {fileID: 8300000, guid: f644a66b9be3df4e684a485fb4db529c, type: 3}
   - {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
   gusts:
   - {fileID: 8300000, guid: 9715e33d5f93086b09fb5cb8b9465cf7, type: 3}
@@ -42407,14 +42405,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5c8170e18e6638662ab75f77eb23a10e, type: 3}
   - {fileID: 8300000, guid: 84fddf6c955543bb6b504c762f44a765, type: 3}
   - {fileID: 8300000, guid: ae6d55e74ead2d76d9c8a7024f103a4a, type: 3}
-  dirt:
-  - {fileID: 8300000, guid: 6c771102fd2353baa8556f3439c882e9, type: 3}
-  - {fileID: 8300000, guid: 7d77c2537681d8739914626ca5100bc1, type: 3}
-  - {fileID: 8300000, guid: 4df547a4dd8356511ad9fb1ed5ae99d7, type: 3}
-  rock:
-  - {fileID: 8300000, guid: c017194708085658598ed8171fbed9dc, type: 3}
-  - {fileID: 8300000, guid: f5afb72301d13bb93b784658d863487a, type: 3}
-  - {fileID: 8300000, guid: 02980ca45f648994aa90068e5ba76de6, type: 3}
+  dirt: []
+  rock: []
   brushGrass:
   - {fileID: 8300000, guid: 2ea90cd3ae7bc03febed8eb2808e3c68, type: 3}
   - {fileID: 8300000, guid: 8b56defb84628c921a61eb4461534add, type: 3}
@@ -42460,14 +42452,10 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5e44d16590e3e373089ffdf1bc5bb3bb, type: 3}
   - {fileID: 8300000, guid: 524fdb70dac45b1c2aab2412c66c1b74, type: 3}
   logThud: {fileID: 8300000, guid: d0cadc27d265e178b992d899c48b161d, type: 3}
-  splash: {fileID: 8300000, guid: 02100ceb09e7213ce9c72850c27ea5dc, type: 3}
+  splash: {fileID: 0}
   hurt:
   - {fileID: 8300000, guid: 6a63d237da02b932c8ecbe53adc229f2, type: 3}
   - {fileID: 8300000, guid: 887b0153fc7647fc38d4284a5f158ca1, type: 3}
-  deerBark: {fileID: 8300000, guid: d6cbcda32b938031e8e9a95c7e2aa896, type: 3}
-  deerRut: {fileID: 8300000, guid: f644a66b9be3df4e684a485fb4db529c, type: 3}
-  wolfHowl: {fileID: 8300000, guid: c31d88d22ca2d80218a1df0f07e26d41, type: 3}
-  wolfGrowl: {fileID: 8300000, guid: 7ec1cbf78e2fe263ebdcd1e23e3cd1b8, type: 3}
   foxScream: {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
   rabbitRustle: {fileID: 8300000, guid: 6f76bbb38bcb0354a9fcd8af6495328c, type: 3}
   timeOfDay: {fileID: 1582535302}

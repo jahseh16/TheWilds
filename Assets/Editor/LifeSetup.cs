@@ -286,15 +286,14 @@ namespace Wilds.EditorTools
             ga.sea = Clip("AMBIENTE/olas_mar_loop"); ga.river = Clip("AMBIENTE/rio_loop"); ga.falls = Clip("AMBIENTE/cascada_loop");
             ga.fire = Clip("AMBIENTE/fogata_loop"); ga.wading = Clip("PASOS/agua_pasos_loop");
             ga.birds = Clips("AMBIENTE/pajaro", 13); ga.crickets = Clips("AMBIENTE/grillo", 9); ga.owl = Clip("AMBIENTE/buho");
-            ga.distant = new[] { "LEJANOS/lejano_criatura", "LEJANOS/lejano_lamento", "LEJANOS/lejano_rama", "LEJANOS/lejano_colimbo", "ANIMALES/lobo_aullido", "ANIMALES/ciervo_brama", "ANIMALES/zorro_grito" }.Select(Clip).ToArray();
-            ga.grass = Clips("PASOS/pasto", 4); ga.dirt = Clips("PASOS/tierra", 3); ga.rock = Clips("PASOS/roca", 3);
+            ga.distant = new[] { "LEJANOS/lejano_criatura", "LEJANOS/lejano_lamento", "LEJANOS/lejano_rama", "LEJANOS/lejano_colimbo", "ANIMALES/zorro_grito" }.Select(Clip).ToArray();
+            ga.grass = Clips("PASOS/pasto", 4); ga.dirt = ga.rock = new AudioClip[0];      // old steps removed, new ones not connected yet
             ga.brushGrass = Clips("VEGETACION/roce_pasto", 5); ga.brushShrub = Clips("VEGETACION/roce_arbusto", 4);
             ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5); ga.crackYoung = Clips("TALA_Y_MADERA/crujido_joven", 2); ga.fallYoung = Clips("TALA_Y_MADERA/caida_joven", 2);
             ga.axeThick = Clips("TALA_Y_MADERA/hacha_grueso", 5); ga.crackThick = Clips("TALA_Y_MADERA/crujido_grueso", 2); ga.fallThick = Clips("TALA_Y_MADERA/caida_gruesa", 2);
             ga.logThud = Clip("TALA_Y_MADERA/tronco_golpe_suelo");
-            ga.pickWood = Clips("JUGADOR/recoger_madera", 3); ga.pickLeaves = Clips("JUGADOR/recoger_hojas", 2); ga.splash = Clip("JUGADOR/chapuzon"); ga.hurt = Clips("JUGADOR/jugador_dano", 2);
-            ga.deerBark = Clip("ANIMALES/ciervo_berrido"); ga.deerRut = Clip("ANIMALES/ciervo_brama"); ga.wolfHowl = Clip("ANIMALES/lobo_aullido");
-            ga.wolfGrowl = Clip("ANIMALES/lobo_grunido"); ga.foxScream = Clip("ANIMALES/zorro_grito"); ga.rabbitRustle = Clip("ANIMALES/conejo_hierba");
+            ga.pickWood = Clips("JUGADOR/recoger_madera", 3); ga.pickLeaves = Clips("JUGADOR/recoger_hojas", 2); ga.splash = null; ga.hurt = Clips("JUGADOR/jugador_dano", 2);
+            ga.foxScream = Clip("ANIMALES/zorro_grito"); ga.rabbitRustle = Clip("ANIMALES/conejo_hierba");
             ga.timeOfDay = Object.FindFirstObjectByType<TimeOfDay>(); ga.trees = Object.FindFirstObjectByType<TreeField>();
             ga.wildlife = Object.FindFirstObjectByType<WildlifeField>(); ga.build = Object.FindFirstObjectByType<BuildSystem>();
             ga.water = Object.FindFirstObjectByType<WildsWater>(); ga.sites = sites;

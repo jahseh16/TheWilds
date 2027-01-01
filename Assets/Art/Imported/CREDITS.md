@@ -192,7 +192,6 @@ Preparado con `Tools/audio_prepare.sh` (mono, 32 kHz, bucles con fundido en la u
 | `AMBIENTE/pajaro_01`..`05` | pauliuw - Forest bird sounds (1, 3, 5, 7, 9) | https://opengameart.org/content/forest-bird-sounds |
 | `AMBIENTE/fogata_loop` | PagDev - Fireplace sound loop | https://opengameart.org/content/fireplace-sound-loop |
 | `ANIMALES/conejo_hierba` | Montacue - The Rustle of a Bush | https://freesound.org/people/Montacue/sounds/178615/ |
-| `JUGADOR/chapuzon` | Peludo - Water splash and sand footsteps | https://opengameart.org/content/water-splash-and-sand-footsteps |
 | `JUGADOR/jugador_dano_01` | elynch0901 - Male Grunting In Pain | https://freesound.org/people/elynch0901/sounds/464486/ |
 | `JUGADOR/jugador_dano_02` | MrFossy - Voice_AdultMale_PainGrunts_09 | https://freesound.org/people/MrFossy/sounds/547209/ |
 | `LEJANOS/lejano_criatura` | qubodup - Wildlife Creature Warning Howl | https://freesound.org/people/qubodup/sounds/743078/ |
@@ -200,7 +199,7 @@ Preparado con `Tools/audio_prepare.sh` (mono, 32 kHz, bucles con fundido en la u
 | `LEJANOS/lejano_rama` | kyles - branch break snap crunch nice | https://freesound.org/people/kyles/sounds/452109/ |
 | `LEJANOS/lejano_colimbo` | pschrandt - loon | https://freesound.org/people/pschrandt/sounds/428077/ |
 
-Los anteriores a esos (pasos, viento, río, mar, búho, ciervo, lobo, zorro, golpe de tronco) son CC0 de Kenney, OpenGameArt y Freesound.
+Los anteriores a esos (pasos en pasto, viento, río, mar, búho, zorro, golpe de tronco) son CC0 de Kenney, OpenGameArt y Freesound.
 
 Cortados de los **WAV originales** con `Tools/audio_originals.py` (mono, 32 kHz). Colección de Craig Smith, USC Cinema y Sunset Editorial
 en archive.org, **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/):
