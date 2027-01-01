@@ -94,7 +94,7 @@ namespace Wilds.EditorTools
             return n;
         }
 
-        static Material Shadow()
+        internal static Material Shadow()
         {
             if (!File.Exists(ShadowTexture))
             {
@@ -125,7 +125,7 @@ namespace Wilds.EditorTools
             return m;
         }
 
-        static float Setup(GameObject root, Material material)
+        internal static float Setup(GameObject root, Material material)
         {
             var animator = root.GetComponentInChildren<Animator>();
             var model = animator.transform;

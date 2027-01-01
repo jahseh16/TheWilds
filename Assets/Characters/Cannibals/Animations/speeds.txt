@@ -1,0 +1,3 @@
+Crouch_Fwd_Loop 0.57
+Sprint_Loop 7.07
+Zombie_Walk_Fwd_Loop 0.95

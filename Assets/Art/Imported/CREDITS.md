@@ -218,3 +218,42 @@ en archive.org, **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/)
 | `AMBIENTE/rafaga_ramas_*` | GOLD_TAPE_55_56_Weather-Wind (G55-03 Wind in Trees) | https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind |
 | `AMBIENTE/grillo_*` | Red_Library_Animals_Misc (R01-48, R28-15, R28-16, R28-17) | https://archive.org/details/Red_Library_Animals_Misc |
 | `AMBIENTE/pajaro_06`..`13` | Red_Library_Animals_Birds (R30-35, R30-38, R01-32, R30-33, R04-34) | https://archive.org/details/Red_Library_Animals_Birds |
+
+## Caníbales y voces (`Assets/Audio/{Canibales,Jugador,General,Tension}/`, importados el 2027-01-01)
+
+Según el autor del proyecto: generados con ElevenLabs y/o descargados de librerías gratuitas sin copyright (Pixabay / Mixkit /
+Freesound CC0). El origen de cada archivo no está registrado. Convertidos a OGG mono 32 kHz, silencios recortados y volumen ajustado.
+
+| Archivo | Nombre original |
+|---|---|
+| `Canibales/canibal_grito_lejano_01` | Hombre-salvaje-lejano-grita-desde-un-oscuro-valle-brumoso.mp3 |
+| `Canibales/canibal_grito_lejano_02` | grito-desde-el-bosque-HOM.mp3 |
+| `Canibales/canibal_h_dano_01` | Caníbal-HOMBRE — Recibe un golpe.mp3 |
+| `Canibales/canibal_m_dano_01` | Caníbal MUJER—Recibe-un-golpe:.mp3 |
+| `Canibales/canibal_h_muerte_01` | Caníbal-HOMBRE — Muere-(último quejido).mp3 |
+| `Canibales/canibal_m_muerte_01` | Caníbal-MUJER—Muere-(último-quejido).mp3 |
+| `Canibales/canibal_pasos_01` | Caníbales-(un-solo-sonid- para-todos)CAMINANDO.mp3 |
+| `Jugador/Hombre/hombre_dano_01` | Daño-al-ser-atacado-golpeado-Hombre.mp3 |
+| `Jugador/Hombre/hombre_caida_01` | CAIDA-DE-HOMBRE.mp3 |
+| `Jugador/Hombre/hombre_cansado_01` | Agitado(después-de-correr-HOMBRE).mp3 |
+| `Jugador/Hombre/hombre_miedo_01` | Miedo(cuando-te-acechan-de-noche-o-te-rodean)HOMBRE.mp3 |
+| `Jugador/Hombre/hombre_talar_01` | machetear-cansado-agitado-Hombre.mp3 |
+| `Jugador/Mujer/mujer_dano_01` | daño-al-ser-golpeado-mujer.mp3 |
+| `Jugador/Mujer/mujer_caida_01` | CAIDA-DE-MUJER.mp3 |
+| `Jugador/Mujer/mujer_cansada_01` | Agitado(después-de-correr)MUJER.mp3 |
+| `Jugador/Mujer/mujer_miedo_01` | Miedo(cuando-te-acechan-de-noche-o-te-rodean)MUJER.mp3 |
+| `Jugador/Mujer/mujer_talar_01` | machetear-cansado-agitado-Mujer.mp3 |
+| `Jugador/Mujer/mujer_llanto_cueva_01` | mujer-con-miedo-llorando-en-cuevas.mp3 |
+| `Jugador/Comun/correr_rapido_01` | más-rápido-para-cuando-corren-HOMBRE-MUJER.mp3 |
+| `Jugador/Comun/beber_agua_01` | TOMAR-AGUA-HOMBRE-MUJER.mp3 |
+| `General/golpe_seco_01` | para-cuando-el-hacha-o-puño-conecta.mp3 |
+| `General/machete_madera_01` | machete-contra-la-madera-el-impacto-al-árbol.mp3 |
+| `General/pasos_bosque_01` | Jugadores-(Hombre-y-Mujer-usan-el-mismo)Paso-natural-en-bosque-pasto-tierra.mp3 |
+| `General/charco_01` | Pisar-un-charco-agua-bajita-AUIDIO-PARA-TODOS.mp3 |
+| `General/chapuzon_02` | Chapuzón-(cuando-entras-de-golpe-o-caes-al-agua)PARA-TODOS.mp3 |
+| `Tension/suspenso_miedo_01` | suspenso-miedo.mp3 |
+| `Tension/suspenso_susto_01` | suspenso-despues-de-ver-algo-atrrador.mp3 |
+
+## Animaciones de los caníbales (`Characters/Cannibals/Animations/*.anim`, CC0 1.0)
+
+[Universal Animation Library 1 y 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html), Quaternius.
