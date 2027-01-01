@@ -65,6 +65,11 @@ namespace Wilds
         }
         public void Revive() { if (animator != null) Trigger(ReviveId); }
 
+        void Start()
+        {
+            if (!TryGetComponent<NetworkPlayer>(out _)) SurvivorHands.Bind(this, null);
+        }
+
         void OnEnable()
         {
             GameAudio.Drank += OnDrink;

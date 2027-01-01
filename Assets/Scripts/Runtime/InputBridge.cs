@@ -29,7 +29,7 @@ namespace Wilds
         public bool HitHeld => !Crafting && Shoulders?.IsLoaded != true &&
             (UiHitHeld || (Keyboard.current != null && Keyboard.current.fKey.isPressed));
 
-        /// <summary>Sneaking: on until asked again. There is no button for it yet (C on a keyboard).</summary>
+        /// <summary>Sneaking: on until asked again. HUD or C on a keyboard.</summary>
         public bool Crouch { get; private set; }
         public void RequestCrouch() { Crouch = !Crouch; }
         public void StandUp() { Crouch = false; }

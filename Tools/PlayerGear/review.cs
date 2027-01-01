@@ -1,0 +1,33 @@
+// Unity Pipeline script eval, in Play in the empty TorchVisualSetup.BeginReview scene.
+if (!Application.isPlaying || GameObject.Find("ReviewCamera") == null) throw new System.InvalidOperationException("Review scene only");
+var clock = UnityEngine.Object.FindAnyObjectByType<Wilds.TimeOfDay>();
+clock.SetMoment(1);
+Shader.EnableKeyword("WILDS_DEPTH_PRIMED");
+var camera = Camera.main;
+camera.nearClipPlane = .015f;
+camera.fieldOfView = 36;
+var previous = GameObject.Find("Gear test");
+if (previous != null) UnityEngine.Object.DestroyImmediate(previous);
+var host = new GameObject("Gear test"); host.SetActive(false);
+var input = host.AddComponent<Wilds.InputBridge>();
+var inventory = host.AddComponent<Wilds.Inventory>();
+var build = host.AddComponent<Wilds.BuildSystem>(); build.enabled = false; build.defs = new Wilds.BuildDef[0];
+var actor = new GameObject("Survivor"); actor.transform.SetParent(host.transform);
+var body = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/Ch42.prefab"),actor.transform);
+var actions = actor.AddComponent<Wilds.PlayerActions>();
+actions.input = input; actions.inventory = inventory;
+var avatar = actor.AddComponent<Wilds.AvatarAnimator>();
+avatar.actions = actions; avatar.animator = body.GetComponentInChildren<Animator>();
+avatar.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+var hud = host.AddComponent<Wilds.TouchUI>();
+hud.inventory = inventory; hud.actions = actions; hud.input = input; hud.build = build;
+foreach (var f in typeof(Wilds.TouchUI.HudIcons).GetFields())
+    f.SetValue(hud.icons,AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/Icons/Icon_"+char.ToUpper(f.Name[0])+f.Name.Substring(1)+".png"));
+host.SetActive(true);
+var pack = inventory.State;
+pack.TryAdd(Wilds.Gameplay.ItemId.Stick,6); pack.TryAdd(Wilds.Gameplay.ItemId.Stone,2);
+pack.TryAdd(Wilds.Gameplay.ItemId.Cord,2); pack.TryAdd(Wilds.Gameplay.ItemId.Leaf,7);
+camera.transform.position = new Vector3(-.37f,1.47f,1.96f);
+camera.transform.LookAt(new Vector3(0,1.30f,.28f));
+EditorWindow.GetWindow(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView")).Focus();
+return avatar.animator.name+" "+avatar.animator.runtimeAnimatorController.name;

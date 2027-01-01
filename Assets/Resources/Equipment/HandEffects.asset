@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc46ce94145e4d99baa6656c9b1c090a, type: 3}
+  m_Name: HandEffects
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.HandEffects
+  torchStages:
+  - {fileID: 9181517250993809718, guid: d0d823fc0572591388e4a28a588b3fd8, type: 3}
+  - {fileID: 3859759356322487725, guid: f5da68a076ed2aa02a27438d77c126df, type: 3}
+  - {fileID: 7455734178358669013, guid: 2e38429c23e7950cc83dbeaeffb220e2, type: 3}
+  flame: {fileID: 2100000, guid: 0693a9a571e8d94d08bcb3dab0e13ff9, type: 2}

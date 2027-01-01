@@ -6,7 +6,7 @@ namespace Wilds.Gameplay
     public enum ItemId
     {
         Log = 0, Stone = 1, Stick = 2, Leaf = 3, Sap = 4, Cord = 5,
-        Spear = 6, StoneAxe = 7, ReinforcedAxe = 8
+        Spear = 6, StoneAxe = 7, ReinforcedAxe = 8, Lighter = 9, Torch = 10
     }
 
     public readonly struct ItemAmount
@@ -26,7 +26,7 @@ namespace Wilds.Gameplay
     // Immutable quantities shared by blueprints, recipes and capacity tables.
     public sealed class ItemSet
     {
-        internal const int Size = (int)ItemId.ReinforcedAxe + 1;
+        internal const int Size = (int)ItemId.Torch + 1;
         internal static bool IsKnown(ItemId item) => (uint)item < Size;
 
         readonly int[] counts = new int[Size];

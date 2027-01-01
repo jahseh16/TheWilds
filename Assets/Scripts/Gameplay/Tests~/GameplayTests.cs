@@ -571,6 +571,70 @@ static class GameplayTests
         Equal(true, other.Strike(pack));
     }
 
+    static void HandEquipment()
+    {
+        var pack = Pack();
+        Equal(1, pack[Lighter]);
+        Equal(false, pack.TryRemove(Lighter));
+        Equal(false, pack.Equip(Spear));
+        pack.TryAdd(StoneAxe);
+        Equal(25, pack.Damage);
+        pack.TryAdd(Spear);
+        Equal(false, pack.CanChop);
+        Equal(20, pack.Damage);
+        Equal(false, new TreeHarvest(.4f).Strike(pack));
+        Equal(true, pack.Equip(StoneAxe));
+        Equal(true, pack.CanChop);
+        pack.TryAdd(ReinforcedAxe);
+        Equal(35, pack.Damage);
+        pack.Equip(null);
+        Equal(8, pack.Damage);
+        Equal(false, pack.CanChop);
+    }
+
+    static void TorchFuel()
+    {
+        var pack = Pack();
+        var mat = new CraftingMat(pack);
+        pack.TryAdd(Stick, 2); pack.TryAdd(Leaf, 6); pack.TryAdd(Cord, 2);
+        mat.Add(Cord); mat.Add(Leaf); mat.Add(Stick); mat.Add(Leaf); mat.Add(Leaf);
+        Equal(HandTorch, mat.Match);
+        Equal(true, mat.TryCraft());
+        Equal<ItemId?>(Torch, pack.Equipped);
+        Equal(false, pack.TorchLit);
+        Equal(0, pack.TorchStage);
+        mat.Select(HandTorch);
+        Equal(false, mat.TryCraft());
+        Equal(1, pack[Stick]);
+        Equal(3, pack[Leaf]);
+        Equal(1, pack[Cord]);
+        pack.ToggleLighter();
+        Equal(true, pack.TorchLit);
+        pack.ToggleLighter();
+        Equal(false, pack.LighterOn);
+        pack.Burn(60);
+        Equal(1, pack.TorchStage);
+        pack.Equip(null);
+        pack.Burn(120);
+        Equal(120f, pack.Fuel);
+        pack.ToggleLighter();
+        pack.Equip(Torch);
+        pack.Burn(60);
+        Equal(2, pack.TorchStage);
+        pack.Shoulders.TryLift();
+        pack.Burn(70);
+        Equal(false, pack.ToggleLighter());
+        Equal(false, pack.TorchLit);
+        pack.Shoulders.TryRelease();
+        pack.ToggleLighter();
+        Equal(true, pack.Burn(61));
+        Equal(false, pack.Burn(61));
+        Equal(0, pack[Torch]);
+        Equal<ItemId?>(null, pack.Equipped);
+        Equal(true, mat.TryCraft());
+        Equal(180f, pack.Fuel);
+    }
+
     static void TreeSizesAndOverflow()
     {
         var pack = Pack();
@@ -599,7 +663,7 @@ static class GameplayTests
         Action[] tests = { RecipesInAnyOrder, CraftIsAtomic, CapacityAndShoulders, Placement,
             IndependentSites, FirstCampfire, SixTrips, CancelAndRefund, RefundConservation,
             PartialHarvest, GatherBuildAndLight, TwoTripFoundation, IndependentFireTimers, FireFuelAndRelighting,
-            MatSelectionAndCapacity, RecipeShortcuts, BootstrapAndTimber, TreeSizesAndOverflow };
+            MatSelectionAndCapacity, RecipeShortcuts, BootstrapAndTimber, HandEquipment, TorchFuel, TreeSizesAndOverflow };
         foreach (var test in tests)
         {
             test();

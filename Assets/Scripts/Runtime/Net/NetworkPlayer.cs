@@ -25,6 +25,14 @@ namespace Wilds
         [Tooltip("Height of the name above the feet (m).")]
         [SerializeField] float nameHeight = 2.05f;
 
+        // One byte on visual changes only. Inventory and burn time stay with the owner.
+        readonly NetworkVariable<byte> handState = new NetworkVariable<byte>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        internal byte HandState => handState.Value;
+        internal void PublishHands(byte value)
+        {
+            if (IsSpawned && IsOwner && handState.Value != value) handState.Value = value;
+        }
+
         readonly NetworkVariable<FixedString64Bytes> playerName = new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         /// <summary>The local survivor (null until it spawns).</summary>
@@ -48,6 +56,7 @@ namespace Wilds
             cc = GetComponent<CharacterController>();
             if (!All.Contains(this)) All.Add(this);
             if (IsOwner) BindLocal(); else BindRemote();
+            SurvivorHands.Bind(avatar, this);
         }
 
         public override void OnNetworkDespawn()

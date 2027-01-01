@@ -9,7 +9,7 @@ namespace Wilds.Gameplay
 
         public static readonly ItemSet Limits = new ItemSet(
             Of(Stick, 10), Of(Stone, 5), Of(Leaf, 40), Of(Sap, 10), Of(Cord, 10),
-            Of(Spear), Of(StoneAxe), Of(ReinforcedAxe));
+            Of(Spear), Of(StoneAxe), Of(ReinforcedAxe), Of(Lighter), Of(Torch));
 
         public static readonly Recipe SimpleSpear = new Recipe("spear", Of(Spear), Of(Stick, 2));
         public static readonly Recipe PlantCord = new Recipe("plant-cord", Of(Cord), Of(Leaf, 4));
@@ -17,6 +17,8 @@ namespace Wilds.Gameplay
         public static readonly Recipe Reinforce = new Recipe("reinforced-handle", Of(ReinforcedAxe),
             Of(StoneAxe), Of(Sap), Of(Cord));
 
+        public static readonly Recipe HandTorch = new Recipe("hand-torch", Of(Torch), Of(Stick), Of(Leaf, 3), Of(Cord));
+        public const int TorchSeconds = 180;
         public const int CampfireSeconds = 120;
         public const int FirePitSeconds = 300;
         public const int SecondsPerLeaf = 15;

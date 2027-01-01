@@ -65,7 +65,12 @@ namespace Wilds
             for (int i = 0; i < minds.Length; i++) minds[i] = new Mind { view = bodies[i], type = bodies[i].Type };
         }
 
-        void Start() { ground = new CannibalGround(sites, trees); }
+        void Start()
+        {
+            ground = new CannibalGround(sites, trees);
+            var menu = NetworkMenu.Instance;
+            if (menu != null) PatrolMarkers.Plant(transform, sites, ground, menu.StartPoint);
+        }
 
         void OnEnable()
         {
@@ -385,22 +390,24 @@ namespace Wilds
             Prey me = null; for (int i = 0; i < preys.Count; i++) if (preys[i].local) me = preys[i];
             if (me == null) return false;
             if (!me.alive) return true;
-            var c = InFront(me.body, Reach);
+            bool spear = inventory != null && inventory.State.Equipped == Gameplay.ItemId.Spear;
+            float reach = spear ? 3.25f : Reach;
+            var c = InFront(me.body, reach);
             if (c == null) return false;
             if (Time.time < nextBlow) return true;
             nextBlow = Time.time + 0.55f;
             bool axe = inventory != null && inventory.State.CanChop;
-            int damage = !axe ? 8 : inventory.State[Gameplay.ItemId.ReinforcedAxe] > 0 ? 35 : 25;
+            int damage = inventory != null ? inventory.State.Damage : 8;
             if (avatar != null) avatar.Strike(axe);
-            StartCoroutine(Land(me, damage));
+            StartCoroutine(Land(me, damage, reach));
             return true;
         }
 
-        System.Collections.IEnumerator Land(Prey me, int damage)
+        System.Collections.IEnumerator Land(Prey me, int damage, float reach)
         {
             yield return new WaitForSeconds(0.22f);          // the arm gets there
             if (me.body == null || !me.alive) yield break;
-            var c = InFront(me.body, Reach + 0.5f);
+            var c = InFront(me.body, reach + 0.5f);
             if (c == null) yield break;
             if (Now == Role.Client) SendBlow(c, damage); else Wound(c.Slot, c.Life, damage, me);
         }

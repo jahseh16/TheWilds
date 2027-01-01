@@ -15,7 +15,7 @@ namespace Wilds
         public ItemType LastPicked { get; private set; }       // valid inside PickedUp
         public event Action PickedUp;                  // an item was collected (the survivor's pick-up gesture)
         public bool LastSwingHadTarget { get; private set; }   // valid inside Swung: a tree or rock is being hit
-        /// <summary>A weapon can take over GOLPEAR instead of chopping; returns true when it handled the press. None yet.</summary>
+        /// <summary>A weapon can take over GOLPEAR instead of chopping; returns true when it handled the press. CannibalDirector gets first refusal.</summary>
         public Func<bool, bool> FireOverride;
         readonly Collider[] nearby = new Collider[64];
         BuildSystem build;
@@ -51,6 +51,12 @@ namespace Wilds
 
         void DoHit()
         {
+            if (inventory.State.Equipped == ItemId.Spear || inventory.State.Equipped == ItemId.Torch)
+            {
+                LastSwingHadTarget = false;
+                Swung?.Invoke();
+                return;
+            }
             Vector3 c = transform.position + transform.forward * 1.1f + Vector3.up;
             int count = Physics.OverlapSphereNonAlloc(c, 1.6f, nearby, ~0, QueryTriggerInteraction.Ignore);
             ResourceNode best = null; float bd = float.MaxValue;
@@ -71,7 +77,7 @@ namespace Wilds
             }
             if (best != null && best.drop == ItemType.Log && !inventory.State.CanChop)
             {
-                Say("Necesitas un hacha de piedra");
+                Say("Equipa un hacha de piedra");
                 return;
             }
             LastSwingHadTarget = best != null;

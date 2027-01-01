@@ -12,7 +12,7 @@ namespace Wilds.Gameplay
         static readonly ItemId[] materials = { ItemId.Stick, ItemId.Leaf, ItemId.Stone,
             ItemId.Sap, ItemId.Cord, ItemId.StoneAxe };
         static readonly string[] names = { "Tronco", "Piedra", "Palo", "Hoja", "Savia",
-            "Cordel", "Lanza", "Hacha", "Hacha reforzada" };
+            "Cordel", "Lanza", "Hacha", "Hacha reforzada", "Encendedor", "Antorcha" };
         // Row-major order in the 4 x 2 atlas. Indexed by stable ItemId.
         static readonly int[] tiles = { -1, 2, 0, 1, 3, 4, 6, 5, 7 };
         static readonly Vector2 center = new Vector2(.5f, .5f);
@@ -37,7 +37,10 @@ namespace Wilds.Gameplay
         readonly Image[] stacks = new Image[materials.Length], mix = new Image[materials.Length];
         readonly Image[] rows, flags;
         readonly Text[] costs;
-        readonly Text title, status, spear, reinforced, makeLabel;
+        readonly Text title, status, makeLabel;
+        readonly Text[] gearLabels = new Text[4];
+        static readonly ItemId[] gear = { ItemId.StoneAxe, ItemId.ReinforcedAxe, ItemId.Spear, ItemId.Torch };
+        static readonly string[] shortNames = { "Hacha", "Reforzada", "Lanza", "Antorcha" };
         readonly RawImage result;
         readonly Button make, clear;
         Recipe focus;
@@ -72,15 +75,20 @@ namespace Wilds.Gameplay
             for (int i = 0; i < materials.Length; i++)
             {
                 var item = materials[i];
-                float x = -740 + i % 2 * 238, y = 230 - i / 2 * 190;
-                var cell = Stack(board, item, false, x, y, 222, 174);
+                float x = -740 + i % 2 * 238, y = 235 - i / 2 * 174;
+                var cell = Stack(board, item, false, x, y, 222, 164);
                 stacks[i] = cell.GetComponent<Image>();
                 objects[i] = Icon(cell, item, 0, 17, 114);
                 Label(cell, names[(int)item].ToUpperInvariant(), -14, -57, 156, 29, paper, false, TextAnchor.MiddleLeft);
                 stock[i] = Label(cell, "", 75, -57, 54, 32, gold, false, TextAnchor.MiddleRight);
             }
-            spear = Gear(ItemId.Spear, -740);
-            reinforced = Gear(ItemId.ReinforcedAxe, -502);
+            for (int i = 0; i < gear.Length; i++)
+            {
+                var id = gear[i];
+                var cell = Control(board, "Equipar " + id, -740 + i % 2 * 238, -255 - i / 2 * 103, 222, 92, slot, () => ToggleGear(id));
+                Icon(cell, id, -76, 0, 60);
+                gearLabels[i] = Label(cell, "", 29, 0, 150, 26, paper);
+            }
 
             Texture(board, Resources.Load<Texture2D>("Crafting/Canvas"), -9, -49, 714, 766);
             title = Label(board, "", -9, 208, 572, 42, paper, true);
@@ -103,10 +111,10 @@ namespace Wilds.Gameplay
             for (int i = 0; i < rows.Length; i++)
             {
                 var recipe = mat.RecipeAt(i);
-                var row = Control(board, recipe.Id, 617, 249 - 148 * i, 488, 136, slot, () => Choose(recipe));
+                var row = Control(board, recipe.Id, 617, 260 - 120 * i, 488, 110, slot, () => Choose(recipe));
                 rows[i] = row.GetComponent<Image>();
-                flags[i] = Bar(row, -240, 0, 8, 136, gold);
-                Icon(row, recipe.Output.Item, -171, 0, 102);
+                flags[i] = Bar(row, -240, 0, 8, 110, gold);
+                Icon(row, recipe.Output.Item, -171, 0, 88);
                 Label(row, Product(recipe), 55, 23, 326, 35, paper, false, TextAnchor.MiddleLeft);
                 costs[i] = Label(row, Cost(recipe), 55, -23, 326, 26, quiet, false, TextAnchor.MiddleLeft);
             }
@@ -206,8 +214,12 @@ namespace Wilds.Gameplay
                 amounts[i].color = quantity < required ? gold : paper;
                 index++;
             }
-            spear.text = "Lanza  " + pack[ItemId.Spear];
-            reinforced.text = "Reforzada  " + pack[ItemId.ReinforcedAxe];
+            for (int i = 0; i < gear.Length; i++)
+            {
+                bool held = pack.Equipped == gear[i];
+                gearLabels[i].text = shortNames[i] + (held ? "  •" : "  " + pack[gear[i]]);
+                gearLabels[i].color = held ? gold : pack[gear[i]] > 0 ? paper : quiet;
+            }
             for (int i = 0; i < rows.Length; i++)
             {
                 var recipe = mat.RecipeAt(i);
@@ -248,6 +260,7 @@ namespace Wilds.Gameplay
                 case ItemId.Cord: return "Cordel vegetal";
                 case ItemId.StoneAxe: return "Hacha de piedra";
                 case ItemId.Spear: return "Lanza simple";
+                case ItemId.Torch: return "Antorcha";
                 default: return "Mango reforzado";
             }
         }
@@ -272,11 +285,17 @@ namespace Wilds.Gameplay
             Label(board, text, left + width / 2, 393, width, 48, paper, true, TextAnchor.MiddleLeft);
         }
 
-        Text Gear(ItemId item, float x)
+        void ToggleGear(ItemId item)
         {
-            var cell = Bar(board, x, -350, 222, 109, slot).rectTransform;
-            Icon(cell, item, -66, 0, 73);
-            return Label(cell, "", 40, 0, 140, 27, paper);
+            if (!pack.Equip(pack.Equipped == item ? (ItemId?)null : item))
+            {
+                status.text = "Fabrica este objeto primero";
+                return;
+            }
+            changed();
+            Refresh();
+            status.text = !pack.Equipped.HasValue ? "Guardado" : item == ItemId.Torch ?
+                $"Antorcha · {Mathf.CeilToInt(pack.Fuel)} s · Usa el encendedor" : names[(int)item] + " en mano";
         }
 
         RectTransform Stack(RectTransform parent, ItemId item, bool remove, float x, float y, float w, float h)
@@ -346,6 +365,22 @@ namespace Wilds.Gameplay
 
         static void ShowItem(RawImage image, ItemId item)
         {
+            var torch = image.GetComponentInChildren<SiteIcon>(true);
+            image.enabled = item != ItemId.Torch;
+            if (torch != null) torch.gameObject.SetActive(!image.enabled);
+            if (!image.enabled)
+            {
+                if (torch == null)
+                {
+                    var rect = Rect(image.rectTransform, "Antorcha", 0, 0, image.rectTransform.sizeDelta.x, image.rectTransform.sizeDelta.y);
+                    rect.gameObject.AddComponent<CanvasRenderer>();
+                    torch = rect.gameObject.AddComponent<SiteIcon>();
+                    torch.Show(SiteIcon.Symbol.Torch);
+                    torch.raycastTarget = false;
+                    torch.color = gold;
+                }
+                return;
+            }
             int tile = tiles[(int)item];
             image.uvRect = new Rect(tile % 4 * .25f + .002f, tile < 4 ? .504f : .004f, .246f, .492f);
         }

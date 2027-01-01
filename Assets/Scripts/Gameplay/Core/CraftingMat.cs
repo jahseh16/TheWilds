@@ -6,7 +6,7 @@ namespace Wilds.Gameplay
     public sealed class CraftingMat
     {
         static readonly Recipe[] recipes =
-            { StarterRules.PlantCord, StarterRules.Axe, StarterRules.SimpleSpear, StarterRules.Reinforce };
+            { StarterRules.PlantCord, StarterRules.Axe, StarterRules.SimpleSpear, StarterRules.Reinforce, StarterRules.HandTorch };
         readonly InventoryState pack;
         readonly int[] selected = new int[ItemSet.Size];
 
