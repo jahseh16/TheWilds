@@ -18,8 +18,10 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Noche oscura y fuego ámbar (`bc4ef6b`):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
 - **Lona de crafteo (`bc4ef6b`) y fondo desenfocado:** foto fija a 1/8 al abrir la mochila (`CraftingBackdrop.cs`), se libera al cerrar. `PerfProbe` tiene `fires` (enciende ambas fogatas).
 - **HUD y troncos (31-12):** aros del HUD como anillo de malla (`HudRing.cs`) y `lodBias` 0,5 (troncos y tocones). `PerfProbe`: `rimquad` y `lodbias1.4` para volver a lo anterior.
+- **Menú y salas (31-12):** menú estilo *The Forest* (`NetworkMenu*.cs`, `MenuStyle.cs`, `MenuButton.cs`): INICIAR solo, CREAR SALA y UNIRSE con código de 6 números (`RoomCode.cs`, mismo Wi-Fi, puerto 7777, 2–4 jugadores). Con `PerfProbe` no aparece. Probado en el Editor con dos jugadores en el mismo proceso.
 
 ## Falta
+- **Red:** probar en dos celulares. Aún no se comparten entre jugadores: árboles talados, objetos, fogatas, construcciones, animales ni la hora.
 - **Crash al arrancar (resuelto 31-12 al reiniciar el Redmi):** error KGSL errno 35 + SIGSEGV. Antes `40c2e5f` 8/10 y `0eb9e3f` 2/7 (7 días encendido); tras reiniciar, 0/10 en ambas. Si vuelve, reiniciar antes de culpar al código.
 - **Redmi en inicio de día (0.5, sin animales), `b79a48b`:** 34,55 ms (28,9 FPS); antes 36,15. `lodBias` 0,5 ≈ −1,5 ms; aros del HUD: nada medible. Faltan ≈1,2 ms para 33,3. Árboles ≈6,1 ms (medios 2,5, lejanos 2D 1,9, cercanos 1,1, sombras 0,6).
 - **Aplicado sin commit (31-12, en `Main`):** resolución fija al 100 % (`DynamicResolution.minScale` 1) y árboles hasta 450 m. No bajar resolución (decisión del usuario); a 100 % el inicio midió ≈91 ms (11 FPS): falta recuperar rendimiento sin tocarla.

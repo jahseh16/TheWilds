@@ -8,13 +8,11 @@ using UnityEngine;
 namespace Wilds.EditorTools
 {
     /// <summary>
-    /// Wilds -> Multijugador -> Configurar escena: turns the open scene into the co-op setup.
-    ///  1. The scene's Player becomes the prefab Assets/Prefabs/Network/NetworkPlayer.prefab with NetworkObject,
-    ///     NetworkTransform and NetworkAnimator (both owner authority) and NetworkPlayer; its gameplay components are saved
-    ///     disabled (NetworkPlayer enables them on spawn). The scene Player is removed: every survivor is spawned by Netcode.
-    ///  2. A NetworkManager (Unity Transport, connection approval, 30 Hz tick) with that prefab as the Player Prefab.
-    ///  3. The room menu (NetworkMenu), with the old Player position as the spawn spot.
-    ///  4. The scene camera's CameraRig starts disabled with no target, so it keeps its authored view behind the menu.
+    /// Wilds -> Multijugador -> Configurar escena: gives the open scene the start menu and the rooms.
+    ///  1. A NetworkManager (Unity Transport, connection approval, 30 Hz tick) with NetworkPlayer.prefab as the Player Prefab.
+    ///  2. The menu (NetworkMenu), which finds the survivor, the camera and the HUD of the scene by itself.
+    /// The scene's Player stays: it is the one who plays alone, and its place is where the survivors of a room appear. The
+    /// prefab is only made (from a copy of that Player) when it does not exist; an existing one is never overwritten.
     /// Safe to run again: it reuses what already exists.
     /// </summary>
     public static class NetworkSetup
@@ -28,16 +26,7 @@ namespace Wilds.EditorTools
             var scene = EditorSceneManager.GetActiveScene();
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             var scenePlayer = Object.FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
-            Vector3 spawn = new Vector3(560f, 3f, 150f); float yaw = 0f;
-
-            if (scenePlayer != null && !PrefabUtility.IsPartOfPrefabInstance(scenePlayer.gameObject))
-            {
-                var go = scenePlayer.gameObject;
-                spawn = go.transform.position; yaw = go.transform.eulerAngles.y;
-                prefab = MakePrefab(go);
-                Undo.DestroyObjectImmediate(go);
-            }
-            else if (scenePlayer != null) { spawn = scenePlayer.transform.position; yaw = scenePlayer.transform.eulerAngles.y; Undo.DestroyObjectImmediate(PrefabUtility.GetOutermostPrefabInstanceRoot(scenePlayer.gameObject)); }
+            if (prefab == null && scenePlayer != null) prefab = MakePrefab(scenePlayer.gameObject);
             if (prefab == null) { Debug.LogError("[Red] No hay Player en la escena ni prefab en " + PrefabPath); return; }
 
             // NetworkManager
@@ -55,8 +44,13 @@ namespace Wilds.EditorTools
             nm.NetworkConfig.PlayerPrefab = prefab;
             nm.NetworkConfig.ConnectionApproval = true;
             nm.NetworkConfig.TickRate = 30;
+            // one scene that every device already has open, and nothing networked placed in it: joining must not load it again
+            nm.NetworkConfig.EnableSceneManagement = false;
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset");
+            if (list != null && !nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list)) nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
             utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
-            utp.ConnectTimeoutMS = 1000; utp.MaxConnectAttempts = 10;   // a wrong IP gives up after ~10 s, not a minute
+            utp.ConnectTimeoutMS = 1000; utp.MaxConnectAttempts = 8;    // a wrong code gives up after ~8 s, not a minute
+            utp.DisconnectTimeoutMS = 10000;
             EditorUtility.SetDirty(nm); EditorUtility.SetDirty(utp);
 
             // room menu
@@ -70,26 +64,11 @@ namespace Wilds.EditorTools
             var so = new SerializedObject(menu);
             so.FindProperty("network").objectReferenceValue = nm;
             so.FindProperty("hud").objectReferenceValue = Object.FindAnyObjectByType<TouchUI>(FindObjectsInactive.Include);
-            if (scenePlayer != null)
-            {
-                so.FindProperty("spawnCenter").vector3Value = spawn;
-                so.FindProperty("spawnYaw").floatValue = yaw;
-            }
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            // scene objects that pointed at the old Player wait for the local survivor (NetworkPlayer binds them)
-            var rig = Object.FindAnyObjectByType<CameraRig>(FindObjectsInactive.Include);
-            if (rig != null) { Undo.RecordObject(rig, "CameraRig"); rig.target = null; rig.enabled = false; }
-            var hud = Object.FindAnyObjectByType<TouchUI>(FindObjectsInactive.Include);
-            if (hud != null) { Undo.RecordObject(hud, "TouchUI"); hud.actions = null; }
-            var build = Object.FindAnyObjectByType<BuildSystem>(FindObjectsInactive.Include);
-            if (build != null) { Undo.RecordObject(build, "BuildSystem"); build.player = null; }
-
-            AddHealth();
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("[Red] Escena lista: NetworkManager + NetworkMenu, prefab " + PrefabPath + ", aparición en " + spawn);
+            Debug.Log("[Red] Escena lista: NetworkManager + NetworkMenu, prefab " + PrefabPath );
         }
 
         /// <summary>Wilds -> Multijugador -> Añadir vida: PlayerHealth on the network prefab.</summary>

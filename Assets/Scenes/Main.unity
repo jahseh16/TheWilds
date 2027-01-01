@@ -8197,6 +8197,12 @@ MonoBehaviour:
   radiusScale: 1
   ditherFraction: 0.12
   shrinkFraction: 0.06
+  distantRadius: 120
+  distantKeep: 0.45
+  distantWiden: 1.25
+  distantTall: 0.85
+  distantTint: {r: 1.01, g: 0.97, b: 2.22, a: 1}
+  distantTintAlpine: {r: 1.12, g: 1.03, b: 1.2, a: 1}
 --- !u!4 &250153899
 Transform:
   m_ObjectHideFlags: 0
@@ -10667,6 +10673,12 @@ MonoBehaviour:
   radiusScale: 1
   ditherFraction: 0.4
   shrinkFraction: 0.15
+  distantRadius: 120
+  distantKeep: 0.45
+  distantWiden: 1.25
+  distantTall: 0.85
+  distantTint: {r: 1.01, g: 0.97, b: 2.22, a: 1}
+  distantTintAlpine: {r: 1.12, g: 1.03, b: 1.2, a: 1}
 --- !u!4 &302432111
 Transform:
   m_ObjectHideFlags: 0
@@ -16140,6 +16152,12 @@ MonoBehaviour:
   radiusScale: 1
   ditherFraction: 0.4
   shrinkFraction: 0.15
+  distantRadius: 120
+  distantKeep: 0.45
+  distantWiden: 1.25
+  distantTall: 0.85
+  distantTint: {r: 1.01, g: 0.97, b: 2.22, a: 1}
+  distantTintAlpine: {r: 1.12, g: 1.03, b: 1.2, a: 1}
 --- !u!4 &506460212
 Transform:
   m_ObjectHideFlags: 0
@@ -21640,6 +21658,112 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 700356753}
   m_Mesh: {fileID: 4300000, guid: a80c7a16025fcb81d989b39e28d099d5, type: 2}
+--- !u!1 &701324620
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 701324623}
+  - component: {fileID: 701324621}
+  - component: {fileID: 701324622}
+  m_Layer: 0
+  m_Name: NetworkManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &701324621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 701324620}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 593a2fe42fa9d37498c96f9a383b6521, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkManager
+  NetworkManagerExpanded: 0
+  NetworkConfig:
+    ProtocolVersion: 0
+    NetworkTransport: {fileID: 701324622}
+    PlayerPrefab: {fileID: 2078642736268145521, guid: 9a7ffed8d9119d380ab828928fbde332, type: 3}
+    Prefabs:
+      NetworkPrefabsLists:
+      - {fileID: 11400000, guid: 057a0d089ce2fdd3fae6e353561185b2, type: 2}
+    TickRate: 30
+    ClientConnectionBufferTimeout: 10
+    ConnectionApproval: 1
+    ConnectionData: 
+    EnableTimeResync: 0
+    TimeResyncInterval: 30
+    EnsureNetworkVariableLengthSafety: 0
+    EnableSceneManagement: 0
+    ForceSamePrefabs: 1
+    RecycleNetworkIds: 1
+    NetworkIdRecycleDelay: 120
+    RpcHashSize: 0
+    LoadSceneTimeOut: 120
+    SpawnTimeout: 10
+    EnableNetworkLogs: 1
+    NetworkTopology: 0
+    UseCMBService: 0
+    AutoSpawnPlayerPrefabClientSide: 1
+    NetworkProfilingMetrics: 1
+    OldPrefabList: []
+  RunInBackground: 1
+  LogLevel: 1
+--- !u!114 &701324622
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 701324620}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6960e84d07fb87f47956e7a81d71c4e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Transports.UTP.UnityTransport
+  m_ProtocolType: 0
+  m_UseWebSockets: 0
+  m_UseEncryption: 0
+  m_MaxPacketQueueSize: 128
+  m_MaxPayloadSize: 6144
+  m_HeartbeatTimeoutMS: 500
+  m_ConnectTimeoutMS: 1000
+  m_MaxConnectAttempts: 8
+  m_DisconnectTimeoutMS: 10000
+  ConnectionData:
+    Address: 127.0.0.1
+    Port: 7777
+    WebSocketPath: 
+    ServerListenAddress: 0.0.0.0
+    ClientBindPort: 0
+  DebugSimulator:
+    PacketDelayMS: 0
+    PacketJitterMS: 0
+    PacketDropRate: 0
+--- !u!4 &701324623
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 701324620}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &713762543
 GameObject:
   m_ObjectHideFlags: 0
@@ -60867,6 +60991,58 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2034157589}
   m_Mesh: {fileID: 4300000, guid: 4649da6d32d77dcb8a4e083edaf3bb93, type: 2}
+--- !u!1 &2037619833
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2037619835}
+  - component: {fileID: 2037619834}
+  m_Layer: 0
+  m_Name: NetworkMenu
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2037619834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037619833}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e23e86017f0cfbaa09d5af653b7d1f6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.NetworkMenu
+  network: {fileID: 701324621}
+  hud: {fileID: 1042532944}
+  maxPlayers: 4
+  port: 7777
+  spawnCenter: {x: 367, y: 15, z: 190}
+  spawnYaw: 0
+  spawnSpacing: 2.2
+  menuView: {x: 540, y: 340, z: 200, w: -2}
+--- !u!4 &2037619835
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037619833}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2041765690
 GameObject:
   m_ObjectHideFlags: 0
@@ -63650,3 +63826,5 @@ SceneRoots:
   - {fileID: 464999066}
   - {fileID: 1409647331}
   - {fileID: 1369650841}
+  - {fileID: 701324623}
+  - {fileID: 2037619835}
