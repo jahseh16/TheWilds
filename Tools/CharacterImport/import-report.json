@@ -1,0 +1,342 @@
+{
+  "clips": [
+    {
+      "source": "Ch11_nonPBR@Administering Cpr.fbx",
+      "sourceHash": "fbd172034173fec332776793bcde459486c08f7c1ae8fbba9bbd351c63ae1508",
+      "output": "Assets/Animations/Player/Social/Administering_Cpr.anim",
+      "take": "mixamo.com",
+      "seconds": 8.633334159851074,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Being Carried(1).fbx",
+      "sourceHash": "38580f1b885f13345a3ed5dc2652f85ec03c869a7819ead7a344fe36e7ca0d46",
+      "output": "Assets/Animations/Carry/Carried/Being_Carried.anim",
+      "take": "mixamo.com",
+      "seconds": 5.233333587646484,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Convulsing.fbx",
+      "sourceHash": "63720c6c14d3a58e7f88e4d74aee4bb83d37a2168bcfa13f5bed4ec09272c131",
+      "output": "Assets/Animations/Shared/Reactions/Convulsing.anim",
+      "take": "mixamo.com",
+      "seconds": 1.9000000953674316,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Falling Back Death.fbx",
+      "sourceHash": "81199a24637b7215db1da1837f3e690f842fee0050010e4794d448f54aac918c",
+      "output": "Assets/Animations/Shared/Death/Falling_Back_Death.anim",
+      "take": "mixamo.com",
+      "seconds": 2.6000001430511475,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Floating.fbx",
+      "sourceHash": "21b1f791540695524b16fe18458660dcd46007b403fa269c18bd685d593b6107",
+      "output": "Assets/Animations/Player/Swimming/Floating.anim",
+      "take": "mixamo.com",
+      "seconds": 3.6000001430511475,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Great Sword Slash.fbx",
+      "sourceHash": "8a0bd36973203bf818f7023bbc83bf1e73c839bbf068b5e57ac13f983c68dd07",
+      "output": "Assets/Animations/Player/Combat/Great_Sword_Slash.anim",
+      "take": "mixamo.com",
+      "seconds": 1.2666667699813843,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Jump.fbx",
+      "sourceHash": "3701585073f76b6d09bee9dea2686754bbde54239f87f1e6d87d1024f97dd778",
+      "output": "Assets/Animations/Player/Locomotion/Jump.anim",
+      "take": "mixamo.com",
+      "seconds": 2.1666667461395264,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Male Crouch Pose.fbx",
+      "sourceHash": "0da540f7f53549e0fce5270c47726013d71e7cc6ee2175d1397d60be164f0c5f",
+      "output": "Assets/Animations/Player/Locomotion/Male_Crouch_Pose.anim",
+      "take": "mixamo.com",
+      "seconds": 0.03333333507180214,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Mutant Breathing Idle.fbx",
+      "sourceHash": "bad1f14ca3dafa011674a44aeb910fd11455ae4aa9f3176322263e6c812c7c90",
+      "output": "Assets/Animations/Cannibals/Idle/Mutant_Breathing_Idle.anim",
+      "take": "mixamo.com",
+      "seconds": 4.033333778381348,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Mutant Roaring.fbx",
+      "sourceHash": "cdad1fe7321e0705fa59153b2eac3d0c7876dac08f7a619d17d23b790fb165ad",
+      "output": "Assets/Animations/Cannibals/Roars/Mutant_Roaring.anim",
+      "take": "mixamo.com",
+      "seconds": 5.400000095367432,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Running.fbx",
+      "sourceHash": "b36f2a49621de4bb68ff50294ac3bc1e25343c30e82da59b10e0b06c5df36b16",
+      "output": "Assets/Animations/Player/Locomotion/Running.anim",
+      "take": "mixamo.com",
+      "seconds": 0.6333333849906921,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Shove Reaction.fbx",
+      "sourceHash": "3167e416625681cc00bf80aceb55e22886775e03f6379bb3fdc8f7aeab059adf",
+      "output": "Assets/Animations/Shared/Reactions/Shove_Reaction.anim",
+      "take": "mixamo.com",
+      "seconds": 3.000000238418579,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Stable Sword Outward Slash.fbx",
+      "sourceHash": "f874cc9e9cdbbda4974e9f54d0a647f44f8f72053c1937709a2daea97dfe0ef5",
+      "output": "Assets/Animations/Player/Combat/Stable_Sword_Outward_Slash.anim",
+      "take": "mixamo.com",
+      "seconds": 2.0333335399627686,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Standard Run.fbx",
+      "sourceHash": "8bca8183814eeaaee01f5595624d92a51f451cb5ab73218ad166b9689193a490",
+      "output": "Assets/Animations/Player/Locomotion/Standard_Run.anim",
+      "take": "mixamo.com",
+      "seconds": 0.7333333492279053,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Swimming To Edge.fbx",
+      "sourceHash": "fb18d5b2e110c32485a9dbf71223dd85e060901bfe0f4870bb5e87fbddbb6ab9",
+      "output": "Assets/Animations/Player/Swimming/Swimming_To_Edge.anim",
+      "take": "mixamo.com",
+      "seconds": 5.000000476837158,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Swimming.fbx",
+      "sourceHash": "1a4ba032e964797f5b0aabbbbd4eb505ac72f97e18145fc9c941909a21bd435e",
+      "output": "Assets/Animations/Player/Swimming/Swimming.anim",
+      "take": "mixamo.com",
+      "seconds": 4.533333778381348,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Walk To Stop.fbx",
+      "sourceHash": "9dba8e43a4f861a84b27e8b2cd1c633f49c2b990f9c83a77af2a158c512701d2",
+      "output": "Assets/Animations/Player/Locomotion/Walk_To_Stop.anim",
+      "take": "mixamo.com",
+      "seconds": 4.900000095367432,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Ch11_nonPBR@Walk With Briefcase.fbx",
+      "sourceHash": "9db7939627d5be3c378a5181f03f9050434cdb3e03e0474cafa83cfd5db630c5",
+      "output": "Assets/Animations/Player/Locomotion/Walk_With_Briefcase.anim",
+      "take": "mixamo.com",
+      "seconds": 1.033333420753479,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Walking.fbx",
+      "sourceHash": "60d5d04ccf906c9e2bff5b4a960f3f5f466fbd34afa48770d170407f45b24dff",
+      "output": "Assets/Animations/Player/Locomotion/Walking.anim",
+      "take": "mixamo.com",
+      "seconds": 1.033333420753479,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Zombie Idle.fbx",
+      "sourceHash": "2eeca4afeec400e9a077b2098e63616210645d30d08cc0bd2bab1c8fdc3d8033",
+      "output": "Assets/Animations/Cannibals/Idle/Zombie_Idle.anim",
+      "take": "mixamo.com",
+      "seconds": 4.0,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Ch11_nonPBR@Zombie Scream.fbx",
+      "sourceHash": "1980eb1634f91aecb9acaec820261c265a84aaaf48c26e7c5d53254a43993e48",
+      "output": "Assets/Animations/Cannibals/Roars/Zombie_Scream.anim",
+      "take": "mixamo.com",
+      "seconds": 2.8000001907348633,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Idle.fbx",
+      "sourceHash": "316773da468dd7ac986e119b9e4e696946a502a8a1050185d9f763e5791bb53b",
+      "output": "Assets/Animations/Player/Locomotion/Demo_Idle.anim",
+      "take": "Unreal Take",
+      "seconds": 2.6666667461395264,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Jump.FBX",
+      "sourceHash": "5e2ce1ed8f0a5d5472da901898c245095b9a7fda41d8fec14711fe344b982c3a",
+      "output": "Assets/Animations/Player/Locomotion/Demo_Jump.anim",
+      "take": "Unreal Take",
+      "seconds": 1.0,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    },
+    {
+      "source": "Run.FBX",
+      "sourceHash": "64e71e58e9625b441d1bf0ccd2cd37dbf849d84bebe885b4e00b7ebfd32098da",
+      "output": "Assets/Animations/Player/Locomotion/Demo_Run.anim",
+      "take": "Unreal Take",
+      "seconds": 0.8000000715255737,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Talk.FBX",
+      "sourceHash": "d8c0877c653a9681bbca6c61aa8ddcda63825d54e0ceb7757ffc816d2b1f60cb",
+      "output": "Assets/Animations/Player/Social/Demo_Talk.anim",
+      "take": "Unreal Take",
+      "seconds": 3.000000238418579,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Walk.FBX",
+      "sourceHash": "db01cd2aa762ed7b844da09ebceb772b9b236f5c4b4e3a675d16eef8e4780e7e",
+      "output": "Assets/Animations/Player/Locomotion/Demo_Walk.anim",
+      "take": "Unreal Take",
+      "seconds": 1.133333444595337,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Crouch_Walk.FBX",
+      "sourceHash": "788e40182cfc300d90a62cc2919b134f8abc0af3eab389e43271924be676b709",
+      "output": "Assets/Animations/Player/Locomotion/Demo_Crouch_Walk.anim",
+      "take": "Unreal Take",
+      "seconds": 1.133333444595337,
+      "curves": 130,
+      "human": true,
+      "loop": true
+    },
+    {
+      "source": "Death.fbx",
+      "sourceHash": "34de5bffa74143d30df9da8e30d51132a497104c3ad2a5bbe4d15f09dcc4147b",
+      "output": "Assets/Animations/Shared/Death/Demo_Death.anim",
+      "take": "Take 001",
+      "seconds": 1.9000000953674316,
+      "curves": 130,
+      "human": true,
+      "loop": false
+    }
+  ],
+  "avatars": [
+    "Assets/Characters/Player/Survivalist/SK_Military_Survivalist.fbx",
+    "Assets/Characters/Humans/Ch02/Ch02_nonPBR.fbx",
+    "Assets/Characters/Humans/Ch10/Ch10_nonPBR.fbx",
+    "Assets/Characters/Cannibals/Parasite/Parasite L Starkie.fbx",
+    "Assets/Characters/Cannibals/ZombieGirl/Zombiegirl W Kurniawan.fbx"
+  ],
+  "retargetChecks": 140,
+  "unityVersion": "6000.3.29f1",
+  "sourceFbxRemovedFromGame": true,
+  "emptyDownloadDeleted": "Ch11_nonPBR@Being Carried.fbx (0 bytes)",
+  "modelSources": [
+    {
+      "source": "SK_Military_Survivalist.fbx",
+      "sourceHash": "cb7dbcf614e8c566505492218112ef89f643a6c2e62f44b2c533022bc86faacc",
+      "output": "Assets/Characters/Player/Survivalist/SK_Military_Survivalist.fbx",
+      "outputHash": "cb7dbcf614e8c566505492218112ef89f643a6c2e62f44b2c533022bc86faacc",
+      "bytes": 3045344,
+      "geometryUnchanged": true,
+      "validHumanoidAvatar": true
+    },
+    {
+      "source": "Ch02_nonPBR.fbx",
+      "sourceHash": "9bfe54932bb3afa8419c4dea4ef134ed5d8bd7826e229419140570a15f8f69a3",
+      "output": "Assets/Characters/Humans/Ch02/Ch02_nonPBR.fbx",
+      "outputHash": "2fea558acecd76511e1ce91d68af92c8a73a888864b9cc2d975c89e15aa9d760",
+      "bytes": 2789126,
+      "geometryUnchanged": true,
+      "validHumanoidAvatar": true
+    },
+    {
+      "source": "Ch10_nonPBR.fbx",
+      "sourceHash": "aa34a33d75998597433512c5f4f109e821a7ac94539467b16802c6d6890ec07d",
+      "output": "Assets/Characters/Humans/Ch10/Ch10_nonPBR.fbx",
+      "outputHash": "d116c549f5f9d46f02af88f90eed4ae70b960a41031e2d75b0a26a5c826698fe",
+      "bytes": 2526494,
+      "geometryUnchanged": true,
+      "validHumanoidAvatar": true
+    },
+    {
+      "source": "Parasite L Starkie.fbx",
+      "sourceHash": "c08708251dea049635c27ac7f0f466e9d80dbc096d8529c6e70eb7c43747a947",
+      "output": "Assets/Characters/Cannibals/Parasite/Parasite L Starkie.fbx",
+      "outputHash": "820bb5218f21e4abe63af90c6b8e03b3a312ac08593917ce11b611294eceb25e",
+      "bytes": 772580,
+      "geometryUnchanged": true,
+      "validHumanoidAvatar": true
+    },
+    {
+      "source": "Zombiegirl W Kurniawan.fbx",
+      "sourceHash": "ceb22ddaffbd5b4afe42bf58340e7ea24c702cb8c30656473b0bcf7aae03cc17",
+      "output": "Assets/Characters/Cannibals/ZombieGirl/Zombiegirl W Kurniawan.fbx",
+      "outputHash": "04ea54070e379cc6c43d737525bd476d61a83f1d864f2a9667ca7b089410b94e",
+      "bytes": 812358,
+      "geometryUnchanged": true,
+      "validHumanoidAvatar": true
+    }
+  ]
+}
