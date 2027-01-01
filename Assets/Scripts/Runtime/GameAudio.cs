@@ -115,6 +115,7 @@ namespace Wilds
         void OnEnable()
         {
             NetworkPlayer.LocalSpawned += OnLocalSpawned;
+            FootGrounding.WaterLevel = WaterAt;                       // who swims, and how high
             PlayerHealth.LocalHurt += Hurt;
             NetworkPlayer.VoiceHeard += OnVoiceHeard;
             if (trees != null) trees.Sounded += OnTree;
@@ -125,6 +126,7 @@ namespace Wilds
         void OnDisable()
         {
             NetworkPlayer.LocalSpawned -= OnLocalSpawned;
+            FootGrounding.WaterLevel = null;
             PlayerHealth.LocalHurt -= Hurt;
             NetworkPlayer.VoiceHeard -= OnVoiceHeard;
             if (trees != null) trees.Sounded -= OnTree;
@@ -216,7 +218,7 @@ namespace Wilds
             for (int i = 0; i < riverPoints.Length; i++) { float d = (riverPoints[i] - at).sqrMagnitude; if (d < bd) { bd = d; near = i; } }
             Aim(riverBed, near >= 0, near >= 0 ? riverPoints[near] : at, 0.60f);
             Aim(fallsBed, (fallsPoint - at).sqrMagnitude < 140f * 140f, fallsPoint, 0.95f);
-            var f = FireFlicker.Nearest(at);
+            var f = FireFlicker.Nearest(at, true);
             Aim(fireBed, f != null && (f.transform.position - at).sqrMagnitude < 20f * 20f, f != null ? f.transform.position : at, 0.75f);
             CanDrink = FreshWaterAtHand();
         }
@@ -229,14 +231,19 @@ namespace Wilds
             b.src.transform.position = b.level < 0.02f ? where : Vector3.Lerp(b.src.transform.position, where, 0.45f);
         }
 
+        const float DrinkDuck = 0.2f;
+        float duck = 1f;
+
         void Beds(float dt)
         {
             int n = 0;
+            // drinking is done beside running water: the beds step back while it lasts
+            duck = Mathf.MoveTowards(duck, Doing(VoiceCue.Drink) ? DrinkDuck : 1f, dt * (1f - DrinkDuck) / (Doing(VoiceCue.Drink) ? 0.2f : 0.9f));
             for (int i = 0; i < beds.Length; i++)
             {
                 var b = beds[i];
                 b.level = Mathf.MoveTowards(b.level, b.target, dt * (b == wadeBed ? 3f : 0.35f));
-                float v = b.level * Ambience;
+                float v = b.level * Ambience * duck;
                 if (v > 0.004f)
                 {
                     b.src.volume = v; n++;
@@ -378,11 +385,11 @@ namespace Wilds
                 case VoiceCue.Chop: clip = set.chop; volume = 0.55f; break;
                 case VoiceCue.Tired: clip = set.tired; volume = 0.55f; break;
                 case VoiceCue.Fear: clip = set.fear; volume = 0.6f; break;
-                case VoiceCue.Drink: clip = drink; volume = 0.8f; break;
+                case VoiceCue.Drink: clip = drink; volume = 1f; break;
                 case VoiceCue.Fall: clip = set.fall; volume = 0.8f; break;
                 case VoiceCue.Hurt: clip = set.hurt; volume = 0.85f; break;
             }
-            if (!v.Say(cue, clip, volume, Effects)) return false;
+            if (!v.Say(cue, clip, volume, Effects, cue == VoiceCue.Drink && body != null && who == body.transform)) return false;
             if (clip != null) { LastShot = clip.name; ShotCount++; Played?.Invoke(clip, who.position, 1f, volume * Effects); }
             return true;
         }
@@ -411,8 +418,11 @@ namespace Wilds
         {
             if (!CanDrink) return;
             CanDrink = false; drankAt = body.transform.position;
-            Say(VoiceCue.Drink);
+            Say(VoiceCue.Drink); Drank?.Invoke();
         }
+
+        /// <summary>This device's survivor bends to drink (AvatarAnimator shows it).</summary>
+        public static event Action Drank;
 
         // ------------------------------------------------------------------ steps
 
@@ -629,6 +639,29 @@ namespace Wilds
                     break;
                 case "Rabbit":
                     if (why == AnimalCall.Alarm) Shot(rabbitRustle, at, 0.8f, 3f, 22f, 0.95f, 1.15f, Effects);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ cannibals
+
+        float nextScream;
+
+        /// <summary>What a cannibal does, heard where it is. There is no recording of a close attack shout: the far scream serves.</summary>
+        public void Cannibal(CannibalCue cue, Vector3 at, bool isWoman)
+        {
+            var mouth = at + Vector3.up * 1.5f; var hurt = isWoman ? cannibalHurtWoman : cannibalHurtMan;
+            switch (cue)
+            {
+                case CannibalCue.Hurt: Shot(hurt, mouth, 0.85f, 5f, 50f, 0.94f, 1.08f, Effects); break;
+                case CannibalCue.Death: Shot(isWoman ? cannibalDeathWoman : cannibalDeathMan, mouth, 0.95f, 6f, 70f, 0.95f, 1.04f, Effects); break;
+                case CannibalCue.Effort: Shot(hurt, mouth, 0.45f, 3f, 25f, 0.74f, 0.84f, Effects); break;
+                case CannibalCue.Steps: Shot(cannibalSteps, at, 0.55f, 2.5f, 26f, 0.92f, 1.12f, Effects); break;
+                case CannibalCue.Blow: Shot(logThud, at + Vector3.up, 0.7f, 4f, 30f, 1.3f, 1.5f, Effects); break;
+                case CannibalCue.Scream:
+                    if (Time.time < nextScream) break;
+                    nextScream = Time.time + 6f;
+                    Shot(Pick(screams), mouth, 0.85f, 12f, 160f, 0.96f, 1.1f, Effects);
                     break;
             }
         }

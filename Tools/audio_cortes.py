@@ -25,3 +25,10 @@ for src, (name, cuts) in CUTS.items():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-i", "-", "-c:a", "libvorbis", "-q:a", "7", f], input=y.tobytes(), check=True)
         at = max(range(0, len(y) - w, w // 4), key=lambda i: sum(v * v for v in y[i:i + w])) / RATE
         print(f"{f}  {b - a:.2f}s  golpe@{at:.2f}s  {20 * math.log10(gain):+.1f} dB")
+
+# drinking: recorded very low with one isolated click, so a plain gain is not enough. Levelled (the gulps come up, the click does not) and limited.
+f = OUT + "beber_01.ogg"
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", A + "Jugador/Comun/beber_agua_01.ogg", "-ac", "1", "-ar", str(RATE), "-af",
+    "highpass=f=90,alimiter=limit=0.22:attack=2:release=40:level=false,acompressor=threshold=-32dB:ratio=3:attack=8:release=140:makeup=6,"
+    "volume=9dB,alimiter=limit=0.89:attack=2:release=60:level=false,afade=t=out:st=5.15:d=0.15", "-c:a", "libvorbis", "-q:a", "7", f], check=True)
+print(f)

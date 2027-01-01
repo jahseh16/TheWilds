@@ -17,7 +17,7 @@ namespace Wilds
     /// default now), "imp0" (Island's far trees without impostors),
     /// "impold" (their first set, without light or volume), "covdistN" (far grass to N metres, 0 = off), "atmos0" and "mist0"
     /// (the daylight and the mist as they were before), "zoom4" (a 4x scope), "scope" (the scope opening and closing:
-    /// see "max" for a hitch), "lodbiasN" (logs and stumps: 0.5 is the default, 1.4 as before), "rimquad" (HUD rims as
+    /// see "max" for a hitch), "lodbiasN" (logs and stumps: 0.5 is the default, 1.4 as before), "cannibalsN" (N of them before the camera, 5 by default; after "night", with their flames), "rimquad" (HUD rims as
     /// full quads, as before), "leaves0" (trees, saplings and bushes without foliage), "covfar0" (Island's
     /// grass without its far mesh), "terrain0" (both islands), "debris0" (logs and stumps). Far ground (both islands):
     /// "basemapN" (full detail to N metres, the fade band follows), "bmres1024" (double the basemap resolution), "anisoN"
@@ -272,6 +272,12 @@ namespace Wilds
             }
             else if (tok == "animals") { wildlife.ShowcaseInView(cam.transform); undo.Add(() => wildlife.ReleaseAll()); }
             else if (tok == "noanimals") { wildlife.ReleaseAll(); wildlife.enabled = false; undo.Add(() => wildlife.enabled = true); }
+            else if (tok.StartsWith("cannibals"))
+            {
+                // "cannibals" = 5 in front of the camera, "cannibals4" = 4; with "night", the torch and the candle are lit
+                var field = FindFirstObjectByType<CannibalDirector>(); int n = tok.Length > 9 ? (int)F("cannibals") : 5;
+                if (field != null) { field.Showcase(cam.transform, n); undo.Add(() => field.Showcase(cam.transform, 0)); }
+            }
             else if (tok == "noavatar") { SetAvatar(false); undo.Add(() => SetAvatar(true)); }
             else if (tok == "shadowsoff") { var o = sun.shadows; sun.shadows = LightShadows.None; undo.Add(() => sun.shadows = o); }
             else if (tok == "medsh0") { bool o = trees.mediumShadows; trees.mediumShadows = false; undo.Add(() => trees.mediumShadows = o); }

@@ -51,6 +51,7 @@ namespace Wilds.EditorTools
             Visual("Cannibal_Parasite", "Parasite/Parasite L Starkie.fbx", male, 1.75f, shadow, null, null);
             Visual("Cannibal_ZombieGirl", "ZombieGirl/Zombiegirl W Kurniawan.fbx", controller, 1.66f, shadow, null, null);
             Visual("Cannibal_Leader", "Parasite/Parasite L Starkie.fbx", male, 1.92f, shadow, torch, new Color(0.80f, 0.50f, 0.42f));
+            if (File.Exists(Root + "Shaman/Shaman.fbx")) Shaman();
             AssetDatabase.SaveAssets();
             return $"CannibalSetup: {audio} sounds, torch in the {(TorchArm() == AvatarMaskBodyPart.LeftArm ? "left" : "right")} hand. Speeds: {File.ReadAllText(SpeedsPath).Replace('\n', ' ')}";
         }
@@ -82,7 +83,7 @@ namespace Wilds.EditorTools
         // ------------------------------------------------------------------ textures: 2048 in the file, 512 on the phone
         static void Textures()
         {
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Root + "Parasite", Root + "ZombieGirl" }))
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Root + "Parasite", Root + "ZombieGirl", Root + "Shaman" }.Where(AssetDatabase.IsValidFolder).ToArray()))
             {
                 if (!(AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) is TextureImporter ti)) continue;
                 var a = ti.GetPlatformTextureSettings("Android");
@@ -101,21 +102,31 @@ namespace Wilds.EditorTools
         {
             if (Libraries.SelectMany(l => l.clips).All(n => Clip(n) != null) && File.Exists(SpeedsPath)) return;
             var speeds = new List<string>();
+            Extract(Libraries, Anims, speeds);
+            File.WriteAllText(SpeedsPath, string.Join("\n", speeds));
+            AssetDatabase.Refresh();
+        }
+
+        /// <summary>Takes clips out of the CC0 libraries as standalone in-place Humanoid clips. speeds: "name m/s" of the ones that walk.</summary>
+        internal static void Extract((string zip, string[] clips)[] libraries, string into, List<string> speeds)
+        {
             try
             {
-                Directory.CreateDirectory(Tmp);
-                foreach (var (zip, names) in Libraries)
+                Directory.CreateDirectory(Tmp); Directory.CreateDirectory(into);
+                foreach (var (zip, names) in libraries)
                 {
                     string stem = zip.Substring(0, 2);
                     var files = new[] { ("_Standard.fbx", "Assets/_TmpAnimationLibrary/UAL" + stem + ".fbx"), ("_Standard_RM.fbx", "Assets/_TmpAnimationLibrary/UAL" + stem + "_RM.fbx") };
+                    var walking = names.Where(n => n.Contains("Fwd") || n.Contains("Sprint") || n.Contains("Walk")).ToArray();
                     using (var stream = File.OpenRead("ASSETS_DESCARGADOS_REVISION/PERSONAJE_PROTAGONISTA/" + zip))
                     using (var archive = new ZipArchive(stream, ZipArchiveMode.Read))
                         foreach (var (end, to) in files)
                         {
+                            if (to.EndsWith("_RM.fbx") && walking.Length == 0) continue;
                             var entry = archive.Entries.First(e => e.FullName.EndsWith(end) && e.FullName.Contains("/Unity/") && !e.FullName.Contains("Mannequin"));
                             using var from = entry.Open();
-                            using var into = File.Create(to);
-                            from.CopyTo(into);
+                            using var file = File.Create(to);
+                            from.CopyTo(file);
                         }
                     AssetDatabase.Refresh();
 
@@ -123,18 +134,18 @@ namespace Wilds.EditorTools
                     foreach (var c in Import(files[0].Item2, names, true))
                     {
                         var copy = Object.Instantiate(c); copy.name = c.name.Split('|').Last();
-                        var target = Anims + copy.name + ".anim";
+                        var target = into + copy.name + ".anim";
                         AssetDatabase.DeleteAsset(target); AssetDatabase.CreateAsset(copy, target);
                     }
                     // the root motion twin only tells how fast the feet go
-                    foreach (var c in Import(files[1].Item2, names.Where(n => n.Contains("Fwd") || n.Contains("Sprint")).ToArray(), false))
-                        speeds.Add($"{c.name.Split('|').Last()} {new Vector2(c.averageSpeed.x, c.averageSpeed.z).magnitude:F2}".Replace(',', '.'));
+                    if (walking.Length > 0)
+                        foreach (var c in Import(files[1].Item2, walking, false))
+                            speeds.Add($"{c.name.Split('|').Last()} {new Vector2(c.averageSpeed.x, c.averageSpeed.z).magnitude:F2}".Replace(',', '.'));
                 }
-                File.WriteAllText(SpeedsPath, string.Join("\n", speeds));
             }
             finally { AssetDatabase.DeleteAsset(Tmp); }
             AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
-            var missing = Libraries.SelectMany(l => l.clips).Where(n => Clip(n) == null || !Clip(n).humanMotion).ToArray();
+            var missing = libraries.SelectMany(l => l.clips).Where(n => !(AssetDatabase.LoadAssetAtPath<AnimationClip>(into + n + ".anim") is AnimationClip c && c.humanMotion)).ToArray();
             if (missing.Length > 0) throw new Exception("Clips missing or not Humanoid: " + string.Join(", ", missing));
         }
 
@@ -335,8 +346,45 @@ namespace Wilds.EditorTools
             return m;
         }
 
+        // ------------------------------------------------------------------ the shaman: skeleton made in Blender, staff on its back
+        [MenuItem("Wilds/Caníbales/Preparar el chamán")]
+        public static string Shaman()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new Exception("Leave Play mode first");
+            const string dir = Root + "Shaman/";
+            var male = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(MalePath);
+            if (male == null) throw new Exception("Build the cannibals first: " + MalePath + " is missing");
+            Textures();
+            var material = AssetDatabase.LoadAssetAtPath<Material>(dir + "Shaman.mat");
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "Shaman_Albedo.jpg"));
+                material.SetFloat("_Smoothness", 0.2f); material.SetFloat("_Metallic", 0f);
+                AssetDatabase.CreateAsset(material, dir + "Shaman.mat");
+            }
+            Model(dir + "Shaman.fbx", ModelImporterAnimationType.Human, material);
+            Model(dir + "Shaman_Staff.fbx", ModelImporterAnimationType.None, material);
+            Visual("Cannibal_Shaman", "Shaman/Shaman.fbx", male, 1.78f, CharacterGrounding.Shadow(), null, null,
+                   AssetDatabase.LoadAssetAtPath<GameObject>(dir + "Shaman_Staff.fbx"));
+            AssetDatabase.SaveAssets();
+            return "CannibalSetup: Cannibal_Shaman ready";
+        }
+
+        static void Model(string path, ModelImporterAnimationType rig, Material material)
+        {
+            var mi = (ModelImporter)AssetImporter.GetAtPath(path);
+            mi.animationType = rig;
+            if (rig == ModelImporterAnimationType.Human) mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = mi.importCameras = mi.importLights = mi.importBlendShapes = mi.importVisibility = false;
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            mi.SaveAndReimport();
+            foreach (var m in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>()) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(m), material);
+            mi.SaveAndReimport();
+        }
+
         // ------------------------------------------------------------------ prefabs
-        static void Visual(string name, string modelPath, RuntimeAnimatorController controller, float height, Material shadow, GameObject torch, Color? tint)
+        static void Visual(string name, string modelPath, RuntimeAnimatorController controller, float height, Material shadow, GameObject torch, Color? tint, GameObject back = null)
         {
             var root = new GameObject(name);
             try
@@ -360,6 +408,18 @@ namespace Wilds.EditorTools
                 animator.cullingMode = AnimatorCullingMode.CullCompletely;        // the brain moves the body, not the clips
                 CharacterGrounding.Setup(root, shadow);                           // soles on the ground and the dark under them
 
+                if (back != null)
+                {
+                    // modelled in the same space as the body: it goes where it was, then the upper chest carries it, unbent
+                    var chest = animator.GetBoneTransform(HumanBodyBones.UpperChest);
+                    if (chest == null) throw new Exception("No UpperChest: " + modelPath);
+                    var carried = (GameObject)PrefabUtility.InstantiatePrefab(back, model.transform);
+                    // slung across the back: upright, the head goes through it as soon as the body leans to run or strike
+                    carried.transform.RotateAround(chest.position, Vector3.forward, -24f);
+                    Candle(carried);
+                    carried.transform.SetParent(chest, true);
+                }
+
                 if (torch != null)
                 {
                     var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
@@ -380,6 +440,89 @@ namespace Wilds.EditorTools
                 PrefabUtility.SaveAsPrefabAsset(root, Prefabs + name + ".prefab");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        /// <summary>A stub of wax on top of the skull, where the axis of the staff leaves it, with a flame and a soft light. SkullCandle lights it.</summary>
+        static void Candle(GameObject staff)
+        {
+            var axis = Quaternion.AngleAxis(-24f, Vector3.forward) * Vector3.up;
+            var points = staff.GetComponentsInChildren<MeshFilter>().SelectMany(f => f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v))).ToArray();
+            float high = points.Max(p => Vector3.Dot(p, axis));
+            var skull = points.Where(p => Vector3.Dot(p, axis) > high - 0.18f).ToArray();
+            var middle = Vector3.ProjectOnPlane(skull.Aggregate(Vector3.zero, (s, p) => s + p) / skull.Length, axis);
+            float crown = skull.Where(p => (Vector3.ProjectOnPlane(p, axis) - middle).magnitude < 0.03f).Select(p => Vector3.Dot(p, axis)).DefaultIfEmpty(high).Max();
+            var candle = new GameObject("Candle").transform;
+            candle.SetPositionAndRotation(middle + axis * (crown - 0.004f), Quaternion.FromToRotation(Vector3.up, axis));
+
+            string path = Root + "Shaman/Candle_Wax.mat";
+            var wax = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (wax == null) { wax = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(wax, path); }
+            wax.SetColor("_BaseColor", new Color(0.42f, 0.35f, 0.25f)); wax.SetFloat("_Smoothness", 0.35f); EditorUtility.SetDirty(wax);
+            var stub = new GameObject("Wax"); stub.transform.SetParent(candle, false);
+            stub.AddComponent<MeshFilter>().sharedMesh = Wax();
+            var r = stub.AddComponent<MeshRenderer>(); r.sharedMaterial = wax;
+            r.shadowCastingMode = ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+            var fire = new GameObject("Fire"); fire.transform.SetParent(candle, false); fire.transform.localPosition = new Vector3(0f, 0.056f, 0f);
+            var flames = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Campfire.prefab").transform.Find("FirePoint/Llamas").gameObject, fire.transform);
+            flames.name = "Flame"; flames.transform.localPosition = new Vector3(0f, 0.005f, 0f);
+            var ps = flames.GetComponent<ParticleSystem>();
+            var main = ps.main; main.maxParticles = 4; main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.03f);
+            main.startSizeX = new ParticleSystem.MinMaxCurve(0.055f, 0.07f); main.startSizeY = new ParticleSystem.MinMaxCurve(0.12f, 0.16f);
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;      // it goes with him when he runs
+            var emission = ps.emission; emission.rateOverTime = 4f;
+            var shape = ps.shape; shape.radius = 0.004f;
+            var lamp = new GameObject("Light").AddComponent<Light>();
+            lamp.transform.SetParent(fire.transform, false); lamp.transform.localPosition = new Vector3(0f, 0.20f, 0f);
+            lamp.type = LightType.Point; lamp.color = new Color32(0xFF, 0x96, 0x3C, 0xFF); lamp.intensity = 1.5f; lamp.range = 5f; lamp.shadows = LightShadows.None;
+            var flicker = lamp.gameObject.AddComponent<FireFlicker>(); flicker.portable = flicker.silent = true; flicker.flickerAmount = 0.18f; flicker.shaderGain = 0.35f;
+            fire.SetActive(false);
+            candle.SetParent(staff.transform, true);
+            candle.gameObject.AddComponent<SkullCandle>().Configure(fire, lamp);
+        }
+
+        /// <summary>Melted wax: wide and uneven where it ran down over the bone, thin on top. 110 triangles.</summary>
+        static Mesh Wax()
+        {
+            const string path = Root + "Shaman/Candle_Wax.asset"; const int sides = 11;
+            float[] high = { -0.045f, -0.008f, 0.004f, 0.018f, 0.050f, 0.046f }, wide = { 0.030f, 0.030f, 0.021f, 0.0145f, 0.0125f, 0.0001f }, drip = { 0.3f, 0.3f, 0.25f, 0.12f, 0.06f, 0f };
+            var points = new List<Vector3>(); var faces = new List<int>();
+            for (int y = 0; y < high.Length; y++)
+                for (int i = 0; i < sides; i++)
+                {
+                    float a = i * Mathf.PI * 2f / sides, uneven = 1f + drip[y] * Mathf.Sin(a * 3f + 0.7f) * Mathf.Cos(a * 2f);
+                    points.Add(new Vector3(Mathf.Cos(a) * wide[y] * uneven, high[y] + (y == 4 ? 0.003f * Mathf.Sin(a * 2f) : 0f), Mathf.Sin(a) * wide[y] * uneven));
+                    if (y == 0) continue;
+                    int p = y * sides + i, q = y * sides + (i + 1) % sides;
+                    faces.AddRange(new[] { p - sides, p, q - sides, q - sides, p, q });
+                }
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path); bool fresh = mesh == null;
+            if (fresh) mesh = new Mesh { name = "Candle_Wax" };
+            mesh.Clear(); mesh.SetVertices(points); mesh.SetTriangles(faces, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            if (fresh) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        // ------------------------------------------------------------------ the AI in the scene
+        [MenuItem("Wilds/Caníbales/Poner la IA en la escena")]
+        public static string InScene()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new Exception("Leave Play mode first");
+            T Find<T>() where T : Object => Object.FindFirstObjectByType<T>(FindObjectsInactive.Include) ?? throw new Exception("Open Main.unity first: no " + typeof(T).Name);
+            GameObject Prefab(string n) => AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + n + ".prefab") ?? throw new Exception("Missing prefab " + n);
+            var life = Find<WildlifeField>(); var audio = Find<GameAudio>();
+            var director = Object.FindFirstObjectByType<CannibalDirector>(FindObjectsInactive.Include);
+            if (director == null) director = new GameObject("Cannibals").AddComponent<CannibalDirector>();
+            director.Configure(new[]
+            {
+                new CannibalType { kind = CannibalKind.Leader, prefab = Prefab("Cannibal_Leader"), hp = 150, damage = 20, speed = 4.6f, pool = 1, strike = CannibalAct.Heavy, other = CannibalAct.Scratch },
+                new CannibalType { kind = CannibalKind.Normal, prefab = Prefab("Cannibal_Parasite"), hp = 80, damage = 12, speed = 5.0f, pool = 3 },
+                new CannibalType { kind = CannibalKind.Woman, prefab = Prefab("Cannibal_ZombieGirl"), hp = 60, damage = 10, speed = 5.3f, pool = 2, woman = true },
+                new CannibalType { kind = CannibalKind.Shaman, prefab = Prefab("Cannibal_Shaman"), hp = 50, damage = 8, speed = 6.2f, pool = 1, strike = CannibalAct.Punch, other = CannibalAct.Scratch },
+            }, life.sites, life.trees, life.timeOfDay, audio, Find<BuildSystem>(), Find<Inventory>(), Find<Unity.Netcode.NetworkManager>());
+            EditorUtility.SetDirty(director);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(director.gameObject.scene);
+            return "CannibalSetup: CannibalDirector in " + director.gameObject.scene.name;
         }
 
         static Material Tinted(Material source, Color tint)

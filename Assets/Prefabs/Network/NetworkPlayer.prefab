@@ -207,9 +207,30 @@ MonoBehaviour:
   TransitionStateInfoList:
   - IsCrossFadeExit: 0
     Layer: 0
-    OriginatingState: 240933490
+    OriginatingState: 315139327
     DestinationState: -2089788878
-    TransitionDuration: 0.12
+    TransitionDuration: 0.15
+    TriggerNameHash: -323374038
+    TransitionIndex: 1
+  - IsCrossFadeExit: 0
+    Layer: 0
+    OriginatingState: -1804842254
+    DestinationState: -2089788878
+    TransitionDuration: 0.15
+    TriggerNameHash: -323374038
+    TransitionIndex: 1
+  - IsCrossFadeExit: 0
+    Layer: 0
+    OriginatingState: 1293411866
+    DestinationState: -2089788878
+    TransitionDuration: 0.15
+    TriggerNameHash: -323374038
+    TransitionIndex: 0
+  - IsCrossFadeExit: 0
+    Layer: 0
+    OriginatingState: 1975138745
+    DestinationState: -2089788878
+    TransitionDuration: 0.15
     TriggerNameHash: -323374038
     TransitionIndex: 0
   AnimatorParameterEntries:
@@ -288,6 +309,30 @@ MonoBehaviour:
       ParameterType: 9
     - name: Roar
       NameHash: -1054417186
+      Synchronize: 1
+      ParameterType: 9
+    - name: Work
+      NameHash: -209926210
+      Synchronize: 1
+      ParameterType: 4
+    - name: Talk
+      NameHash: 1058437765
+      Synchronize: 1
+      ParameterType: 4
+    - name: Carried
+      NameHash: 2085649873
+      Synchronize: 1
+      ParameterType: 4
+    - name: Attack2
+      NameHash: 1680125592
+      Synchronize: 1
+      ParameterType: 9
+    - name: Drink
+      NameHash: -864063531
+      Synchronize: 1
+      ParameterType: 9
+    - name: DieFast
+      NameHash: -149876387
       Synchronize: 1
       ParameterType: 9
   AnimatorParametersExpanded: 0

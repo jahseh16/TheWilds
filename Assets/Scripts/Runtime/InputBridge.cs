@@ -19,7 +19,7 @@ namespace Wilds
         {
             Crafting = open;
             Move = LookDelta = UiMove = UiLook = Vector2.zero;
-            Run = hit = pickup = jump = toggleView = UiHitHeld = false;
+            Run = hit = pickup = jump = toggleView = UiHitHeld = Crouch = false;
         }
 
         public bool Run { get; private set; }
@@ -28,6 +28,11 @@ namespace Wilds
         /// <summary>The hit / fire key or button is held down right now.</summary>
         public bool HitHeld => !Crafting && Shoulders?.IsLoaded != true &&
             (UiHitHeld || (Keyboard.current != null && Keyboard.current.fKey.isPressed));
+
+        /// <summary>Sneaking: on until asked again. There is no button for it yet (C on a keyboard).</summary>
+        public bool Crouch { get; private set; }
+        public void RequestCrouch() { Crouch = !Crouch; }
+        public void StandUp() { Crouch = false; }
 
         public void RequestHit() { hit = true; }
         public void RequestPickup() { pickup = true; }
@@ -58,6 +63,7 @@ namespace Wilds
                 if (kb.eKey.wasPressedThisFrame) pickup = true;
                 if (kb.spaceKey.wasPressedThisFrame) jump = true;
                 if (kb.vKey.wasPressedThisFrame) toggleView = true;
+                if (kb.cKey.wasPressedThisFrame) RequestCrouch();
                 Run = kb.leftShiftKey.isPressed;
             }
             else Run = false;

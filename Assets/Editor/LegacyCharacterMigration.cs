@@ -74,14 +74,14 @@ namespace Wilds.EditorTools
                 EditorSceneManager.OpenScene(CharacterMovementTestSetup.ScenePath, OpenSceneMode.Single);
             }
         }
-        internal static void ReplacePlayerVisual(GameObject root)
+        internal static void ReplacePlayerVisual(GameObject root, GameObject with = null)
         {
             var driver=root.GetComponent<Wilds.AvatarAnimator>();
             Check(driver!=null && driver.animator!=null,"Missing old animator on " + root.name);
             var oldAnimator=driver.animator;
             Transform visual=oldAnimator.transform;
             while(visual.parent!=root.transform) { visual=visual.parent;Check(visual!=null,"Old visual outside player"); }
-            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMovementTestSetup.VisualPrefab);
+            var prefab=with!=null?with:AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMovementTestSetup.VisualPrefab);
             var replacement=(GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform);
             replacement.name=prefab.name;
             replacement.transform.localPosition=Vector3.zero;

@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
-using System.Text;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -17,7 +16,8 @@ namespace Wilds
     ///  - INICIAR plays alone with the scene's own survivor: no network at all;
     ///  - CREAR SALA opens this device as host and shows its 6-number code (RoomCode) with who has joined. When the host starts,
     ///    the server places a survivor for everyone; who joins later with the same code comes straight in;
-    ///  - UNIRSE takes the code on a number pad.
+    ///  - UNIRSE takes the code on a number pad;
+    ///  - all three first ask who one plays as, man or woman (NetworkMenu.Character.cs).
     /// Until the game starts the survivor, its camera rig and the touch HUD wait switched off and the camera looks into the
     /// forest. Leaving a game reloads the scene into this menu (nothing is saved). With a PerfProbe run the menu stays away, so
     /// the measurements start in the game as always. The screens are built in NetworkMenu.View.cs.
@@ -47,6 +47,7 @@ namespace Wilds
         bool playing, online, joined, started, leaving, cancelling, reloading, busy;
         int oldSleep;
         readonly Dictionary<ulong, string> names = new Dictionary<ulong, string>();      // server only
+        readonly HashSet<ulong> women = new HashSet<ulong>();                            // server only: who plays as the woman
         readonly List<string> roster = new List<string>();                               // what the lobby shows, on every device
 
         static readonly Vector2[] SpawnOffsets = { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(-1f, 0f), new Vector2(0f, -1f) };
@@ -82,6 +83,7 @@ namespace Wilds
 
         void OnDisable()
         {
+            StopBlur();
             NetworkPlayer.LocalSpawned -= OnLocalSpawned;
             if (network == null) return;
             if (network.ConnectionApprovalCallback == Approve) network.ConnectionApprovalCallback = null;
@@ -123,6 +125,7 @@ namespace Wilds
         void LateUpdate()
         {
             matWasOpen = input != null && input.Crafting;
+            UpdateBlur();
             if (playing) return;
             var cam = Camera.main;
             if (cam == null) return;
@@ -137,7 +140,7 @@ namespace Wilds
         void Back()
         {
             if (playing) { if (page == Page.Pause) Resume(); else if (!matWasOpen && (input == null || !input.Crafting)) Pause(); }
-            else if (page == Page.Join) Show(Page.Main);
+            else if (page == Page.Join || page == Page.Character) Show(Page.Main);
             else if (page == Page.Lobby) LeaveLobby();
         }
 
@@ -155,6 +158,8 @@ namespace Wilds
         {
             yield return Darken();
             if (network != null && network.gameObject.activeSelf) network.gameObject.SetActive(false);      // no session: nothing of it runs
+            DressScenePlayer();
+            if (scenePlayer != null && !scenePlayer.TryGetComponent(out SoloLife _)) scenePlayer.gameObject.AddComponent<SoloLife>();      // in a room, PlayerHealth
             HoldSurvivor(false);
             EnterGame(false);
         }
@@ -180,8 +185,8 @@ namespace Wilds
             var ip = RoomCode.LocalAddress();
             if (ip == null) { Say("Conéctate a un Wi-Fi o activa tu zona Wi-Fi para crear una sala", true); return; }
             SaveName();
-            names.Clear(); started = false; joined = true; cancelling = false;
-            network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(NetworkPlayer.PendingName);
+            names.Clear(); women.Clear(); started = false; joined = true; cancelling = false;
+            network.NetworkConfig.ConnectionData = Introduction();
             Transport().SetConnectionData("127.0.0.1", port, "0.0.0.0");
             if (!network.StartHost()) { Say("No se pudo abrir la sala. Cierra el juego y vuelve a intentarlo", true); return; }
             code = RoomCode.Encode(ip);
@@ -199,7 +204,7 @@ namespace Wilds
             if (!RoomCode.TryDecode(typed, own, out IPAddress host)) { Say("Ese código no es correcto. Revisa los números", true); return; }
             SaveName();
             code = typed; joined = cancelling = started = false; roster.Clear();
-            network.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(NetworkPlayer.PendingName);
+            network.NetworkConfig.ConnectionData = Introduction();
             Transport().SetConnectionData(host.ToString(), port);
             if (!network.StartClient()) { Say("No se pudo conectar", true); return; }
             network.CustomMessagingManager.RegisterNamedMessageHandler(LobbyMessage, OnLobbyMessage);
@@ -224,7 +229,7 @@ namespace Wilds
             int slot = 0;
             foreach (ulong id in new List<ulong>(network.ConnectedClientsIds))
             {
-                var body = Instantiate(network.NetworkConfig.PlayerPrefab, SpawnPoint(slot++), Quaternion.Euler(0f, spawnYaw, 0f));
+                var body = Instantiate(PlayerPrefab(id), SpawnPoint(slot++), Quaternion.Euler(0f, spawnYaw, 0f));
                 body.GetComponent<NetworkObject>().SpawnAsPlayerObject(id);
             }
         }
@@ -265,11 +270,13 @@ namespace Wilds
                 response.Reason = "La sala está llena (" + maxPlayers + " de " + maxPlayers + ")";
                 return;
             }
-            string n = request.Payload != null && request.Payload.Length <= 64 ? Encoding.UTF8.GetString(request.Payload) : "";
+            ReadIntroduction(request.Payload, out string n, out bool isWoman);
+            if (isWoman) women.Add(request.ClientNetworkId); else women.Remove(request.ClientNetworkId);
             response.Approved = true;
             response.CreatePlayerObject = started;
             if (started) { response.Position = SpawnPoint(names.Count); response.Rotation = Quaternion.Euler(0f, spawnYaw, 0f); }
-            names[request.ClientNetworkId] = NetworkPlayer.CleanName(n);
+            if (started && isWoman && womanPlayer != null) response.PlayerPrefabHash = womanPlayer.GetComponent<NetworkObject>().PrefabIdHash;
+            names[request.ClientNetworkId] = n;
         }
 
         void OnClientConnected(ulong id)
@@ -281,7 +288,7 @@ namespace Wilds
         void OnClientDisconnected(ulong id)
         {
             if (!network.IsServer || id == NetworkManager.ServerClientId) return;
-            names.Remove(id);
+            names.Remove(id); women.Remove(id);
             TellLobby();
         }
 
@@ -353,6 +360,13 @@ namespace Wilds
         }
 
         // ---------- pause and leaving ----------
+
+        /// <summary>A game is running (alone or in a room), not the menu; and where its survivors start.</summary>
+        public bool Playing => playing;
+        public bool Online => online;
+        public Vector3 StartPoint => spawnCenter;
+        /// <summary>The pause screen is open over the game.</summary>
+        public bool Paused => playing && page == Page.Pause;
 
         void Pause()
         {

@@ -1,8 +1,9 @@
-# Progreso `Island_Extension` (corte: 2026-12-31)
+# Progreso `Island_Extension` (corte: 2027-01-01)
 Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: `Assets/Scenes/Main.unity`. Rama: `main`.
 
 ## Hecho y guardado en `Main`
-- **Personajes (31-12):** Player/NetworkPlayer usan Ch42 Humanoid con materiales URP; Survivalist retirado. Los otros cuatro personajes y los 28 clips intactos; prueba CharacterMovementTest, 140 combinaciones validadas. Pendiente revisión visual/red/Redmi; sin commit ni APK de esta sustitución.
+- **IA de los caníbales (Fase 3, 01-01, sin commit):** `Assets/Scripts/Runtime/Cannibals/` (jefe, normal, mujer y chamán, que sustituye al flaco; máx. 5), vida en Solo (`SoloLife.cs`), agacharse sin botón (tecla C), hora compartida en sala, vela en el bastón. Menú *Wilds/Caníbales/Poner la IA en la escena*. `PerfProbe`: `cannibals` / `cannibalsN`. Probado en el Editor en Solo y con segundo cliente; falta medir en el Redmi
+- **Personajes y animaciones (Fase 2, 01-01, sin commit):** hombre `Ch42` / mujer `Ch02` a elegir al iniciar, blur solo en los menús (`MenuBlurPass.cs`), animaciones de jugador y caníbales conectadas (*Wilds/Personajes/Conectar animaciones* y *Elección hombre-mujer*). Probado en el Editor en Solo y con un segundo cliente real; falta el Redmi. Sigue la Fase 3 (IA de caníbales), solo con aprobación.
 - **Relieve y río (`e97fc38` / `7f1175a`):** `Island_Extension` (-700,-10,0), 700×230×700, 4 capas (`Floor_Pebbles`, `Floor_AlpineGrass`, `Floor_AlpineRock`, `Floor_WetGravel` en capa 3). Poza y río con `Water_River.mat`.
 - **Luz, niebla y ciclo día/noche (3.3–3.4):** `TimeOfDay.cs` por fases (`DuskLook`/`DawnLook`), luna y exposición nocturna reajustadas en 3.7. `ForestMask_Island_Extension` es RG16 (verde = humedad).
 - **Abetos alpinos (3.6, `b530194`):** 2490 árboles (`Abeto_A/B/C/Brote`, 1408–24 tris, atlas 1024). Los 3116 de `Island` intactos. Herramienta: `Assets/Editor/AlpineSpruce.cs` (*Wilds/Abetos alpinos de Island_Extension*).
@@ -12,7 +13,6 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Cascada (3.9, `5a60d36`):** `Water_Fall.mat`, 58 rocas mojadas y vegetación; quinta capa del terreno quitada. Herramienta `ValleyFall.cs`.
 - **Fauna, sonido y peces (4.0–4.1, `b7a2ba9`):** 78 territorios de animales (tope 10 activos), 91 clips con camas y ráfagas, peces instanciados en pozas y mar. Herramienta: *Wilds → Fauna, sonido y peces* (`LifeSetup.cs`). Capturas en `ASSETS_DESCARGADOS_REVISION/FAUNA_PECES_CAPTURAS/`.
 - **Rendimiento 5.0–5.1:** pasto de `Island` con malla de 6 triángulos desde 12 m. El shader de terreno con `textureGrad` en ramas (`a20e03b`) salió 2–3,5× más lento en el Redmi: revertido al de `b7a2ba9`, que sigue por defecto. `PerfProbe` para comparar: `nomask`, `flat`, `nomask+flat`, `basemap25`, `leaves0`, `terrain0`, `covfar0`, `debris0`, `at=x_z_yaw_pitch`, `home`, `dyn`.
-
 - **Rendimiento 5.2:** `C+A` por defecto (`HighQuality.cs`, −2 a −16 ms); probe con `imp`, `zoom4`, `scope`, `flat0+basemap150`. Impostores horneados en `Assets/Resources/Impostors` (*Wilds → Impostores de los árboles lejanos*). La licencia local de Unity vence cada ~30 días: `unity auth login`.
 - **Fogatas realistas (`283f143`):** `Campfire.prefab` y `CampfireStone.prefab` CC0 con `CampfireVisual`; el terreno ya recibe la luz del fuego. Herramienta `CampfireSetup.cs`.
 - **Noche oscura y fuego ámbar (`bc4ef6b`):** luna `0.21`, exposición `1.60`, saturación `0.82`; la luz de fogata (`#FF8A2B`, 5.5, 13 m) ya va en lineal y cae con la distancia (`WildsFire.hlsl`).
@@ -21,7 +21,7 @@ Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: 
 - **Menú y salas (31-12):** menú estilo *The Forest* (`NetworkMenu*.cs`, `MenuStyle.cs`, `MenuButton.cs`): INICIAR solo, CREAR SALA y UNIRSE con código de 6 números (`RoomCode.cs`, mismo Wi-Fi, puerto 7777, 2–4 jugadores). Con `PerfProbe` no aparece. Probado en el Editor con dos jugadores en el mismo proceso.
 
 ## Falta
-- **Red:** probar en dos celulares. Aún no se comparten entre jugadores: árboles talados, objetos, fogatas, construcciones, animales ni la hora.
+- **Red:** probar en dos celulares. Aún no se comparten entre jugadores: árboles talados, objetos, fogatas, construcciones ni animales.
 - **Crash al arrancar (resuelto 31-12 al reiniciar el Redmi):** error KGSL errno 35 + SIGSEGV. Antes `40c2e5f` 8/10 y `0eb9e3f` 2/7 (7 días encendido); tras reiniciar, 0/10 en ambas. Si vuelve, reiniciar antes de culpar al código.
 - **Redmi en inicio de día (0.5, sin animales), `b79a48b`:** 34,55 ms (28,9 FPS); antes 36,15. `lodBias` 0,5 ≈ −1,5 ms; aros del HUD: nada medible. Faltan ≈1,2 ms para 33,3. Árboles ≈6,1 ms (medios 2,5, lejanos 2D 1,9, cercanos 1,1, sombras 0,6).
 - **Aplicado (`a648353`):** resolución fija al 100 % (`DynamicResolution.minScale` 1) y árboles hasta 450 m. No bajar resolución (decisión del usuario); a 100 % el inicio midió ≈91 ms (11 FPS): falta recuperar rendimiento sin tocarla.

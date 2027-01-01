@@ -15,6 +15,7 @@ namespace Wilds
         public float shaderGain = 0.50f;        // how strongly the Wilds shaders light their surfaces with this fire
         [Tooltip("A flame carried in the hand: it counts as the nearest fire only when no fixed fire is near.")]
         public bool portable;
+        [Tooltip("Too small to be heard: a candle.")] public bool silent;
         const float FixedReach = 25f;           // m: inside this a campfire keeps its glow and sound, however close the torch
 
         static readonly List<FireFlicker> all = new List<FireFlicker>();
@@ -46,13 +47,14 @@ namespace Wilds
             lamp.color = current;
         }
 
-        /// <summary>The lit fire nearest to a point, null when there is none. A campfire within reach wins over any torch.</summary>
-        public static FireFlicker Nearest(Vector3 from)
+        /// <summary>The lit fire nearest to a point, null when there is none. A campfire within reach wins over any torch.
+        /// heard: only the ones that crackle.</summary>
+        public static FireFlicker Nearest(Vector3 from, bool heard = false)
         {
             FireFlicker fixedFire = null, carried = null; float fd = float.MaxValue, cd = float.MaxValue;
             for (int i = 0; i < all.Count; i++)
             {
-                if (all[i] == null || !all[i].isActiveAndEnabled) continue;
+                if (all[i] == null || !all[i].isActiveAndEnabled || (heard && all[i].silent)) continue;
                 float d = (all[i].transform.position - from).sqrMagnitude;
                 if (all[i].portable) { if (d < cd) { cd = d; carried = all[i]; } }
                 else if (d < fd) { fd = d; fixedFire = all[i]; }

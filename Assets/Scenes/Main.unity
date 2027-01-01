@@ -25595,6 +25595,103 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.3486967, y: 0.5910136, z: 0.96753675}
   m_Center: {x: 0.00000011920929, y: 0.3693835, z: -0.000000029802322}
+--- !u!1 &850812733
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 850812735}
+  - component: {fileID: 850812734}
+  m_Layer: 0
+  m_Name: Cannibals
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &850812734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 850812733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2731f5efc2f5e57f58f1a0a817023910, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.CannibalDirector
+  types:
+  - kind: 0
+    prefab: {fileID: 1815011509849186890, guid: faae52080d5047351a47128135771478, type: 3}
+    hp: 150
+    damage: 20
+    speed: 4.6
+    pool: 1
+    woman: 0
+    strike: 3
+    other: 1
+  - kind: 1
+    prefab: {fileID: 7363262704089676566, guid: 69d595a4fdfe94616b228e79eeffb4cf, type: 3}
+    hp: 80
+    damage: 12
+    speed: 5
+    pool: 3
+    woman: 0
+    strike: 1
+    other: 2
+  - kind: 2
+    prefab: {fileID: 2851482029498115689, guid: 0415b0720f8d7811b8b9050b16061505, type: 3}
+    hp: 60
+    damage: 10
+    speed: 5.3
+    pool: 2
+    woman: 1
+    strike: 1
+    other: 2
+  - kind: 3
+    prefab: {fileID: 5462932615782874791, guid: e206d08a3de70db6aa117308a10792d5, type: 3}
+    hp: 50
+    damage: 8
+    speed: 6.2
+    pool: 1
+    woman: 0
+    strike: 2
+    other: 1
+  sites: {fileID: 11400000, guid: 77b92fafcff13fab7848aeebdaafe8e1, type: 2}
+  trees: {fileID: 2103394193}
+  timeOfDay: {fileID: 1582535302}
+  sound: {fileID: 1409647330}
+  build: {fileID: 1974982422}
+  inventory: {fileID: 1974982423}
+  network: {fileID: 701324621}
+  maxActive: 5
+  maxAttackers: 2
+  grace: 75
+  keepFromStart: 60
+  patrolDay: {x: 180, y: 320}
+  patrolNight: {x: 100, y: 200}
+  stalkDay: {x: 300, y: 600}
+  stalkNight: {x: 40, y: 110}
+  comeback: {x: 60, y: 120}
+--- !u!4 &850812735
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 850812733}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &853570296
 GameObject:
   m_ObjectHideFlags: 0
@@ -42492,7 +42589,7 @@ MonoBehaviour:
     fear: {fileID: 8300000, guid: 6f68042b23723c3edbf47402c2f0e36e, type: 3}
     fall: {fileID: 8300000, guid: d1ff25b374a6ab49f9fba3d458d947f3, type: 3}
     hurt: {fileID: 8300000, guid: 70e49c5dbfea45de69c5129a1f4a0ff6, type: 3}
-  drink: {fileID: 8300000, guid: 64987103f9ea182d3bc1eed55fc62549, type: 3}
+  drink: {fileID: 8300000, guid: b447bee91d344c38f924118d492dee19, type: 3}
   runUntilTired: 12
   cannibalHurtMan: {fileID: 8300000, guid: ceb3c3bac232204c0827588665fe3515, type: 3}
   cannibalHurtWoman: {fileID: 8300000, guid: 4340a5a8a79c634e196690a675d49111, type: 3}
@@ -57197,6 +57294,7 @@ MonoBehaviour:
   walkSpeed: 2.6
   runSpeed: 5.6
   jumpSpeed: 6.5
+  crouchSpeed: 1.5
 --- !u!143 &1896924562
 CharacterController:
   m_ObjectHideFlags: 0
@@ -61050,6 +61148,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e23e86017f0cfbaa09d5af653b7d1f6f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.NetworkMenu
+  womanVisual: {fileID: 3114464027410464991, guid: 5872ee5b2fd3619a19aad6b7f3e4de27, type: 3}
+  womanPlayer: {fileID: 3847382100819941580, guid: e4f6cf29ec1048faa83a32e7b117c12a, type: 3}
+  manPortrait: {fileID: 2800000, guid: 2c6d783a076f876a6927adf952705b12, type: 3}
+  womanPortrait: {fileID: 2800000, guid: fd314c54521e05a06b9109421e886e41, type: 3}
+  blurShader: {fileID: 4800000, guid: 84f48c12a59ee13adbf3218c057ff356, type: 3}
   network: {fileID: 701324621}
   hud: {fileID: 1042532944}
   maxPlayers: 4
@@ -63858,3 +63961,4 @@ SceneRoots:
   - {fileID: 1369650841}
   - {fileID: 701324623}
   - {fileID: 2037619835}
+  - {fileID: 850812735}

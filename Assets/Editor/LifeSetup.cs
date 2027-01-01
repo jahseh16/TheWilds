@@ -290,7 +290,7 @@ namespace Wilds.EditorTools
         {
             AudioClip[] Cuts(string name, int n) => Enumerable.Range(1, n).Select(i => New("Cortes/" + name + "_" + i.ToString("00"))).ToArray();
             ga.dirt = ga.rock = Cuts("paso", 5); ga.run = Cuts("correr", 4); ga.puddle = Cuts("charco", 2);      // rock: provisional, played higher
-            ga.splash = New("General/chapuzon_02"); ga.stoneHit = New("General/golpe_seco_01"); ga.drink = New("Jugador/Comun/beber_agua_01");
+            ga.splash = New("General/chapuzon_02"); ga.stoneHit = New("General/golpe_seco_01"); ga.drink = New("Cortes/beber_01");
             VoiceSet Set(string who, string tired) => new VoiceSet
             {
                 chop = New("Cortes/" + who.ToLowerInvariant() + "_esfuerzo_01"), tired = New($"Jugador/{who}/{tired}_01"), fear = New($"Jugador/{who}/{who.ToLowerInvariant()}_miedo_01"),

@@ -34,8 +34,8 @@ namespace Wilds
             src.minDistance = 5f; src.maxDistance = 30f;
         }
 
-        /// <summary>Returns false when it stays quiet: no recording, or something more important is sounding.</summary>
-        public bool Say(VoiceCue cue, AudioClip clip, float volume, float gain)
+        /// <summary>Returns false when it stays quiet: no recording, or something more important is sounding. inHead: no distance, for what this device's own survivor does to itself.</summary>
+        public bool Say(VoiceCue cue, AudioClip clip, float volume, float gain, bool inHead = false)
         {
             if (cue == VoiceCue.Hush)
             {
@@ -44,7 +44,7 @@ namespace Wilds
             }
             if (clip == null || gain <= 0f || (Speaking && fade <= 0f && (cue < now || (cue == now && cue != VoiceCue.Hurt)))) return false;
             now = cue; level = volume * gain; fade = 0f;
-            src.clip = clip; src.volume = level; src.pitch = UnityEngine.Random.Range(0.97f, 1.03f); src.Play();
+            src.clip = clip; src.volume = level; src.spatialBlend = inHead ? 0f : 1f; src.pitch = UnityEngine.Random.Range(0.97f, 1.03f); src.Play();
             return true;
         }
 

@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CannibalAI_Female
+  m_Controller: {fileID: 9100000, guid: 6b72195832273b71bb082f7b74d7249b, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 5881e9d8eecb4bae0bfccc9ca5d37ea9, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 978599774a4528fbe84ea5d6ba01d075, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 74bdeb1b33a24a6249b7cefabddbc5a2, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 86db5c46808db08eda7f0edf8547c7a2, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: afb42e711f913d21cb67df65c2bbcfad, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 65e302f0ec4a56ac48bb4ed042a86e18, type: 2}

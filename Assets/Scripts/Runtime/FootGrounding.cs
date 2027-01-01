@@ -8,7 +8,8 @@ namespace Wilds
     ///    model up or down so the supporting sole touches: clips that dig in or hover no longer show;
     ///  - on a slope, a step or a log the other leg is bent or stretched to its own ground (two-bone IK) and the shoe takes
     ///    the tilt of the surface.
-    /// On flat ground nothing but the height changes. In the air and in the water the clip is left as it is. Only the model
+    ///  - swimming, the hips float just under the surface (in deep water, as high as the model may leave its capsule).
+    /// On flat ground nothing but the height changes. In the air the clip is left as it is. Only the model
     /// (a child of the character) moves: the capsule, the network position and the camera do not notice.
     /// </summary>
     [DefaultExecutionOrder(100)]                     // after movement and animation, before the trees and the plants draw (1000)
@@ -35,7 +36,12 @@ namespace Wilds
             public Vector3 low, ground, normal, floor, floorNormal;      // lowest point of the shoe; the ground under it
         }
 
-        Transform model;
+        /// <summary>Height of the water surface at a place, -infinity on dry land (GameAudio knows the sea, the lake and the rivers).</summary>
+        public static System.Func<Vector3, float> WaterLevel;
+        const float HipsUnder = 0.16f, MaxFloat = 0.7f;              // m
+
+        Transform model, hips;
+        float buoy, surface, nextWater;
         Foot left, right;
         float shift, clipShift, lastPlane, weight = 1f;
         bool ready;
@@ -53,7 +59,7 @@ namespace Wilds
         void Start()
         {
             if (animator == null || !animator.isHuman || leftSole == null || leftSole.Length == 0 || rightSole == null || rightSole.Length == 0) { enabled = false; return; }
-            model = animator.transform;
+            model = animator.transform; hips = Bone(HumanBodyBones.Hips);
             left = new Foot { thigh = Bone(HumanBodyBones.LeftUpperLeg), shin = Bone(HumanBodyBones.LeftLowerLeg), foot = Bone(HumanBodyBones.LeftFoot) };
             right = new Foot { thigh = Bone(HumanBodyBones.RightUpperLeg), shin = Bone(HumanBodyBones.RightLowerLeg), foot = Bone(HumanBodyBones.RightFoot) };
         }
@@ -69,6 +75,7 @@ namespace Wilds
             float dt = Time.deltaTime;
             bool off = animator.GetBool(AirborneId) || animator.GetBool(SwimId);
             SetHeight(0f);
+            Float(dt);
             float plane = transform.position.y;
             Probe(ref left, leftSole, plane);
             Probe(ref right, rightSole, plane);
@@ -94,16 +101,28 @@ namespace Wilds
             float clip = (flight - low) * weight, ground = want - clip;
             clipShift = ready ? Mathf.Lerp(clipShift, clip, 1f - Mathf.Exp(-6f * dt)) : clip;
             shift = ready ? Mathf.Lerp(shift, ground, 1f - Mathf.Exp(-14f * dt)) : ground;
-            float hips = clipShift + shift;
-            SetHeight(hips);
+            float up = clipShift + shift + buoy;
+            SetHeight(up);
             // a leg already stretched cannot reach lower: the hips come down for what is missing
-            float missing = upL <= upR ? Missing(left, upL * weight - hips) : Missing(right, upR * weight - hips);
-            if (missing > 0f) { hips -= missing; SetHeight(hips); }
+            float missing = upL <= upR ? Missing(left, upL * weight - up) : Missing(right, upR * weight - up);
+            if (missing > 0f && weight > 0f) { up -= missing; SetHeight(up); }
             ready = true;
 
             if (weight <= 0f) return;
-            Plant(left, upL * weight - hips);
-            Plant(right, upR * weight - hips);
+            Plant(left, upL * weight - up);
+            Plant(right, upR * weight - up);
+        }
+
+        /// <summary>With the clip at its own height: how far the model goes up or down to lie at the surface.</summary>
+        void Float(float dt)
+        {
+            float want = 0f;
+            if (WaterLevel != null && hips != null && animator.GetBool(SwimId))
+            {
+                if (Time.time >= nextWater) { nextWater = Time.time + 0.2f; surface = WaterLevel(transform.position); }
+                if (!float.IsNegativeInfinity(surface)) want = Mathf.Clamp(surface - HipsUnder - hips.position.y, -MaxFloat, MaxFloat);
+            }
+            if (want != 0f || buoy != 0f) buoy = Mathf.Abs(want - buoy) < 0.001f ? want : Mathf.Lerp(buoy, want, 1f - Mathf.Exp(-4f * dt));
         }
 
         void SetHeight(float offset)

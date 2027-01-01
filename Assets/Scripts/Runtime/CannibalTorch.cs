@@ -4,7 +4,7 @@ namespace Wilds
 {
     /// <summary>
     /// The pack leader's torch: raises the "Torch" layer of the Animator (one arm, by Avatar Mask) over whatever the body
-    /// is doing. Lower() puts the arm back under the base animation and puts the flame out (death, water).
+    /// is doing. Lower() puts the arm back under the base animation and puts the flame out (day, death, water); Raise() lights it again.
     /// The mask leaves the chest to the body's clip, and a hunched chest tips the arm: the torch itself stays nearly upright.
     /// </summary>
     [DefaultExecutionOrder(105)]                     // after the Animator and FootGrounding have placed the hand
@@ -23,6 +23,12 @@ namespace Wilds
         int layer = -1;
 
         void OnEnable() { raised = true; if (torch != null) torch.SetActive(true); }
+
+        public void Raise()
+        {
+            raised = true;
+            if (torch != null) torch.SetActive(true);
+        }
 
         public void Lower()
         {

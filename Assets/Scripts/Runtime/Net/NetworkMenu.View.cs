@@ -10,14 +10,14 @@ namespace Wilds
     /// the left, inside the safe area, and the number pad to the right thumb). A screen that is not shown is switched off.</summary>
     public partial class NetworkMenu
     {
-        enum Page { None, Main, Join, Lobby, Pause }
+        enum Page { None, Main, Join, Lobby, Pause, Character }
 
         const float Column = 640f;
         const float FadeSpeed = 6f;                                      // 1/s, between screens
 
         Page page;
         RectTransform safe;
-        readonly CanvasGroup[] pages = new CanvasGroup[5];
+        readonly CanvasGroup[] pages = new CanvasGroup[6];
         CanvasGroup shade;
         Image curtain;
         float curtainGoal;
@@ -47,6 +47,7 @@ namespace Wilds
             BuildJoin(NewPage(Page.Join));
             BuildLobby(NewPage(Page.Lobby));
             BuildPause(NewPage(Page.Pause));
+            BuildCharacter(NewPage(Page.Character));
 
             // in the game: one small button in the free top right corner, like the other pills of the HUD
             var r = S.Rect(safe, "Pausa", -40, -32, 124, 60, Vector2.one);
@@ -74,9 +75,9 @@ namespace Wilds
         void BuildMain(RectTransform c)
         {
             S.Heading(c, "THE WILDS", 300, Column, 124);
-            S.Button(c, "INICIAR", "Un jugador", 0, 84, Column, 112, 46, true, StartSolo);
-            S.Button(c, "CREAR SALA", "Mismo Wi-Fi", 0, -42, Column, 96, 40, false, CreateRoom);
-            S.Button(c, "UNIRSE", "Código de 6 números", 0, -154, Column, 96, 40, false, () => { typed = ""; RefreshDigits(); Show(Page.Join); });
+            S.Button(c, "INICIAR", "Un jugador", 0, 84, Column, 112, 46, true, () => PickCharacter(StartSolo));
+            S.Button(c, "CREAR SALA", "Mismo Wi-Fi", 0, -42, Column, 96, 40, false, () => PickCharacter(CreateRoom));
+            S.Button(c, "UNIRSE", "Código de 6 números", 0, -154, Column, 96, 40, false, () => PickCharacter(() => { typed = ""; RefreshDigits(); Show(Page.Join); }));
             S.Label(c, "TU NOMBRE", 0, -270, 190, 72, 27, S.Stone);
             nameField = S.Field(c, "Sobreviviente", 190, -270, Column - 190, 72, 20);
             nameField.text = PlayerPrefs.GetString(NameKey, "");
@@ -160,6 +161,7 @@ namespace Wilds
 
         void Say(string s, bool error)
         {
+            if (error && page == Page.Character) Show(Page.Main);        // the line for messages is there
             var t = page == Page.Join ? joinStatus : mainStatus;
             t.text = s; t.color = error ? S.Alarm : S.Stone;
         }

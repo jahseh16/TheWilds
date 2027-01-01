@@ -9,6 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1401052015022121717}
+  - component: {fileID: 3495459059221505383}
+  - component: {fileID: 7762950767492088128}
   m_Layer: 0
   m_Name: Ch02
   m_TagString: Untagged
@@ -32,6 +34,77 @@ Transform:
   - {fileID: 1327025338642888604}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3495459059221505383
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3114464027410464991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8e62e71e0bbc3799990004e832ae99b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.FootGrounding
+  animator: {fileID: 4938942834909490662}
+  body: {fileID: 6315826221125769599}
+  leftSole:
+  - bone: {fileID: 3853007893106478662}
+    point: {x: -0.04393207, y: 0.15818126, z: -0.02177734}
+  - bone: {fileID: 3853007893106478662}
+    point: {x: -0.009806389, y: 0.012066238, z: -0.13039854}
+  - bone: {fileID: 3853007893106478662}
+    point: {x: 0.05992619, y: 0.16573086, z: -0.03572368}
+  - bone: {fileID: 3853007893106478662}
+    point: {x: -0.051811535, y: 0.064713575, z: -0.098484755}
+  - bone: {fileID: 5506968611691962585}
+    point: {x: -0.03136525, y: 0.059513655, z: -0.004624322}
+  - bone: {fileID: 5506968611691962585}
+    point: {x: 0.0070355204, y: -0.018737933, z: -0.02174427}
+  - bone: {fileID: 5506968611691962585}
+    point: {x: 0.0610677, y: -0.0053299144, z: -0.02154142}
+  - bone: {fileID: 5506968611691962585}
+    point: {x: -0.04596262, y: 0.004417778, z: -0.014692622}
+  rightSole:
+  - bone: {fileID: 2130486939954951691}
+    point: {x: 0.04406156, y: 0.15748407, z: -0.022255845}
+  - bone: {fileID: 2130486939954951691}
+    point: {x: 0.009933776, y: 0.01141911, z: -0.13094369}
+  - bone: {fileID: 2130486939954951691}
+    point: {x: 0.051939562, y: 0.0640517, z: -0.099006444}
+  - bone: {fileID: 2130486939954951691}
+    point: {x: -0.05979698, y: 0.16504005, z: -0.036196634}
+  - bone: {fileID: 4438735320318346975}
+    point: {x: 0.031489704, y: 0.05873697, z: -0.0046329685}
+  - bone: {fileID: 4438735320318346975}
+    point: {x: -0.0069432873, y: -0.019510757, z: -0.021698026}
+  - bone: {fileID: 4438735320318346975}
+    point: {x: 0.046065066, y: 0.003630842, z: -0.014677022}
+  - bone: {fileID: 4438735320318346975}
+    point: {x: -0.060970925, y: -0.0060845064, z: -0.021483507}
+  modelHeight: -0.00094027753
+  maxShift: 0.35
+  runFlight: 0.8
+--- !u!114 &7762950767492088128
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3114464027410464991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28f2bfd97f131d90f9713fbe55cd1235, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Wilds.ContactShadow
+  feet: {fileID: 3495459059221505383}
+  material: {fileID: 2100000, guid: 032d922dcd9caa47a96a2e144e4864e2, type: 2}
+  bodyStrength: 0.8
+  footStrength: 0.95
+  bodyRadius: 0.7
+  footSize: {x: 0.42, y: 0.64}
+  lift: 0.02
+  maxDistance: 30
 --- !u!1001 &1576317038874136695
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -58,7 +131,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.15840253
+      value: -0.00094027753
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
       propertyPath: m_LocalPosition.z
@@ -154,7 +227,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
       propertyPath: m_Controller
-      value:
+      value: 
       objectReference: {fileID: 9100000, guid: 1666cdf661232a6f0afab1ee8deacc90, type: 2}
     - target: {fileID: 5866666021909216657, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
       propertyPath: m_ApplyRootMotion
@@ -168,5 +241,35 @@ PrefabInstance:
 --- !u!4 &1327025338642888604 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2130486939954951691 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 608321761475470972, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3853007893106478662 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6874584590210671055, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4438735320318346975 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2916570863362053800, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &4938942834909490662 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5506968611691962585 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2770666803903516498, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
+  m_PrefabInstance: {fileID: 1576317038874136695}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &6315826221125769599 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -4447760368756750072, guid: 4fd28f5e071ca9ceb943f2503565d9f6, type: 3}
   m_PrefabInstance: {fileID: 1576317038874136695}
   m_PrefabAsset: {fileID: 0}
