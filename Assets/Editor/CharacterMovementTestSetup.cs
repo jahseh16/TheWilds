@@ -161,9 +161,17 @@ namespace Wilds.EditorTools
                 foreach(var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>())
                     if(!any) { bounds=renderer.bounds;any=true; } else bounds.Encapsulate(renderer.bounds);
                 Require(any && bounds.size.y>.1f,"Missing body bounds "+Names[index]);
+                // the soles from the mesh itself: the renderer's bounds are padded and left the models 15 cm in the air
+                float sole=float.PositiveInfinity;
+                foreach(var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var baked=new Mesh(); renderer.BakeMesh(baked,true);
+                    foreach(var v in baked.vertices) sole=Mathf.Min(sole,renderer.transform.localToWorldMatrix.MultiplyPoint3x4(v).y);
+                    Object.DestroyImmediate(baked);
+                }
                 float scale=1.75f/bounds.size.y;
                 model.transform.localScale*=scale;
-                model.transform.localPosition-=Vector3.up*bounds.min.y*scale;
+                model.transform.localPosition-=Vector3.up*sole*scale;
                 var animator=model.GetComponent<Animator>();
                 Require(animator!=null && animator.avatar!=null && animator.avatar.isValid && animator.avatar.isHuman,"Invalid avatar "+Names[index]);
                 animator.runtimeAnimatorController=controller;animator.applyRootMotion=false;

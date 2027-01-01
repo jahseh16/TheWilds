@@ -63,9 +63,9 @@ CharacterController:
   m_Radius: 0.35
   m_SlopeLimit: 45
   m_StepOffset: 0.35
-  m_SkinWidth: 0.08
+  m_SkinWidth: 0.035
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.9, z: 0}
+  m_Center: {x: 0, y: 0.935, z: 0}
 --- !u!114 &4306662684941174774
 MonoBehaviour:
   m_ObjectHideFlags: 0
