@@ -1,0 +1,25 @@
+{
+  "fbx": "ReadyForUnity/Weapons/SkullStake/SkullStake.fbx",
+  "triangles": 3200,
+  "bones": 0,
+  "meshes": 1,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.48610275983810425,
+      -0.5972136855125427,
+      -0.00045209808740764856
+    ],
+    [
+      0.48777079582214355,
+      0.5964043140411377,
+      1.499910831451416
+    ]
+  ],
+  "max_influences": 0,
+  "weight_sum_error": 0,
+  "skin_test_motion_m": 0,
+  "sockets_world": {},
+  "result": "PASS"
+}

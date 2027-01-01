@@ -1,0 +1,25 @@
+{
+  "fbx": "ReadyForUnity/Weapons/ChiefStaff/ChiefStaff.fbx",
+  "triangles": 4200,
+  "bones": 0,
+  "meshes": 1,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.13572493195533752,
+      -0.16439548134803772,
+      -0.45064762234687805
+    ],
+    [
+      0.28713175654411316,
+      0.29658252000808716,
+      1.3507932424545288
+    ]
+  ],
+  "max_influences": 0,
+  "weight_sum_error": 0,
+  "skin_test_motion_m": 0,
+  "sockets_world": {},
+  "result": "PASS"
+}

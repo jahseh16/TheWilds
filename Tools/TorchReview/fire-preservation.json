@@ -1,0 +1,37 @@
+{
+  "main_sha256": "5b31463ab5ca0fa2e5b51f855b6063fa742822609218347ac7c11dc0160de5df",
+  "main_unchanged": true,
+  "components": [
+    {
+      "type": "198",
+      "fileID": "2514694984708231209",
+      "configuration_equivalent": true
+    },
+    {
+      "type": "199",
+      "fileID": "8517142940613357295",
+      "configuration_equivalent": true
+    },
+    {
+      "type": "108",
+      "fileID": "3714507469808228923",
+      "configuration_equivalent": true
+    },
+    {
+      "type": "114",
+      "fileID": "2725377298866032881",
+      "configuration_equivalent": true
+    },
+    {
+      "type": "198",
+      "fileID": "3432529288072187002",
+      "configuration_equivalent": true
+    },
+    {
+      "type": "199",
+      "fileID": "5686684671856589863",
+      "configuration_equivalent": true
+    }
+  ],
+  "note": "default silent=false serialized explicitly"
+}

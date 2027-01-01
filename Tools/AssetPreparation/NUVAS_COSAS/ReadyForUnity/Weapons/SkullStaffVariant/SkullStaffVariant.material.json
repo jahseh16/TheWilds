@@ -1,0 +1,23 @@
+{
+  "shader": "Universal Render Pipeline/Lit",
+  "surface": "Opaque",
+  "renderFace": "Front",
+  "metallic": 0,
+  "smoothness": 1,
+  "normalScale": 0.7,
+  "textures": {
+    "Albedo": "Textures/SkullStaffVariant_Albedo.png",
+    "MetallicSmoothness": "Textures/SkullStaffVariant_MetallicSmoothness.png"
+  },
+  "sRGB": {
+    "Albedo": true,
+    "Normal": false,
+    "MetallicSmoothness": false
+  },
+  "android": {
+    "maxTextureSize": 1024,
+    "format": "ETC2",
+    "mipmaps": true
+  },
+  "maxMaterialTextureSlots": 2
+}

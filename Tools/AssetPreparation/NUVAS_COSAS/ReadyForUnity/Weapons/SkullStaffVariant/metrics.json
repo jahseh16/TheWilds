@@ -1,0 +1,34 @@
+{
+  "name": "SkullStaffVariant",
+  "source": "skull_staff.fbxz(1).zip",
+  "source_sha256": "c56c648849f8fe16301230bea718c1cf0a1cf34ae5f36c351f91a2d563e94367",
+  "input_triangles": 49938,
+  "triangles": 3200,
+  "vertices": 1578,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/SkullStaffVariant/SkullStaffVariant.fbx",
+  "fbx_bytes": 138284,
+  "texture_bytes": 1542608,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "SkullStaffVariant_Albedo.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "SkullStaffVariant_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 1.60 m."
+}

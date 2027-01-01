@@ -1,0 +1,27 @@
+{
+  "name": "StoneAxe",
+  "source": "acha-madera-piedra.glb",
+  "source_sha256": "f4a932a8818ad6b85a6bfb8b62b30eb0f980f643da869dfcc5cf6af1d220e206",
+  "input_triangles": 3206,
+  "triangles": 3206,
+  "vertices": 2394,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/StoneAxe/StoneAxe.fbx",
+  "fbx_bytes": 139836,
+  "texture_bytes": 1429392,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "StoneAxe_Albedo.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 0.80 m."
+}

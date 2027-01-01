@@ -291,6 +291,9 @@ namespace Wilds.EditorTools
         // ------------------------------------------------------------------ torch
         static GameObject Torch()
         {
+            // Keep the approved imported visual and its existing campfire effects on rebuild.
+            var upgraded = AssetDatabase.LoadAssetAtPath<GameObject>(TorchPath);
+            if (upgraded != null && (upgraded.transform.Find("LeaderTorchVisual") != null || upgraded.transform.Find("GiantTorchVisual") != null)) return upgraded;
             var root = new GameObject("Torch");
             try
             {

@@ -1,0 +1,48 @@
+{
+  "name": "GiantTorch",
+  "source": "pixellabs-wooden-torch-5446.glb",
+  "source_sha256": "96a3d48415f34ce32dc4a0dee95c57196c3eb44f5f9a009a1919ce125c6b13fb",
+  "input_triangles": 50000,
+  "triangles": 4200,
+  "vertices": 2100,
+  "meshes": 3,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/GiantTorch/GiantTorch.fbx",
+  "fbx_bytes": 190828,
+  "texture_bytes": 3884004,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "GiantTorch_Albedo.png"
+    },
+    "Normal": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "GiantTorch_Normal.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "GiantTorch_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [
+    "FireSocket_01",
+    "LightSocket_01",
+    "FireSocket_02",
+    "LightSocket_02",
+    "FireSocket_03",
+    "LightSocket_03"
+  ],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 1.30 m."
+}

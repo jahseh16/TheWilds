@@ -19,6 +19,7 @@ namespace Wilds
         const float LightAhead = 0.4f;                   // m: a light inside the wrap burns it out and leaves the face dark
 
         Light lamp;
+        Transform lightAnchor;
         bool raised = true;
         int layer = -1;
 
@@ -55,7 +56,9 @@ namespace Wilds
             t.localRotation = grip;
             t.rotation = Quaternion.Slerp(t.rotation, transform.rotation * Quaternion.Euler(lean, 0f, 0f), upright);
             if (lamp == null) lamp = torch.GetComponentInChildren<Light>();
-            if (lamp != null) lamp.transform.position = t.TransformPoint(0f, 0.62f, 0f) + transform.forward * LightAhead;
+            if (lightAnchor == null) lightAnchor = t.Find("LightAnchor");
+            if (lamp != null) lamp.transform.position =
+                (lightAnchor != null ? lightAnchor.position : t.TransformPoint(0f, 0.62f, 0f)) + transform.forward * LightAhead;
         }
 
 #if UNITY_EDITOR

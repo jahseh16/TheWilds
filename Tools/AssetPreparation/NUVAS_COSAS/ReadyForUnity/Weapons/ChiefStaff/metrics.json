@@ -1,0 +1,34 @@
+{
+  "name": "ChiefStaff",
+  "source": "skull_staff.fbxz.zip",
+  "source_sha256": "a8a6ce50e83deb58c85ce67f30928a49aa8064f47e0c0e7a3b7ba58d395b9ad5",
+  "input_triangles": 50000,
+  "triangles": 4200,
+  "vertices": 2090,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/ChiefStaff/ChiefStaff.fbx",
+  "fbx_bytes": 174748,
+  "texture_bytes": 1287028,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "ChiefStaff_Albedo.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "ChiefStaff_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 1.80 m."
+}

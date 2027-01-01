@@ -1,0 +1,21 @@
+{
+  "status": "socket preparation only; no active Unity effect",
+  "shared": true,
+  "poolInstances": true,
+  "particles": {
+    "maxParticlesPerTorch": 12,
+    "simulationSpace": "Local",
+    "billboard": true,
+    "softParticles": false,
+    "collision": false,
+    "castShadows": false
+  },
+  "light": {
+    "maxActiveNearby": 1,
+    "rangeMetres": 4,
+    "shadows": "None",
+    "disableWhenFar": true
+  },
+  "requiresDepthTexture": false,
+  "requiresOpaqueTexture": false
+}

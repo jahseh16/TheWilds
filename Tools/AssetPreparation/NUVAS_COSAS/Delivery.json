@@ -1,0 +1,560 @@
+{
+  "blender": "5.3.1 background, 2 threads",
+  "unity_opened": false,
+  "assets_imported": false,
+  "models": [
+    {
+      "name": "ChiefStaff",
+      "source": "skull_staff.fbxz.zip",
+      "source_sha256": "a8a6ce50e83deb58c85ce67f30928a49aa8064f47e0c0e7a3b7ba58d395b9ad5",
+      "input_triangles": 50000,
+      "triangles": 4200,
+      "vertices": 2090,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/ChiefStaff/ChiefStaff.fbx",
+      "fbx_bytes": 174748,
+      "texture_bytes": 1287028,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "ChiefStaff_Albedo.png",
+          "bytes": 933922
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "ChiefStaff_MetallicSmoothness.png",
+          "bytes": 353106
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 1.80 m.",
+      "package_bytes": 1461776,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/ChiefStaff/ChiefStaff.fbx",
+        "triangles": 4200,
+        "bones": 0,
+        "meshes": 1,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.13572493195533752,
+            -0.16439548134803772,
+            -0.45064762234687805
+          ],
+          [
+            0.28713175654411316,
+            0.29658252000808716,
+            1.3507932424545288
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "CraftTorch",
+      "source": "pixellabs-torch-3796.glb",
+      "source_sha256": "c8a1cdfa037da2a51837ee9f10af0e3db9d377f5ce44ffe013c3e274edfff3a4",
+      "input_triangles": 50000,
+      "triangles": 3200,
+      "vertices": 1600,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/CraftTorch/CraftTorch.fbx",
+      "fbx_bytes": 145820,
+      "texture_bytes": 3494124,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "CraftTorch_Albedo.png",
+          "bytes": 1683924
+        },
+        "Normal": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "CraftTorch_Normal.png",
+          "bytes": 1268235
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "CraftTorch_MetallicSmoothness.png",
+          "bytes": 541965
+        }
+      },
+      "sockets": [
+        "FireSocket",
+        "LightSocket"
+      ],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 0.85 m.",
+      "package_bytes": 3639944,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/CraftTorch/CraftTorch.fbx",
+        "triangles": 3200,
+        "bones": 0,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.11032649129629135,
+            -0.06906900554895401,
+            -0.21307648718357086
+          ],
+          [
+            0.08391314744949341,
+            0.1041155755519867,
+            0.6383245587348938
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {
+          "FireSocket": [
+            0.003433000296354294,
+            0.013113068416714668,
+            0.6633245348930359
+          ],
+          "LightSocket": [
+            0.003433000296354294,
+            0.013113068416714668,
+            0.6633245348930359
+          ]
+        },
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "GiantTorch",
+      "source": "pixellabs-wooden-torch-5446.glb",
+      "source_sha256": "96a3d48415f34ce32dc4a0dee95c57196c3eb44f5f9a009a1919ce125c6b13fb",
+      "input_triangles": 50000,
+      "triangles": 4200,
+      "vertices": 2100,
+      "meshes": 3,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/GiantTorch/GiantTorch.fbx",
+      "fbx_bytes": 190828,
+      "texture_bytes": 3884004,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "GiantTorch_Albedo.png",
+          "bytes": 1827759
+        },
+        "Normal": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "GiantTorch_Normal.png",
+          "bytes": 1622184
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "GiantTorch_MetallicSmoothness.png",
+          "bytes": 434061
+        }
+      },
+      "sockets": [
+        "FireSocket_01",
+        "LightSocket_01",
+        "FireSocket_02",
+        "LightSocket_02",
+        "FireSocket_03",
+        "LightSocket_03"
+      ],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 1.30 m.",
+      "package_bytes": 4074832,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/GiantTorch/GiantTorch.fbx",
+        "triangles": 4200,
+        "bones": 0,
+        "meshes": 3,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.47456055879592896,
+            -0.11184050142765045,
+            -0.3256295323371887
+          ],
+          [
+            0.4579169750213623,
+            0.12784148752689362,
+            0.974480926990509
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {
+          "FireSocket_01": [
+            -0.3418980836868286,
+            0.01128004677593708,
+            0.9767929315567017
+          ],
+          "LightSocket_01": [
+            -0.3418980836868286,
+            0.01128004677593708,
+            0.9767929315567017
+          ],
+          "FireSocket_02": [
+            0.021687982603907585,
+            0.00834210030734539,
+            0.9934232234954834
+          ],
+          "LightSocket_02": [
+            0.021687982603907585,
+            0.00834210030734539,
+            0.9934232234954834
+          ],
+          "FireSocket_03": [
+            0.34402015805244446,
+            0.0044169798493385315,
+            0.9994809031486511
+          ],
+          "LightSocket_03": [
+            0.34402015805244446,
+            0.0044169798493385315,
+            0.9994809031486511
+          ]
+        },
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "SimpleSpear",
+      "source": "lanza-de-palos.glb",
+      "source_sha256": "90a1545cbf75b93d9bebca31b970866b449adfaf7411216a05ab60c9366f1402",
+      "input_triangles": 1760,
+      "triangles": 1760,
+      "vertices": 1441,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/SimpleSpear/SimpleSpear.fbx",
+      "fbx_bytes": 88972,
+      "texture_bytes": 1116289,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "SimpleSpear_Albedo.png",
+          "bytes": 1116289
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 1.80 m.",
+      "package_bytes": 1205261,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/SimpleSpear/SimpleSpear.fbx",
+        "triangles": 1760,
+        "bones": 0,
+        "meshes": 1,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.08917559683322906,
+            -0.10083805024623871,
+            -0.5399999618530273
+          ],
+          [
+            0.09829798340797424,
+            0.09483211487531662,
+            1.2599999904632568
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "SkullStaffVariant",
+      "source": "skull_staff.fbxz(1).zip",
+      "source_sha256": "c56c648849f8fe16301230bea718c1cf0a1cf34ae5f36c351f91a2d563e94367",
+      "input_triangles": 49938,
+      "triangles": 3200,
+      "vertices": 1578,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/SkullStaffVariant/SkullStaffVariant.fbx",
+      "fbx_bytes": 138284,
+      "texture_bytes": 1542608,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "SkullStaffVariant_Albedo.png",
+          "bytes": 1111896
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "SkullStaffVariant_MetallicSmoothness.png",
+          "bytes": 430712
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 1.60 m.",
+      "package_bytes": 1680892,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/SkullStaffVariant/SkullStaffVariant.fbx",
+        "triangles": 3200,
+        "bones": 0,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.1905250996351242,
+            -0.16322755813598633,
+            -0.3998280465602875
+          ],
+          [
+            0.20332404971122742,
+            0.18391229212284088,
+            1.1947554349899292
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "SkullStake",
+      "source": "skull_on_stick.glb",
+      "source_sha256": "d77d829be701352c18f5dd0333021e6cad18f59ab02a78d3657336d12bfdd017",
+      "input_triangles": 50000,
+      "triangles": 3200,
+      "vertices": 1602,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/SkullStake/SkullStake.fbx",
+      "fbx_bytes": 136860,
+      "texture_bytes": 1388654,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "SkullStake_Albedo.png",
+          "bytes": 1045072
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "SkullStake_MetallicSmoothness.png",
+          "bytes": 343582
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 1.50 m.",
+      "package_bytes": 1525514,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/SkullStake/SkullStake.fbx",
+        "triangles": 3200,
+        "bones": 0,
+        "meshes": 1,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.48610275983810425,
+            -0.5972136855125427,
+            -0.00045209808740764856
+          ],
+          [
+            0.48777079582214355,
+            0.5964043140411377,
+            1.499910831451416
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "StoneAxe",
+      "source": "acha-madera-piedra.glb",
+      "source_sha256": "f4a932a8818ad6b85a6bfb8b62b30eb0f980f643da869dfcc5cf6af1d220e206",
+      "input_triangles": 3206,
+      "triangles": 3206,
+      "vertices": 2394,
+      "meshes": 1,
+      "bones": 0,
+      "weighted_bones": 0,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Weapons/StoneAxe/StoneAxe.fbx",
+      "fbx_bytes": 139836,
+      "texture_bytes": 1429392,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "StoneAxe_Albedo.png",
+          "bytes": 1429392
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Grip at origin. Nominal length 0.80 m.",
+      "package_bytes": 1569228,
+      "verification": {
+        "fbx": "ReadyForUnity/Weapons/StoneAxe/StoneAxe.fbx",
+        "triangles": 3206,
+        "bones": 0,
+        "meshes": 1,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.15101641416549683,
+            -0.09101110696792603,
+            -0.18400001525878906
+          ],
+          [
+            0.08151202648878098,
+            0.08752281963825226,
+            0.6160000562667847
+          ]
+        ],
+        "max_influences": 0,
+        "weight_sum_error": 0,
+        "skin_test_motion_m": 0,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    },
+    {
+      "name": "FallowDeer",
+      "source": "animated.glb",
+      "source_sha256": "067f92b6b598388f224bab89926938c0a22406896901ed74a96f7fed1d01891d",
+      "input_triangles": 97935,
+      "triangles": 9999,
+      "vertices": 5003,
+      "meshes": 1,
+      "bones": 25,
+      "weighted_bones": 24,
+      "material_count": 1,
+      "fbx": "ReadyForUnity/Wildlife/FallowDeer/FallowDeer.fbx",
+      "fbx_bytes": 513244,
+      "texture_bytes": 3088685,
+      "textures": {
+        "Albedo": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "FallowDeer_Albedo.png",
+          "bytes": 1333510
+        },
+        "Normal": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "FallowDeer_Normal.png",
+          "bytes": 1065219
+        },
+        "MetallicSmoothness": {
+          "resolution": [
+            1024,
+            1024
+          ],
+          "file": "FallowDeer_MetallicSmoothness.png",
+          "bytes": 689956
+        }
+      },
+      "sockets": [],
+      "animations": [],
+      "notes": "Rig weighted in source running pose. Original deformation not retained. Ready to animate.",
+      "package_bytes": 3601929,
+      "verification": {
+        "fbx": "ReadyForUnity/Wildlife/FallowDeer/FallowDeer.fbx",
+        "triangles": 9999,
+        "bones": 25,
+        "materials": 1,
+        "textures_1K": true,
+        "bounds_m": [
+          [
+            -0.1989039033651352,
+            -0.9523465037345886,
+            7.095048204064369e-05
+          ],
+          [
+            0.21116046607494354,
+            0.9470059275627136,
+            1.461319923400879
+          ]
+        ],
+        "max_influences": 3,
+        "weight_sum_error": 4.470348358154297e-08,
+        "skin_test_motion_m": 0.08719722926616669,
+        "sockets_world": {},
+        "result": "PASS"
+      }
+    }
+  ]
+}

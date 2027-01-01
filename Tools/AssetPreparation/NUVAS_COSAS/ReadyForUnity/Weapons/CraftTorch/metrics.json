@@ -1,0 +1,44 @@
+{
+  "name": "CraftTorch",
+  "source": "pixellabs-torch-3796.glb",
+  "source_sha256": "c8a1cdfa037da2a51837ee9f10af0e3db9d377f5ce44ffe013c3e274edfff3a4",
+  "input_triangles": 50000,
+  "triangles": 3200,
+  "vertices": 1600,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/CraftTorch/CraftTorch.fbx",
+  "fbx_bytes": 145820,
+  "texture_bytes": 3494124,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "CraftTorch_Albedo.png"
+    },
+    "Normal": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "CraftTorch_Normal.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "CraftTorch_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [
+    "FireSocket",
+    "LightSocket"
+  ],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 0.85 m."
+}

@@ -1,0 +1,25 @@
+{
+  "fbx": "ReadyForUnity/Weapons/SimpleSpear/SimpleSpear.fbx",
+  "triangles": 1760,
+  "bones": 0,
+  "meshes": 1,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.08917559683322906,
+      -0.10083805024623871,
+      -0.5399999618530273
+    ],
+    [
+      0.09829798340797424,
+      0.09483211487531662,
+      1.2599999904632568
+    ]
+  ],
+  "max_influences": 0,
+  "weight_sum_error": 0,
+  "skin_test_motion_m": 0,
+  "sockets_world": {},
+  "result": "PASS"
+}

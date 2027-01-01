@@ -1,0 +1,35 @@
+{
+  "fbx": "ReadyForUnity/Weapons/CraftTorch/CraftTorch.fbx",
+  "triangles": 3200,
+  "bones": 0,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.11032649129629135,
+      -0.06906900554895401,
+      -0.21307648718357086
+    ],
+    [
+      0.08391314744949341,
+      0.1041155755519867,
+      0.6383245587348938
+    ]
+  ],
+  "max_influences": 0,
+  "weight_sum_error": 0,
+  "skin_test_motion_m": 0,
+  "sockets_world": {
+    "FireSocket": [
+      0.003433000296354294,
+      0.013113068416714668,
+      0.6633245348930359
+    ],
+    "LightSocket": [
+      0.003433000296354294,
+      0.013113068416714668,
+      0.6633245348930359
+    ]
+  },
+  "result": "PASS"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "SimpleSpear",
+  "source": "lanza-de-palos.glb",
+  "source_sha256": "90a1545cbf75b93d9bebca31b970866b449adfaf7411216a05ab60c9366f1402",
+  "input_triangles": 1760,
+  "triangles": 1760,
+  "vertices": 1441,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/SimpleSpear/SimpleSpear.fbx",
+  "fbx_bytes": 88972,
+  "texture_bytes": 1116289,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "SimpleSpear_Albedo.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 1.80 m."
+}

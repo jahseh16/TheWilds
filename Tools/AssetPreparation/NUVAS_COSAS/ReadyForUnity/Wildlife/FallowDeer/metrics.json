@@ -1,0 +1,41 @@
+{
+  "name": "FallowDeer",
+  "source": "animated.glb",
+  "source_sha256": "067f92b6b598388f224bab89926938c0a22406896901ed74a96f7fed1d01891d",
+  "input_triangles": 97935,
+  "triangles": 9999,
+  "vertices": 5003,
+  "meshes": 1,
+  "bones": 25,
+  "weighted_bones": 24,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Wildlife/FallowDeer/FallowDeer.fbx",
+  "fbx_bytes": 513244,
+  "texture_bytes": 3088685,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "FallowDeer_Albedo.png"
+    },
+    "Normal": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "FallowDeer_Normal.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "FallowDeer_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Rig weighted in source running pose. Original deformation not retained. Ready to animate."
+}

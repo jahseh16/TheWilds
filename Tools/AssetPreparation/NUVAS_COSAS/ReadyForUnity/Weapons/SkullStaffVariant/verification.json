@@ -1,0 +1,24 @@
+{
+  "fbx": "ReadyForUnity/Weapons/SkullStaffVariant/SkullStaffVariant.fbx",
+  "triangles": 3200,
+  "bones": 0,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.1905250996351242,
+      -0.16322755813598633,
+      -0.3998280465602875
+    ],
+    [
+      0.20332404971122742,
+      0.18391229212284088,
+      1.1947554349899292
+    ]
+  ],
+  "max_influences": 0,
+  "weight_sum_error": 0,
+  "skin_test_motion_m": 0,
+  "sockets_world": {},
+  "result": "PASS"
+}

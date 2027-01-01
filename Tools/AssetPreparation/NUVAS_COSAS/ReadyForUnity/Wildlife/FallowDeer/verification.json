@@ -1,0 +1,24 @@
+{
+  "fbx": "ReadyForUnity/Wildlife/FallowDeer/FallowDeer.fbx",
+  "triangles": 9999,
+  "bones": 25,
+  "materials": 1,
+  "textures_1K": true,
+  "bounds_m": [
+    [
+      -0.1989039033651352,
+      -0.9523465037345886,
+      7.095048204064369e-05
+    ],
+    [
+      0.21116046607494354,
+      0.9470059275627136,
+      1.461319923400879
+    ]
+  ],
+  "max_influences": 3,
+  "weight_sum_error": 4.470348358154297e-08,
+  "skin_test_motion_m": 0.08719722926616669,
+  "sockets_world": {},
+  "result": "PASS"
+}

@@ -1,0 +1,34 @@
+{
+  "name": "SkullStake",
+  "source": "skull_on_stick.glb",
+  "source_sha256": "d77d829be701352c18f5dd0333021e6cad18f59ab02a78d3657336d12bfdd017",
+  "input_triangles": 50000,
+  "triangles": 3200,
+  "vertices": 1602,
+  "meshes": 1,
+  "bones": 0,
+  "weighted_bones": 0,
+  "material_count": 1,
+  "fbx": "ReadyForUnity/Weapons/SkullStake/SkullStake.fbx",
+  "fbx_bytes": 136860,
+  "texture_bytes": 1388654,
+  "textures": {
+    "Albedo": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "SkullStake_Albedo.png"
+    },
+    "MetallicSmoothness": {
+      "resolution": [
+        1024,
+        1024
+      ],
+      "file": "SkullStake_MetallicSmoothness.png"
+    }
+  },
+  "sockets": [],
+  "animations": [],
+  "notes": "Grip at origin. Nominal length 1.50 m."
+}

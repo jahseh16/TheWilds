@@ -1,0 +1,17 @@
+{
+  "leader_model": "CraftTorch",
+  "leader_nominal_metres": 0.9,
+  "human_models": [
+    "GiantTorch_01",
+    "GiantTorch_02",
+    "GiantTorch_03"
+  ],
+  "human_nominal_metres": 0.85,
+  "body_tests": {
+    "Solo/host day-night": "PASS",
+    "Remote body day-night": "PASS"
+  },
+  "actual_two_device_session_tested": false,
+  "gameplay_test_groups_passed": 18,
+  "main_unchanged": true
+}
