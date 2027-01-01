@@ -26,7 +26,7 @@ namespace Wilds.EditorTools
         const string Tmp = "Assets/_TmpAnimationLibrary";
         public const string ControllerPath = Anims + "CannibalAI.controller", MalePath = Anims + "CannibalAI_Male.overrideController";
         const string TorchPath = Prefabs + "Torch.prefab", MaskPath = Anims + "TorchArm.mask", SpeedsPath = Anims + "speeds.txt";
-        static readonly string[] AudioFolders = { "Assets/Audio/Canibales", "Assets/Audio/Jugador", "Assets/Audio/General", "Assets/Audio/Tension" };
+        static readonly string[] AudioFolders = { "Assets/Audio/Canibales", "Assets/Audio/Jugador", "Assets/Audio/General", "Assets/Audio/Tension", "Assets/Audio/Cortes" };
 
         static readonly (string zip, string[] clips)[] Libraries =
         {
@@ -56,7 +56,7 @@ namespace Wilds.EditorTools
         }
 
         // ------------------------------------------------------------------ sounds
-        static int Audio()
+        internal static int Audio()
         {
             var guids = AssetDatabase.FindAssets("t:AudioClip", AudioFolders);
             foreach (var guid in guids)

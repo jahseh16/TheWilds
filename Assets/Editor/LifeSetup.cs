@@ -278,6 +278,46 @@ namespace Wilds.EditorTools
         }
         static AudioClip[] Clips(string pattern, int n) => Enumerable.Range(1, n).Select(i => Clip(pattern + "_" + i.ToString("00"))).ToArray();
 
+        static AudioClip New(string file)
+        {
+            var c = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/" + file + ".ogg");
+            if (c == null) throw new Exception("Falta el sonido " + file);
+            return c;
+        }
+
+        /// <summary>The recordings of 2027-01-01: steps, water, blows, voices, night. The steps are cut by Tools/audio_cortes.py.</summary>
+        static void Voices(GameAudio ga)
+        {
+            AudioClip[] Cuts(string name, int n) => Enumerable.Range(1, n).Select(i => New("Cortes/" + name + "_" + i.ToString("00"))).ToArray();
+            ga.dirt = ga.rock = Cuts("paso", 5); ga.run = Cuts("correr", 4); ga.puddle = Cuts("charco", 2);      // rock: provisional, played higher
+            ga.splash = New("General/chapuzon_02"); ga.stoneHit = New("General/golpe_seco_01"); ga.drink = New("Jugador/Comun/beber_agua_01");
+            VoiceSet Set(string who, string tired) => new VoiceSet
+            {
+                chop = New("Cortes/" + who.ToLowerInvariant() + "_esfuerzo_01"), tired = New($"Jugador/{who}/{tired}_01"), fear = New($"Jugador/{who}/{who.ToLowerInvariant()}_miedo_01"),
+                fall = New($"Jugador/{who}/{who.ToLowerInvariant()}_caida_01"), hurt = New($"Jugador/{who}/{who.ToLowerInvariant()}_dano_01"),
+            };
+            ga.man = Set("Hombre", "hombre_cansado"); ga.womanVoice = Set("Mujer", "mujer_cansada");
+            ga.screams = new[] { New("Canibales/canibal_grito_lejano_01"), New("Canibales/canibal_grito_lejano_02") };
+            ga.farCry = New("Jugador/Mujer/mujer_llanto_cueva_01"); ga.suspense = New("Tension/suspenso_miedo_01"); ga.scare = New("Tension/suspenso_susto_01");
+            ga.cannibalHurtMan = New("Canibales/canibal_h_dano_01"); ga.cannibalHurtWoman = New("Canibales/canibal_m_dano_01");
+            ga.cannibalDeathMan = New("Canibales/canibal_h_muerte_01"); ga.cannibalDeathWoman = New("Canibales/canibal_m_muerte_01");
+            ga.cannibalSteps = New("Canibales/canibal_pasos_01");
+        }
+
+        /// <summary>Connects only those recordings to the "Audio" object and leaves everything else as it is.</summary>
+        [MenuItem("Wilds/Solo voces y pasos")]
+        public static string ApplyVoices()
+        {
+            if (Application.isPlaying) return "Sal de Play primero.";
+            AssetDatabase.Refresh();
+            int n = CannibalSetup.Audio();
+            var ga = Object.FindFirstObjectByType<GameAudio>();
+            Voices(ga);
+            ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5).Append(New("General/machete_madera_01")).ToArray();
+            EditorUtility.SetDirty(ga); EditorSceneManager.MarkSceneDirty(ga.gameObject.scene);
+            return n + " clips importados y conectados";
+        }
+
         static void Audio(WildlifeSites sites, StringBuilder log)
         {
             var ga = Object.FindFirstObjectByType<GameAudio>();
@@ -287,12 +327,12 @@ namespace Wilds.EditorTools
             ga.fire = Clip("AMBIENTE/fogata_loop"); ga.wading = Clip("PASOS/agua_pasos_loop");
             ga.birds = Clips("AMBIENTE/pajaro", 13); ga.crickets = Clips("AMBIENTE/grillo", 9); ga.owl = Clip("AMBIENTE/buho");
             ga.distant = new[] { "LEJANOS/lejano_criatura", "LEJANOS/lejano_lamento", "LEJANOS/lejano_rama", "LEJANOS/lejano_colimbo", "ANIMALES/zorro_grito" }.Select(Clip).ToArray();
-            ga.grass = Clips("PASOS/pasto", 4); ga.dirt = ga.rock = new AudioClip[0];      // old steps removed, new ones not connected yet
+            ga.grass = Clips("PASOS/pasto", 4); Voices(ga);
             ga.brushGrass = Clips("VEGETACION/roce_pasto", 5); ga.brushShrub = Clips("VEGETACION/roce_arbusto", 4);
-            ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5); ga.crackYoung = Clips("TALA_Y_MADERA/crujido_joven", 2); ga.fallYoung = Clips("TALA_Y_MADERA/caida_joven", 2);
+            ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5).Append(New("General/machete_madera_01")).ToArray(); ga.crackYoung = Clips("TALA_Y_MADERA/crujido_joven", 2); ga.fallYoung = Clips("TALA_Y_MADERA/caida_joven", 2);
             ga.axeThick = Clips("TALA_Y_MADERA/hacha_grueso", 5); ga.crackThick = Clips("TALA_Y_MADERA/crujido_grueso", 2); ga.fallThick = Clips("TALA_Y_MADERA/caida_gruesa", 2);
             ga.logThud = Clip("TALA_Y_MADERA/tronco_golpe_suelo");
-            ga.pickWood = Clips("JUGADOR/recoger_madera", 3); ga.pickLeaves = Clips("JUGADOR/recoger_hojas", 2); ga.splash = null; ga.hurt = Clips("JUGADOR/jugador_dano", 2);
+            ga.pickWood = Clips("JUGADOR/recoger_madera", 3); ga.pickLeaves = Clips("JUGADOR/recoger_hojas", 2);
             ga.foxScream = Clip("ANIMALES/zorro_grito"); ga.rabbitRustle = Clip("ANIMALES/conejo_hierba");
             ga.timeOfDay = Object.FindFirstObjectByType<TimeOfDay>(); ga.trees = Object.FindFirstObjectByType<TreeField>();
             ga.wildlife = Object.FindFirstObjectByType<WildlifeField>(); ga.build = Object.FindFirstObjectByType<BuildSystem>();

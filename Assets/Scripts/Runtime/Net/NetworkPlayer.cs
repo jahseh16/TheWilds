@@ -30,6 +30,8 @@ namespace Wilds
         /// <summary>The local survivor (null until it spawns).</summary>
         public static NetworkPlayer Local { get; private set; }
         public static event System.Action<NetworkPlayer> LocalSpawned;
+        /// <summary>Another player's survivor made a sound with its voice (GameAudio plays it).</summary>
+        public static event System.Action<NetworkPlayer, VoiceCue> VoiceHeard;
         /// <summary>Every survivor spawned on this device (local and remote), at most 4.</summary>
         public static readonly List<NetworkPlayer> All = new List<NetworkPlayer>(4);
         /// <summary>The name typed in the room menu; the owner publishes it on spawn.</summary>
@@ -56,7 +58,7 @@ namespace Wilds
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { All.Clear(); Local = null; LocalSpawned = null; }
+        static void ResetStatics() { All.Clear(); Local = null; LocalSpawned = null; VoiceHeard = null; }
 
         // ---------- this device's survivor ----------
 
@@ -133,6 +135,12 @@ namespace Wilds
             else transform.position = p;
             if (cc != null) cc.enabled = true;
         }
+
+        /// <summary>Owner only: the other devices hear this survivor's voice. A lost packet is only a sound less.</summary>
+        public void ShareVoice(VoiceCue cue) { if (IsSpawned && IsOwner) VoiceRpc(cue); }
+
+        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
+        void VoiceRpc(VoiceCue cue) => VoiceHeard?.Invoke(this, cue);
 
         // ---------- another player's survivor ----------
 

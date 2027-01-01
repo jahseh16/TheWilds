@@ -11,9 +11,12 @@ namespace Wilds
     ///    moved to their nearest point, and a low wind that comes and goes. A silent bed is paused: it costs no decoding;
     ///  - birds by day and crickets at night are no loop: a short burst from one or two fixed points of the forest, then
     ///    5 to 25 s of real silence, then another place. Now and then a gust in the branches, the owl, something far away;
+    ///    At night the first distant thing is always a scream; the survivor gets scared or the tension rises after each one;
     ///  - footsteps by the ground under the feet (terrain layers, water), of the survivor and of the other players, and the
     ///    brush of tall grass, ferns and young trees, only while the survivor pushes through them;
-    ///  - axe, cracking and falling tree (a young one or a thick one), picking up, building, hurt, splash and animal calls.
+    ///  - axe, cracking and falling tree (a young one or a thick one), picking up, building, splash and animal calls;
+    ///  - voices (SurvivorVoice): effort, out of breath, fear, falling, hurt, drinking. Decided here, on this device, with or
+    ///    without a network session; in a room NetworkPlayer.ShareVoice repeats them on the other devices.
     /// One small pool of 3D sources, no allocation per frame. Two gains (Ambience, Effects) for a future settings menu.
     /// </summary>
     public class GameAudio : MonoBehaviour
@@ -24,16 +27,24 @@ namespace Wilds
         public AudioClip wind; public AudioClip sea, river, falls, fire, wading;
         [Header("Ambience, one at a time")]
         public AudioClip[] birds; public AudioClip[] crickets; public AudioClip owl; public AudioClip[] distant;
+        [Tooltip("Only at night: cannibals far away, and now and then a woman crying.")] public AudioClip[] screams; public AudioClip farCry;
+        [Tooltip("Heard in the head, not in a place. scare waits for the cannibals (Scare).")] public AudioClip suspense; public AudioClip scare;
         [Tooltip("Gusts in the branches, and a branch that creaks after some of them.")] public AudioClip[] gusts; public AudioClip[] branches;
         [Tooltip("Silence between two bursts of birds or crickets (s), counted from the end of the last one.")] public Vector2 silence = new Vector2(5f, 25f);
         [Header("Steps")]
-        public AudioClip[] grass; public AudioClip[] dirt, rock;
+        public AudioClip[] grass; public AudioClip[] dirt, rock, run, puddle;
+        [Tooltip("The rock steps are the forest ones played higher until there is a real recording: then 1.")] public float rockPitch = 1.27f;
         [Tooltip("Brush against tall grass; against ferns, bushes and young trees.")] public AudioClip[] brushGrass; public AudioClip[] brushShrub;
         [Tooltip("Metres of grass blades (summed height within 0.7 m) from which it brushes the legs.")] public float tallGrass = 1.2f;
         [Header("Survivor")]
         public AudioClip[] axeYoung; public AudioClip[] axeThick, crackYoung, crackThick, fallYoung, fallThick;
         [Tooltip("Trunk radius (m) of the thinnest tree, where the thick sounds begin, and of the thickest tree.")] public Vector3 trunk = new Vector3(0.10f, 0.34f, 0.69f);
-        public AudioClip[] pickWood; public AudioClip[] pickLeaves; public AudioClip logThud, splash; public AudioClip[] hurt;
+        public AudioClip[] pickWood; public AudioClip[] pickLeaves; public AudioClip logThud, splash, stoneHit;
+        [Header("Voices")]
+        public VoiceSet man = new VoiceSet(); public VoiceSet womanVoice = new VoiceSet(); public AudioClip drink;
+        [Tooltip("Seconds of running until it pants.")] public float runUntilTired = 12f;
+        [Header("Cannibals: connected, played by their AI")]
+        public AudioClip cannibalHurtMan; public AudioClip cannibalHurtWoman, cannibalDeathMan, cannibalDeathWoman, cannibalSteps;
         [Header("Animals")]
         public AudioClip foxScream; public AudioClip rabbitRustle;          // deer and wolves are silent
 
@@ -45,12 +56,12 @@ namespace Wilds
 
         class Bed { public AudioSource src; public float level, target; }
         class Caller { public AudioClip[] clips; public float next; public int left; public float bearing; public Vector3 spot, answer; }
-        struct Walker { public Transform body; public Vector3 last; public float way; public bool air; }
+        struct Walker { public Transform body; public Vector3 last, probed; public float way, level, pace, nextSplash; public bool wet; }
 
         Bed windBed, seaBed, riverBed, fallsBed, fireBed, wadeBed;
         Bed[] beds;
         AudioSource[] shots; int nextShot;
-        AudioSource far;
+        AudioSource far, tension;
         AudioLowPassFilter under;
         readonly Walker[] walkers = new Walker[5];                  // 0 = this device's survivor, then the other players
         Transform ear;
@@ -58,8 +69,10 @@ namespace Wilds
         Caller birdCall, cricketCall;
         CoverField[] covers; byte[][] feel;                                            // per cover field, per kind: 1 grass, 2 fern or bush
         float nextProbe, nextOwl, nextFar, nextGust, nextBranch = float.MaxValue, airTime, brushWay;
+        float top, winded, nextTired, react = float.MaxValue;      // highest point of this fall; seconds of running; when it reacts to a scream
         int lastTreeHit = -1;
-        bool wasWet;
+        bool wasNight, screamFirst, tense, falling;
+        Vector3 drankAt;
         int[][] surfaces; Terrain[] surfaceOf = new Terrain[0];                      // per terrain, per layer: 0 grass, 1 dirt, 2 rock
 
         /// <summary>For tests: how many beds are audible now, and the last effect that was played.</summary>
@@ -78,6 +91,7 @@ namespace Wilds
             for (int i = 0; i < shots.Length; i++) shots[i] = Source("Shot_" + i, 1f);
             far = Source("Distant", 1f);
             far.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = 1500f;      // the forest swallows the high notes
+            tension = Source("Tension", 0f);
             birdCall = new Caller { clips = birds, next = Time.time + 4f }; cricketCall = new Caller { clips = crickets, next = Time.time + 6f };
             nextOwl = Time.time + 15f; nextFar = Time.time + 60f; nextGust = Time.time + 10f;
         }
@@ -101,7 +115,8 @@ namespace Wilds
         void OnEnable()
         {
             NetworkPlayer.LocalSpawned += OnLocalSpawned;
-            PlayerHealth.LocalHurt += OnHurt;
+            PlayerHealth.LocalHurt += Hurt;
+            NetworkPlayer.VoiceHeard += OnVoiceHeard;
             if (trees != null) trees.Sounded += OnTree;
             if (wildlife != null) wildlife.Called += OnAnimal;
             if (build != null) build.Placed += OnPlaced;
@@ -110,7 +125,8 @@ namespace Wilds
         void OnDisable()
         {
             NetworkPlayer.LocalSpawned -= OnLocalSpawned;
-            PlayerHealth.LocalHurt -= OnHurt;
+            PlayerHealth.LocalHurt -= Hurt;
+            NetworkPlayer.VoiceHeard -= OnVoiceHeard;
             if (trees != null) trees.Sounded -= OnTree;
             if (wildlife != null) wildlife.Called -= OnAnimal;
             if (build != null) build.Placed -= OnPlaced;
@@ -138,8 +154,8 @@ namespace Wilds
         static int Surface(string layer)
         {
             string n = layer.ToLowerInvariant();
-            if (n.Contains("rock") || n.Contains("pebble") || n.Contains("gravel")) return 2;
-            if (n.Contains("dirt") || n.Contains("leaves") || n.Contains("sand") || n.Contains("mud") || n.Contains("trail") || n.Contains("forest")) return 1;
+            if (n.Contains("rock") || n.Contains("stone") || n.Contains("scree") || n.Contains("pebble") || n.Contains("gravel")) return 2;
+            if (n.Contains("dirt") || n.Contains("litter") || n.Contains("leaves") || n.Contains("sand") || n.Contains("mud") || n.Contains("trail") || n.Contains("forest")) return 1;
             return 0;
         }
 
@@ -202,6 +218,7 @@ namespace Wilds
             Aim(fallsBed, (fallsPoint - at).sqrMagnitude < 140f * 140f, fallsPoint, 0.95f);
             var f = FireFlicker.Nearest(at);
             Aim(fireBed, f != null && (f.transform.position - at).sqrMagnitude < 20f * 20f, f != null ? f.transform.position : at, 0.75f);
+            CanDrink = FreshWaterAtHand();
         }
 
         static void Aim(Bed b, bool on, Vector3 where, float level)
@@ -253,11 +270,27 @@ namespace Wilds
                 nextOwl = Time.time + Random.Range(30f, 80f);
                 if (sun < -6f) Shot(owl, Around(at, 25f, 50f, 9f), 0.6f, 14f, 90f, 0.96f, 1.03f, Ambience);
             }
+            bool night = sun < -4f;
+            if (night && !wasNight) { nextFar = Mathf.Min(nextFar, Time.time + Random.Range(20f, 40f)); screamFirst = true; }
+            wasNight = night;
             if (Time.time >= nextFar)
             {
                 // the forest is not empty: rare by day, more often at night, never close
-                nextFar = Time.time + (sun < -4f ? Random.Range(70f, 170f) : Random.Range(200f, 420f));
-                Far(Pick(distant), Around(at, 90f, 150f, 6f), 0.7f);
+                nextFar = Time.time + (night ? Random.Range(70f, 170f) : Random.Range(200f, 420f));
+                var from = Around(at, 90f, 150f, 6f);
+                if (!night || (!screamFirst && Random.value < 0.5f)) Far(Pick(distant), from, 0.7f);
+                else if (!screamFirst && Random.value < 0.2f) Far(farCry, from, 1f);
+                else
+                {
+                    float lasts = Far(Pick(screams), from, 0.8f);
+                    if (lasts > 0f) { screamFirst = false; react = Time.time + Mathf.Min(lasts, 4.5f); }
+                }
+            }
+            if (Time.time >= react)
+            {
+                // after a scream, by turns: the survivor is afraid, or the tension rises. Never both at once
+                react = float.MaxValue; tense = !tense;
+                if (tense && body != null && body.enabled) Say(VoiceCue.Fear); else Tension(suspense, 0.4f);
             }
         }
 
@@ -303,12 +336,82 @@ namespace Wilds
             return at + new Vector3(Mathf.Sin(a) * r, up, Mathf.Cos(a) * r);
         }
 
-        void Far(AudioClip clip, Vector3 at, float volume)
+        float Far(AudioClip clip, Vector3 at, float volume)
         {
-            if (clip == null || far.isPlaying) return;
+            if (clip == null || far.isPlaying) return 0f;
             far.transform.position = at; far.clip = clip; far.pitch = Random.Range(0.92f, 1.02f);
             far.minDistance = 60f; far.maxDistance = 320f; far.volume = volume * Ambience; far.Play();
-            LastShot = clip.name; ShotCount++;
+            LastShot = clip.name; ShotCount++; Played?.Invoke(clip, at, far.pitch, far.volume);
+            return clip.length / far.pitch;
+        }
+
+        void Tension(AudioClip clip, float volume)
+        {
+            if (clip == null || Ambience <= 0f || tension.isPlaying) return;
+            tension.clip = clip; tension.volume = volume * Ambience; tension.Play();
+            LastShot = clip.name; ShotCount++; Played?.Invoke(clip, tension.transform.position, 1f, tension.volume);
+        }
+
+        /// <summary>The sting after seeing something terrible, for the cannibals' AI.</summary>
+        public void Scare() { tension.Stop(); Tension(scare, 0.6f); }
+
+        // ------------------------------------------------------------------ voices
+
+        /// <summary>This device's survivor says something; in a room the other players hear it too.</summary>
+        public void Say(VoiceCue cue)
+        {
+            if (body == null || !Speak(body.transform, cue)) return;
+            if (NetworkPlayer.Local != null) NetworkPlayer.Local.ShareVoice(cue);
+        }
+
+        /// <summary>This device's survivor was hit. PlayerHealth calls it in a room; a life without network can call it the same way.</summary>
+        public void Hurt() => Say(VoiceCue.Hurt);
+
+        void OnVoiceHeard(NetworkPlayer who, VoiceCue cue) { if (who != null) Speak(who.transform, cue); }
+
+        bool Speak(Transform who, VoiceCue cue)
+        {
+            if (!who.TryGetComponent(out SurvivorVoice v)) v = who.gameObject.AddComponent<SurvivorVoice>();
+            var set = v.woman ? womanVoice : man; AudioClip clip = null; float volume = 0f;
+            switch (cue)
+            {
+                case VoiceCue.Chop: clip = set.chop; volume = 0.55f; break;
+                case VoiceCue.Tired: clip = set.tired; volume = 0.55f; break;
+                case VoiceCue.Fear: clip = set.fear; volume = 0.6f; break;
+                case VoiceCue.Drink: clip = drink; volume = 0.8f; break;
+                case VoiceCue.Fall: clip = set.fall; volume = 0.8f; break;
+                case VoiceCue.Hurt: clip = set.hurt; volume = 0.85f; break;
+            }
+            if (!v.Say(cue, clip, volume, Effects)) return false;
+            if (clip != null) { LastShot = clip.name; ShotCount++; Played?.Invoke(clip, who.position, 1f, volume * Effects); }
+            return true;
+        }
+
+        void EndFall() { falling = false; if (Doing(VoiceCue.Fall)) Say(VoiceCue.Hush); }
+
+        bool Doing(VoiceCue cue) => body != null && body.TryGetComponent(out SurvivorVoice v) && v.Doing(cue);
+
+        /// <summary>Fresh water within reach of the hands (not the sea), standing still enough to drink. Looked up 2.5 times a second.</summary>
+        public bool CanDrink { get; private set; }
+
+        bool FreshWaterAtHand()
+        {
+            if (body == null || !body.enabled || !body.Grounded || sites == null || Doing(VoiceCue.Drink)) return false;
+            var p = body.transform.position;
+            for (float r = 0f; r < 2f; r += 0.9f)
+            {
+                var q = p + body.transform.forward * r;
+                if (sites.Wet(q) && Mathf.Abs(WaterAt(q) - p.y) < 1.2f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The BEBER button: only the sound, there is no thirst yet.</summary>
+        public void Drink()
+        {
+            if (!CanDrink) return;
+            CanDrink = false; drankAt = body.transform.position;
+            Say(VoiceCue.Drink);
         }
 
         // ------------------------------------------------------------------ steps
@@ -328,22 +431,39 @@ namespace Wilds
         void Walk(int i, Transform who, ref bool wading)
         {
             ref var w = ref walkers[i];
-            if (w.body != who) { w.body = who; w.way = 0f; w.air = false; if (who != null) w.last = who.position; if (i == 0) { airTime = 0f; wasWet = false; } }
+            if (w.body != who) { w.body = who; w.way = w.pace = 0f; w.wet = true; if (who != null) { w.last = who.position; w.probed = Vector3.positiveInfinity; } if (i == 0) { airTime = winded = 0f; falling = false; } }
             if (who == null) return;
-            var p = who.position; var step = p - w.last; w.last = p; step.y = 0f;
+            var p = who.position; var step = p - w.last; w.last = p; float drop = -step.y; step.y = 0f;
             float moved = step.magnitude, dt = Time.deltaTime;
             if (moved > 3f || dt <= 0f) { w.way = 0f; return; }                    // teleport
-            float speed = moved / dt;
+            float speed = w.pace = Mathf.Lerp(w.pace, moved / dt, 1f - Mathf.Exp(-12f * dt));      // smoothed: one uneven frame is not a change of gait
             bool grounded = i == 0 ? body.Grounded : p.y - Height(p) < 0.4f;
-            bool wet = Wet(p);
+            float depth = Level(ref w, p) - p.y;
+            bool wet = depth > 0.04f, fell = i == 0 ? airTime > 0.25f : drop > 3f * dt;
+            // the instant the feet cross the real surface of the water, running or falling into it
+            if (wet && !w.wet && (fell || speed > 4f) && Time.time >= w.nextSplash)
+            {
+                w.nextSplash = Time.time + 1.2f;
+                Shot(splash, p, fell ? 0.85f : 0.5f, 4f, 35f, 0.95f, 1.06f, Effects);
+            }
+            w.wet = wet;
             if (i == 0)
             {
                 Brush(p, moved, speed);
-                if (wet && !wasWet && (airTime > 0.25f || speed > 4f)) Shot(splash, p, airTime > 0.25f ? 0.8f : 0.4f, 3f, 30f, 0.95f, 1.08f, Effects);
-                wasWet = wet;
-                wading = wet && grounded && speed > 0.6f;
-                if (!grounded) { airTime += dt; return; }
-                if (airTime > 0.3f && !wet) { Foot(p, 1f, i); Foot(p, 0.8f, i); w.way = 0f; }   // landing: both feet
+                wading = wet && grounded && speed > 0.6f && depth >= Shallow;      // deeper than the shins: the loop, no single steps
+                if (Doing(VoiceCue.Drink) && (p - drankAt).sqrMagnitude > 2f * 2f) Say(VoiceCue.Hush);
+                winded = speed > 4.5f ? winded + dt : Mathf.Max(0f, winded - dt * 0.5f);
+                if (winded >= runUntilTired && Time.time >= nextTired) { nextTired = Time.time + 30f; Say(VoiceCue.Tired); }
+                if (!grounded)
+                {
+                    if (airTime <= 0f) top = p.y;
+                    top = Mathf.Max(top, p.y); airTime += dt;
+                    if (falling && wet) EndFall();                                 // into the water
+                    if (!falling && !wet && top - p.y > 3.5f) { falling = true; Say(VoiceCue.Fall); }      // higher than any jump
+                    return;
+                }
+                if (falling) EndFall();
+                if (airTime > 0.3f && !wet) { Foot(p, 1f, i, false); Foot(p, 0.8f, i, false); w.way = 0f; }   // landing: both feet
                 airTime = 0f;
             }
             else if (!grounded) return;
@@ -351,8 +471,9 @@ namespace Wilds
             w.way += moved / Mathf.Lerp(0.78f, 1.45f, Mathf.InverseLerp(2f, 5.6f, speed));   // stride: walking to running
             if (w.way < 1f) return;
             w.way -= 1f;
-            if (wet) { if (i != 0) Shot(splash, p, 0.12f, 2f, 18f, 1.2f, 1.4f, Effects); return; }   // the wading loop covers this survivor
-            Foot(p, Mathf.Lerp(0.42f, 0.75f, Mathf.InverseLerp(2f, 5.6f, speed)), i);
+            float effort = Mathf.InverseLerp(2f, 5.6f, speed);
+            if (!wet) Foot(p, Mathf.Lerp(0.42f, 0.75f, effort), i, speed > 4.2f);
+            else if (i != 0 || depth < Shallow) Shot(Pick(puddle), p, Mathf.Lerp(0.3f, 0.55f, effort), i == 0 ? 6f : 2f, i == 0 ? 40f : 24f, 0.92f, 1.1f, Effects);
         }
 
         /// <summary>Tall grass, ferns, bushes and young trees, only while the survivor moves through them: looked up every half metre,
@@ -381,10 +502,10 @@ namespace Wilds
             return leafy > 0.25f ? 2 : tall > tallGrass ? 1 : 0;
         }
 
-        void Foot(Vector3 p, float volume, int who)
+        void Foot(Vector3 p, float volume, int who, bool running)
         {
-            int s = SurfaceAt(p);
-            Shot(Pick(s == 2 ? rock : s == 1 ? dirt : grass), p, volume * (s == 2 ? 0.55f : 0.8f), who == 0 ? 6f : 2f, who == 0 ? 40f : 24f, 0.9f, 1.1f, Effects);
+            int s = SurfaceAt(p); bool stone = s == 2; float k = stone ? rockPitch : 1f;
+            Shot(Pick(stone ? rock : running ? run : s == 1 ? dirt : grass), p, volume * (stone ? 0.55f : 0.8f), who == 0 ? 6f : 2f, who == 0 ? 40f : 24f, 0.93f * k, 1.07f * k, Effects);
         }
 
         int SurfaceAt(Vector3 p)
@@ -416,11 +537,40 @@ namespace Wilds
             return null;
         }
 
-        bool Wet(Vector3 p)
+        const float Shallow = 0.45f;                                                 // m of water that still splash at each step
+
+        /// <summary>The water surface over this walker, looked up again every half metre of way.</summary>
+        float Level(ref Walker w, Vector3 p)
         {
-            float h = Height(p);
-            return p.y < h + 1.2f && (h < -0.05f || (sites != null && sites.Wet(p)));
+            float x = p.x - w.probed.x, z = p.z - w.probed.z;
+            if (x * x + z * z < 0.25f) return w.level;
+            w.probed = p; return w.level = WaterAt(p);
         }
+
+        /// <summary>Height of the water surface at this place: sea, lake, river or stream; -infinity on dry land.</summary>
+        public float WaterAt(Vector3 p)
+        {
+            float bed = Height(p);
+            bool fresh = sites != null && sites.Wet(p);
+            if (!fresh && bed >= -0.05f) return float.NegativeInfinity;
+            if (water != null) { float l = water.LevelAt(new Vector3(p.x, bed, p.z)); if (l > bed) return l; }
+            if (!fresh) return 0f;
+            int near = -1; float best = 20f * 20f;
+            for (int i = 0; i < riverPoints.Length; i++) { float d = Flat(riverPoints[i], p); if (d < best) { best = d; near = i; } }
+            if (near < 0) return bed + 0.3f;                                          // a brook without points: ankle deep
+            // between the nearest point and the neighbour on this side of it (the stream starts where the river's list ends: too far to be one)
+            float y = riverPoints[near].y, side = float.MaxValue;
+            for (int k = near - 1; k <= near + 1; k += 2)
+            {
+                if (k < 0 || k >= riverPoints.Length || Flat(riverPoints[k], riverPoints[near]) > 12f * 12f) continue;
+                Vector3 a = riverPoints[near], b = riverPoints[k] - a, c = p - a;
+                float t = Mathf.Clamp01((b.x * c.x + b.z * c.z) / (b.x * b.x + b.z * b.z)), d = Flat(a + b * t, p);
+                if (d < side) { side = d; y = a.y + b.y * t; }
+            }
+            return y;
+        }
+
+        static float Flat(Vector3 a, Vector3 b) { float x = a.x - b.x, z = a.z - b.z; return x * x + z * z; }
 
         // ------------------------------------------------------------------ events
 
@@ -438,12 +588,24 @@ namespace Wilds
         }
 
         // PlayerActions announces the swing before the hit: a rock (no tree hit this frame) sounds from here, one frame later
-        void OnSwung() { if (actions.LastSwingHadTarget) StartCoroutine(StoneHit(Time.frameCount)); }
+        void OnSwung()
+        {
+            if (!actions.LastSwingHadTarget)
+            {
+                // nothing to harvest there, but the blow still lands on a boulder, a wall, a log: a dry knock
+                var chest = body.transform.position + Vector3.up * 1.1f;
+                if (Physics.SphereCast(chest, 0.3f, body.transform.forward, out var hit, 1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !(hit.collider is TerrainCollider))
+                    Shot(stoneHit, hit.point, 0.9f, 4f, 50f, 0.92f, 1.06f, Effects);
+                return;
+            }
+            StartCoroutine(StoneHit(Time.frameCount));
+            if (Random.value < 0.65f) Say(VoiceCue.Chop);                                                  // not at every blow
+        }
 
         System.Collections.IEnumerator StoneHit(int frame)
         {
             yield return null;
-            if (lastTreeHit != frame && body != null) Shot(Pick(rock), body.transform.position + body.transform.forward + Vector3.up, 1f, 4f, 50f, 0.7f, 0.8f, Effects);
+            if (lastTreeHit != frame && body != null) Shot(stoneHit, body.transform.position + body.transform.forward + Vector3.up, 1f, 4f, 50f, 0.92f, 1.06f, Effects);
         }
 
         void OnPickedUp()
@@ -451,11 +613,10 @@ namespace Wilds
             if (body == null) return;
             var at = body.transform.position + Vector3.up * 0.4f;
             Shot(Pick(pickLeaves), at, 0.45f, 5f, 20f, 0.92f, 1.1f, Effects);                                // it comes out of the leaves ...
-            if (actions.LastPicked == ItemType.Stone) Shot(Pick(rock), at, 0.5f, 5f, 20f, 1.1f, 1.25f, Effects);
+            if (actions.LastPicked == ItemType.Stone) Shot(stoneHit, at, 0.4f, 5f, 20f, 1.15f, 1.3f, Effects);
             else Shot(Pick(pickWood), at, 0.75f, 5f, 20f, 0.92f, 1.06f, Effects);                            // ... wood on wood, or stone
         }
         void OnPlaced(BuildDef d) { if (body != null) Shot(logThud, body.transform.position + body.transform.forward * 3f, 0.7f, 5f, 40f, 1f, 1.15f, Effects); }
-        void OnHurt() { if (body != null) Shot(Pick(hurt), body.transform.position + Vector3.up * 1.6f, 0.8f, 5f, 25f, 0.96f, 1.04f, Effects); }
 
         void OnAnimal(string species, Vector3 at, AnimalCall why)
         {

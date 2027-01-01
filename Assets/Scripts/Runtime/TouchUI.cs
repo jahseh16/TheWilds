@@ -109,6 +109,7 @@ namespace Wilds
             UpdateCraftControls();
             if (matOpen) return;
             RefreshInteraction();
+            UpdateDrinkControl();
             labelTimer -= Time.unscaledDeltaTime;
             if (labelTimer > 0f) return;
             labelTimer = 0.3f; RefreshLabels();
@@ -388,6 +389,7 @@ namespace Wilds
             cancel.Ring = ring;
             siteGroup.SetActive(false);
             BuildCraftControls(root, ag);
+            BuildDrinkControl(ag);
         }
 
         static SiteIcon Glyph(RectTransform parent, float size)

@@ -42391,6 +42391,12 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 0b9ad86418e37d411a738c66c8d90298, type: 3}
   - {fileID: 8300000, guid: ac7987bea8050c6e39a9c510833608e7, type: 3}
   - {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
+  screams:
+  - {fileID: 8300000, guid: ed5f2660e999601109b481d4cece44fe, type: 3}
+  - {fileID: 8300000, guid: fd8399efbf4867bde821fb45977b45c9, type: 3}
+  farCry: {fileID: 8300000, guid: e7666d0f9ed2db8b4831bdb122be6e1f, type: 3}
+  suspense: {fileID: 8300000, guid: 390aefb8283d55590897c973aae87c45, type: 3}
+  scare: {fileID: 8300000, guid: 996434a209941b11f966135cd021beda, type: 3}
   gusts:
   - {fileID: 8300000, guid: 9715e33d5f93086b09fb5cb8b9465cf7, type: 3}
   - {fileID: 8300000, guid: 387415e5d2299a9e7bf803f46bbd58b1, type: 3}
@@ -42405,8 +42411,27 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5c8170e18e6638662ab75f77eb23a10e, type: 3}
   - {fileID: 8300000, guid: 84fddf6c955543bb6b504c762f44a765, type: 3}
   - {fileID: 8300000, guid: ae6d55e74ead2d76d9c8a7024f103a4a, type: 3}
-  dirt: []
-  rock: []
+  dirt:
+  - {fileID: 8300000, guid: 4456259af250ad0a49c3eebd6616cec4, type: 3}
+  - {fileID: 8300000, guid: af55ea67d75dd2600b7498ca694e1438, type: 3}
+  - {fileID: 8300000, guid: 1807447892bdaafeba1bcf906d185158, type: 3}
+  - {fileID: 8300000, guid: d892171291dcbb89c8242247fa6601d5, type: 3}
+  - {fileID: 8300000, guid: 1c11585fd69d013b1a9d245d8f8f9bb0, type: 3}
+  rock:
+  - {fileID: 8300000, guid: 4456259af250ad0a49c3eebd6616cec4, type: 3}
+  - {fileID: 8300000, guid: af55ea67d75dd2600b7498ca694e1438, type: 3}
+  - {fileID: 8300000, guid: 1807447892bdaafeba1bcf906d185158, type: 3}
+  - {fileID: 8300000, guid: d892171291dcbb89c8242247fa6601d5, type: 3}
+  - {fileID: 8300000, guid: 1c11585fd69d013b1a9d245d8f8f9bb0, type: 3}
+  run:
+  - {fileID: 8300000, guid: cd313fa0dafee81dabe2b09d662147ed, type: 3}
+  - {fileID: 8300000, guid: 7879b8c4c3aeedae3a1762a63e9bfb41, type: 3}
+  - {fileID: 8300000, guid: c53289409f6aa0912956af04f0cb369a, type: 3}
+  - {fileID: 8300000, guid: cb8e42c6fa6b55022879613bba6c1270, type: 3}
+  puddle:
+  - {fileID: 8300000, guid: afc02ac9d33717cbf9c69d13d708bef8, type: 3}
+  - {fileID: 8300000, guid: 6a882a3047bfd7430b6d83ec26f430d1, type: 3}
+  rockPitch: 1.27
   brushGrass:
   - {fileID: 8300000, guid: 2ea90cd3ae7bc03febed8eb2808e3c68, type: 3}
   - {fileID: 8300000, guid: 8b56defb84628c921a61eb4461534add, type: 3}
@@ -42425,6 +42450,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5d9c7afe319121001934d5e992f99d2f, type: 3}
   - {fileID: 8300000, guid: 6c901e328265ba3b788cc97ca472289f, type: 3}
   - {fileID: 8300000, guid: 58ea602dbf8b5fb32b19a0a1e4d5a52f, type: 3}
+  - {fileID: 8300000, guid: 1f7d9641174f312329a697753eee578e, type: 3}
   axeThick:
   - {fileID: 8300000, guid: 76d71b4cc5ddc0f92902e5aaf035cf75, type: 3}
   - {fileID: 8300000, guid: 2d649e81eae96f1e2be61fab806302f0, type: 3}
@@ -42452,10 +42478,27 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5e44d16590e3e373089ffdf1bc5bb3bb, type: 3}
   - {fileID: 8300000, guid: 524fdb70dac45b1c2aab2412c66c1b74, type: 3}
   logThud: {fileID: 8300000, guid: d0cadc27d265e178b992d899c48b161d, type: 3}
-  splash: {fileID: 0}
-  hurt:
-  - {fileID: 8300000, guid: 6a63d237da02b932c8ecbe53adc229f2, type: 3}
-  - {fileID: 8300000, guid: 887b0153fc7647fc38d4284a5f158ca1, type: 3}
+  splash: {fileID: 8300000, guid: 1b56920ca5485dc0fa10bb6c5e536dd6, type: 3}
+  stoneHit: {fileID: 8300000, guid: 77ecafca07df7b996b72234f3252a9e6, type: 3}
+  man:
+    chop: {fileID: 8300000, guid: bffab0c4b188661c2b9bfc6ce5b22dfc, type: 3}
+    tired: {fileID: 8300000, guid: 2ce82ce2587d595938560506dfef78ef, type: 3}
+    fear: {fileID: 8300000, guid: 8f079e75ad819f075b9cd9c609c392a3, type: 3}
+    fall: {fileID: 8300000, guid: a25d72a4f28cda5d4a0b5b85a2e883a5, type: 3}
+    hurt: {fileID: 8300000, guid: 17bc904ca850b1ff79f108c1c6a713dd, type: 3}
+  womanVoice:
+    chop: {fileID: 8300000, guid: 82137bed5bc546b22827dd09cd33b0ec, type: 3}
+    tired: {fileID: 8300000, guid: 16722739a1f8dd4d996118c49b23287d, type: 3}
+    fear: {fileID: 8300000, guid: 6f68042b23723c3edbf47402c2f0e36e, type: 3}
+    fall: {fileID: 8300000, guid: d1ff25b374a6ab49f9fba3d458d947f3, type: 3}
+    hurt: {fileID: 8300000, guid: 70e49c5dbfea45de69c5129a1f4a0ff6, type: 3}
+  drink: {fileID: 8300000, guid: 64987103f9ea182d3bc1eed55fc62549, type: 3}
+  runUntilTired: 12
+  cannibalHurtMan: {fileID: 8300000, guid: ceb3c3bac232204c0827588665fe3515, type: 3}
+  cannibalHurtWoman: {fileID: 8300000, guid: 4340a5a8a79c634e196690a675d49111, type: 3}
+  cannibalDeathMan: {fileID: 8300000, guid: bcd5afb1bd6043ecfaa706d8a8d17834, type: 3}
+  cannibalDeathWoman: {fileID: 8300000, guid: 4e0983b40edf7191dbf29083e5ea1a3e, type: 3}
+  cannibalSteps: {fileID: 8300000, guid: e7db19c61f5bfcac29d18cbbbe785f55, type: 3}
   foxScream: {fileID: 8300000, guid: 34da9d41284a12555a1e3959f6a24f0f, type: 3}
   rabbitRustle: {fileID: 8300000, guid: 6f76bbb38bcb0354a9fcd8af6495328c, type: 3}
   timeOfDay: {fileID: 1582535302}
@@ -59545,7 +59588,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Wilds.OceanFollow
   target: {fileID: 1264015879}
   seaLevel: 0
-  snap: 16
 --- !u!23 &1989879859
 MeshRenderer:
   m_ObjectHideFlags: 0

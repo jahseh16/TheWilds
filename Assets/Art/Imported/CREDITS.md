@@ -253,6 +253,9 @@ Freesound CC0). El origen de cada archivo no está registrado. Convertidos a OGG
 | `Tension/suspenso_miedo_01` | suspenso-miedo.mp3 |
 | `Tension/suspenso_susto_01` | suspenso-despues-de-ver-algo-atrrador.mp3 |
 
+`Cortes/*`: pasos y esfuerzos sueltos, recortados de `pasos_bosque_01`, `correr_rapido_01`, `charco_01`, `hombre_talar_01` y
+`mujer_talar_01` con `Tools/audio_cortes.py`.
+
 ## Animaciones de los caníbales (`Characters/Cannibals/Animations/*.anim`, CC0 1.0)
 
 [Universal Animation Library 1 y 2 [Standard]](https://quaternius.com/packs/universalanimationlibrary.html), Quaternius.
