@@ -2,7 +2,7 @@
 Unity 6000.3.29f1, URP, Android gama baja/media (Redmi 15, Adreno 610). Escena: `Assets/Scenes/Main.unity`. Rama: `main`.
 
 ## Hecho y guardado en `Main`
-- **Personajes (31-12):** 28 clips y cinco FBX Humanoid protegidos; Survivor antiguo retirado (43 assets), Player/NetworkPlayer usan Survivalist; prueba `CharacterMovementTest.unity`, dos controladores y 140 combinaciones validadas. Falta revisión visual/red/Redmi. Informe en `Tools/CharacterMovement/`.
+- **Personajes (31-12):** Player/NetworkPlayer usan Ch42 Humanoid con materiales URP; Survivalist retirado. Los otros cuatro personajes y los 28 clips intactos; prueba CharacterMovementTest, 140 combinaciones validadas. Pendiente revisión visual/red/Redmi; sin commit ni APK de esta sustitución.
 - **Relieve y río (`e97fc38` / `7f1175a`):** `Island_Extension` (-700,-10,0), 700×230×700, 4 capas (`Floor_Pebbles`, `Floor_AlpineGrass`, `Floor_AlpineRock`, `Floor_WetGravel` en capa 3). Poza y río con `Water_River.mat`.
 - **Luz, niebla y ciclo día/noche (3.3–3.4):** `TimeOfDay.cs` por fases (`DuskLook`/`DawnLook`), luna y exposición nocturna reajustadas en 3.7. `ForestMask_Island_Extension` es RG16 (verde = humedad).
 - **Abetos alpinos (3.6, `b530194`):** 2490 árboles (`Abeto_A/B/C/Brote`, 1408–24 tris, atlas 1024). Los 3116 de `Island` intactos. Herramienta: `Assets/Editor/AlpineSpruce.cs` (*Wilds/Abetos alpinos de Island_Extension*).

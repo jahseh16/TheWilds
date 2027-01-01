@@ -4,9 +4,9 @@ El proceso utiliza Unity 6000.3.29f1 en un proyecto temporal con URP instalado. 
 
 ## Preparación
 
-`prepare.py --source /ruta/TOLLS --staging /tmp/tolls-import-sources` genera un manifiesto con hashes SHA-256 para las 21 animaciones válidas de Ch11, los siete FBX del ZIP Demo y los cinco personajes aprobados. Los ZIP se leen sin modificar los originales.
+`prepare.py --source /ruta/TOLLS --staging /tmp/tolls-import-sources` genera un manifiesto con hashes SHA-256 para las 21 animaciones válidas de Ch11, los siete FBX del ZIP Demo y los cinco personajes activos. Los ZIP se leen sin modificar los originales.
 
-Copiar `TollsCharacterImport.cs` a `Assets/Editor/` de un proyecto temporal. Preparar allí las texturas externas de Survivalist respetando sus rutas relativas. Ejecutar el Editor con `-batchmode -nographics -executeMethod TollsCharacterImport.Run --jobs /tmp/tolls-import-sources/jobs.json -logFile /tmp/tolls-character-import.log`.
+Copiar `TollsCharacterImport.cs` a `Assets/Editor/` de un proyecto temporal. El personaje activo del jugador es Ch42. Los archivos históricos del informe original conservan la procedencia de la importación anterior. Ejecutar el Editor con `-batchmode -nographics -executeMethod TollsCharacterImport.Run --jobs /tmp/tolls-import-sources/jobs.json -logFile /tmp/tolls-character-import.log`.
 
 El importador configura Humanoid, selecciona la toma `mixamo.com` de cada Ch11 y crea una copia nativa `.anim`. Omite la toma auxiliar `Take 001`. Cada fuente Ch11 se importa sin materiales, se procesa y se elimina del proyecto temporal. Nunca se copia al proyecto del juego.
 

@@ -20,13 +20,13 @@ namespace Wilds.EditorTools
         public const string ScenePath = "Assets/Scenes/CharacterMovementTest.unity";
         public const string PlayerControllerPath = "Assets/Animations/Controllers/PlayerHumanoid.controller";
         public const string EnemyControllerPath = "Assets/Animations/Controllers/CannibalHumanoid.controller";
-        public const string VisualPrefab = "Assets/Prefabs/Characters/Survivalist.prefab";
+        public const string VisualPrefab = "Assets/Prefabs/Characters/Ch42.prefab";
         static readonly string[] ModelPaths = {
-            "Assets/Characters/Player/Survivalist/SK_Military_Survivalist.fbx",
+            "Assets/Characters/Player/Ch42/Ch42_nonPBR.fbx",
             "Assets/Characters/Humans/Ch02/Ch02_nonPBR.fbx", "Assets/Characters/Humans/Ch10/Ch10_nonPBR.fbx",
             "Assets/Characters/Cannibals/Parasite/Parasite L Starkie.fbx",
             "Assets/Characters/Cannibals/ZombieGirl/Zombiegirl W Kurniawan.fbx" };
-        static readonly string[] Names = { "Survivalist", "Ch02", "Ch10", "Parasite", "ZombieGirl" };
+        static readonly string[] Names = { "Ch42", "Ch02", "Ch10", "Parasite", "ZombieGirl" };
         static AnimationClip[] Clips() => AssetDatabase.FindAssets("t:AnimationClip", new[] { "Assets/Animations" })
             .Select(g => AssetDatabase.LoadAssetAtPath<AnimationClip>(AssetDatabase.GUIDToAssetPath(g)))
             .OrderBy(c => c.name, StringComparer.Ordinal).ToArray();
@@ -95,13 +95,14 @@ namespace Wilds.EditorTools
             Folder("Assets/Animations/Controllers"); Folder("Assets/Prefabs/Characters");
             var player = Controller(PlayerControllerPath, false, clips);
             var enemy = Controller(EnemyControllerPath, true, clips);
-            for (int i=0;i<ModelPaths.Length;i++) Visual(i, i<3?player:enemy);
+            for (int i=0;i<ModelPaths.Length;i++)
+                if (i==0 || !File.Exists("Assets/Prefabs/Characters/"+Names[i]+".prefab")) Visual(i, i<3?player:enemy);
             AssetDatabase.SaveAssets();
         }
         public static GameObject BuildPlayerVisual()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(VisualPrefab);
-            if (prefab == null) { BuildAssets(); prefab = AssetDatabase.LoadAssetAtPath<GameObject>(VisualPrefab); }
+            if (prefab == null) { Visual(0, AssetDatabase.LoadAssetAtPath<AnimatorController>(PlayerControllerPath)); AssetDatabase.SaveAssets(); prefab = AssetDatabase.LoadAssetAtPath<GameObject>(VisualPrefab); }
             return prefab;
         }
         static AnimatorController Controller(string path, bool enemy, AnimationClip[] clips)
@@ -152,11 +153,8 @@ namespace Wilds.EditorTools
             try
             {
                 var model=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPaths[index]),root.transform);
-                // These three meshes are explicitly first-person arms, unsuitable for the full body test.
                 foreach(var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    if(index==0 && (renderer.name.Contains("FPS") || renderer.name.EndsWith("_vest") || renderer.name.EndsWith("_4")))
-                        renderer.gameObject.SetActive(false);
                     renderer.quality=SkinQuality.Bone2;renderer.updateWhenOffscreen=false;renderer.skinnedMotionVectors=false;
                 }
                 var bounds=new Bounds(); bool any=false;

@@ -339,7 +339,7 @@ namespace Wilds.EditorTools
             var animr = pc.GetComponent<Wilds.AvatarAnimator>();
             var old = new List<GameObject>();
             foreach (Transform ch in pc.transform)
-                if (ch.GetComponentInChildren<Animation>(true) != null || ch.name == "Survivor" || ch.name == "SurvivorHuman" || ch.name == "Survivalist") old.Add(ch.gameObject);
+                if (ch.GetComponentInChildren<Animation>(true) != null || ch.name == "Survivor" || ch.name == "SurvivorHuman" || ch.name == "Ch42") old.Add(ch.gameObject);
             foreach (var o in old) Object.DestroyImmediate(o);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMovementTestSetup.VisualPrefab);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, pc.transform);

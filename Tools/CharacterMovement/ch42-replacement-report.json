@@ -1,0 +1,57 @@
+{
+  "model": "Ch42_nonPBR",
+  "sourceHash": "93a04da123e56e7ba989d8a0aede278271c9f4273b365bc2d1270fe04774a987",
+  "importedModel": "Assets/Characters/Player/Ch42/Ch42_nonPBR.fbx",
+  "sourceBytes": 53981136,
+  "modelBytes": 2617583,
+  "humanoidAvatarValid": true,
+  "geometryAndSkinPreserved": true,
+  "externalTextureCount": 5,
+  "textureMaxSize": 1024,
+  "emptyVideoEntryHandled": true,
+  "survivalistAssetsRemoved": true,
+  "survivalistSerializedReferences": 0,
+  "otherFourCharactersAndPrefabs": "byte-identical",
+  "all28ClipsAndBothControllers": "byte-identical",
+  "clipAvatarPairs": 140,
+  "poseSamples": 280,
+  "movementControls": "passed",
+  "networkBinding": "validated",
+  "preexistingProjectCheckerErrors": [
+    {
+      "code": "missing-script",
+      "file": "Assets/Settings/DefaultVolumeProfile.asset",
+      "line": 78,
+      "message": "script reference points to GUID 60f3b30c03e6ba64d9a27dc9dba8f28d, which no .meta in the project has",
+      "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 60f3b30c03e6ba64d9a27dc9dba8f28d) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+    },
+    {
+      "code": "missing-script",
+      "file": "Assets/Settings/DefaultVolumeProfile.asset",
+      "line": 119,
+      "message": "script reference points to GUID 0fd9ee276a1023e439cf7a9c393195fa, which no .meta in the project has",
+      "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 0fd9ee276a1023e439cf7a9c393195fa) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+    },
+    {
+      "code": "missing-script",
+      "file": "Assets/Settings/DefaultVolumeProfile.asset",
+      "line": 264,
+      "message": "script reference points to GUID 5a00a63fdd6bd2a45ab1f2d869305ffd, which no .meta in the project has",
+      "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 5a00a63fdd6bd2a45ab1f2d869305ffd) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+    },
+    {
+      "code": "missing-script",
+      "file": "Assets/Settings/DefaultVolumeProfile.asset",
+      "line": 836,
+      "message": "script reference points to GUID 74955a4b0b4243bc87231e8b59ed9140, which no .meta in the project has",
+      "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 74955a4b0b4243bc87231e8b59ed9140) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+    }
+  ],
+  "pending": [
+    "Visual gait and contact review",
+    "Multiplayer session between devices",
+    "Redmi GPU measurement"
+  ],
+  "apkBuilt": false,
+  "commitCreated": false
+}

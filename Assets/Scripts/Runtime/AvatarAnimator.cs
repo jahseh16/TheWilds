@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Wilds
 {
     /// <summary>
-    /// Drives the Survivalist Humanoid controller from PlayerController and gameplay actions.
+    /// Drives the active Humanoid controller from PlayerController and gameplay actions.
     /// Root motion is disabled. Missing dedicated punch, pickup and firearm clips keep their
     /// compatibility parameters until suitable new animations are provided.
     /// </summary>

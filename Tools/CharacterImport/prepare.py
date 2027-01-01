@@ -34,7 +34,7 @@ with zipfile.ZipFile(a.source/'personaje-juego/Basic+Demo+Animations.zip') as z:
   name=Path(n).stem
   folder='Shared/Death' if name=='Death' else 'Player/Social' if name=='Talk' else 'Player/Locomotion'
   jobs.append(dict(source=str(file),output=f'Assets/Animations/{folder}/Demo_{name}.anim',loop=name in ['Idle','Walk','Run','Crouch_Walk','Talk'],model=False))
-for filename,folder in [('SK_Military_Survivalist.fbx','Player/Survivalist'),('Ch02_nonPBR.fbx','Humans/Ch02'),('Ch10_nonPBR.fbx','Humans/Ch10'),('Parasite L Starkie.fbx','Cannibals/Parasite'),('Zombiegirl W Kurniawan.fbx','Cannibals/ZombieGirl')]:
+for filename,folder in [('Ch42_nonPBR.fbx','Player/Ch42'),('Ch02_nonPBR.fbx','Humans/Ch02'),('Ch10_nonPBR.fbx','Humans/Ch10'),('Parasite L Starkie.fbx','Cannibals/Parasite'),('Zombiegirl W Kurniawan.fbx','Cannibals/ZombieGirl')]:
  file=next(a.source.rglob(filename))
  jobs.append(dict(source=str(file),output=f'Assets/Characters/{folder}/{filename}',loop=False,model=True))
 for job in jobs:

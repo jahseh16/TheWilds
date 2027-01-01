@@ -7,7 +7,7 @@ namespace Wilds.EditorTools
     {
         public static GameObject Import(string source, string output, Material material)
         {
-            Debug.Log("Wilds: legacy avatar import retired, using Survivalist Humanoid");
+            Debug.Log("Wilds: legacy avatar import retired, using the active Humanoid");
             return CharacterMovementTestSetup.BuildPlayerVisual();
         }
     }

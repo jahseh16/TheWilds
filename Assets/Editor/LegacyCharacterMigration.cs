@@ -40,7 +40,7 @@ namespace Wilds.EditorTools
                 try
                 {
                     var components = root.GetComponents<Component>().Select(c => c.GetType().FullName).ToArray();
-                    Replace(root);
+                    ReplacePlayerVisual(root);
                     Check(components.SequenceEqual(root.GetComponents<Component>().Select(c=>c.GetType().FullName)), "Network root components changed");
                     PrefabUtility.SaveAsPrefabAsset(root, Network);
                 }
@@ -51,7 +51,7 @@ namespace Wilds.EditorTools
                 Check(player != null && player.gameObject.scene == scene, "Main player not found");
                 var playerPosition = player.transform.position;
                 var playerRotation = player.transform.rotation;
-                Replace(player.gameObject);
+                ReplacePlayerVisual(player.gameObject);
                 Check(player.transform.position==playerPosition && player.transform.rotation==playerRotation, "Player root moved");
                 EditorSceneManager.MarkSceneDirty(scene);
                 Check(EditorSceneManager.SaveScene(scene), "Could not save Main");
@@ -70,11 +70,11 @@ namespace Wilds.EditorTools
                 }
                 AssetDatabase.SaveAssets();
                 Check(AssetDatabase.FindAssets("t:AnimationClip",new[]{"Assets/Animations"}).Length==28,"New clips altered");
-                Debug.Log("LEGACY MIGRATION PASS 43 assets retired, Player and NetworkPlayer use Survivalist, gameplay roots preserved");
+                Debug.Log("LEGACY MIGRATION PASS 43 assets retired, Player and NetworkPlayer use the active Humanoid, gameplay roots preserved");
                 EditorSceneManager.OpenScene(CharacterMovementTestSetup.ScenePath, OpenSceneMode.Single);
             }
         }
-        static void Replace(GameObject root)
+        internal static void ReplacePlayerVisual(GameObject root)
         {
             var driver=root.GetComponent<Wilds.AvatarAnimator>();
             Check(driver!=null && driver.animator!=null,"Missing old animator on " + root.name);
@@ -83,7 +83,7 @@ namespace Wilds.EditorTools
             while(visual.parent!=root.transform) { visual=visual.parent;Check(visual!=null,"Old visual outside player"); }
             var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMovementTestSetup.VisualPrefab);
             var replacement=(GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform);
-            replacement.name="Survivalist";
+            replacement.name=prefab.name;
             replacement.transform.localPosition=Vector3.zero;
             replacement.transform.localRotation=Quaternion.identity;
             var animator=replacement.GetComponentInChildren<Animator>(true);

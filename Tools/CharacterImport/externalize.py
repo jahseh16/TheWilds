@@ -23,7 +23,7 @@ for file in sorted(a.characters.rglob('*.fbx')):
    node=read(cur,name)
    if node is None:break
    children.append(node);cur=node['old_end']
-  if name==b'Content' and parent==b'Video':
+  if name==b'Content' and parent==b'Video' and props:
    assert props[0:1]==b'R'
    size=struct.unpack_from('<I',props,1)[0]
    if size:
