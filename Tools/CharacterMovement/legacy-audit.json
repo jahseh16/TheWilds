@@ -1,0 +1,302 @@
+[
+  {
+    "path": "Assets/Art/Generated/Avatar/Survivor.mesh.asset",
+    "guid": "3f041e3858725f56c9bebe5a6b0ec188",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Avatar/chop.anim",
+    "guid": "33ab86a69f7a51cf28507a5133d01127",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Avatar/idle.anim",
+    "guid": "caf4b27397bd98aa8b2c8b6fbbf7ee6c",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Avatar/jump.anim",
+    "guid": "567acf3596cfa137ebba89a08a54659a",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Avatar/run.anim",
+    "guid": "8362fa437169b3b04a792c01218239a8",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Avatar/walk.anim",
+    "guid": "59a0786500576ef53818934c04d8a5f3",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/Survivor.controller",
+    "guid": "4e9e8cb03dec57877aa2234b2b36dd6c",
+    "references": [
+      "Assets/Prefabs/Network/NetworkPlayer.prefab",
+      "Assets/Prefabs/SurvivorHuman.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Death01.anim",
+    "guid": "4ef13cc193bf640e982818d272d59a93",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Farm_Harvest.anim",
+    "guid": "b4f3fbdee7b472f0aba15c89cf1770fb",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Hit_Chest.anim",
+    "guid": "70d710b8c8c539f6aa8c197a39eeb423",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Hit_Head.anim",
+    "guid": "20746fb62039f459d951dcaea83d81f9",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Idle_Loop.anim",
+    "guid": "6a980adf7c707a514a3813d9aef6fac2",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Jog_Fwd_Loop.anim",
+    "guid": "510913e8338f64916acd81df24c0378a",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Jump_Land.anim",
+    "guid": "0d5bffa8ec0f5e37ea89a51716e52824",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Jump_Loop.anim",
+    "guid": "e04cb6677c7512cc982836557c7ca186",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Jump_Start.anim",
+    "guid": "bf732006e85c5a0429fcdb902f177774",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Pistol_Aim_Down.anim",
+    "guid": "6b111991195bd466ba3e774b45506ca1",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Pistol_Aim_Neutral.anim",
+    "guid": "93249c31d56146625bd75b2bad75abed",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Pistol_Aim_Up.anim",
+    "guid": "b14f576cf845582c987cee7e47cacf08",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Pistol_Reload.anim",
+    "guid": "528bf25c8a5edf097bf8c8ababa6a5f9",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Pistol_Shoot.anim",
+    "guid": "d4cbe24c393aaedd3afc66ea2171bb1c",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Punch_Jab.anim",
+    "guid": "fa75977c73401aa47a2a40d1aa45a50d",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Sprint_Loop.anim",
+    "guid": "536264f9ae10c44698ff95dfce2a3816",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Swim_Fwd_Loop.anim",
+    "guid": "db4e5caf4a45a7a5cae2f7c8f7442dff",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Swim_Idle_Loop.anim",
+    "guid": "28fccb3ef1b53388883e61f5e41db338",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/TreeChopping_Loop.anim",
+    "guid": "b9c03f02f2921c867b6fe3c862f0c6d1",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Walk_Carry_Loop.anim",
+    "guid": "d120cb6231a975f84a023a72b6a1630e",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorClips/Walk_Loop.anim",
+    "guid": "d401995470d9bb58382f02b33f275323",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Generated/Characters/SurvivorUpperBody.mask",
+    "guid": "3e8492657dd593decba5dc0ec18a10b8",
+    "references": [
+      "Assets/Art/Generated/Characters/Survivor.controller"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Avatar/survivor.bytes",
+    "guid": "34d5a56823bd1bf1ea32e22028fe7f1a",
+    "references": []
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Hair_SimpleParted.fbx",
+    "guid": "e80d7404fbd1b9a6197f893f647a5b91",
+    "references": [
+      "Assets/Prefabs/Network/NetworkPlayer.prefab",
+      "Assets/Prefabs/SurvivorHuman.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Superhero_Male_FullBody.fbx",
+    "guid": "e57c80765e85cc5d2bf1ad1e89b11e55",
+    "references": [
+      "Assets/Prefabs/Network/NetworkPlayer.prefab",
+      "Assets/Prefabs/SurvivorHuman.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Textures/T_Eye_Brown.png",
+    "guid": "c061a8b4a6a0e7bf092ba9ff6421481a",
+    "references": [
+      "Assets/Art/Materials/SurvivorEyes.mat"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Textures/T_Hair_1_BaseColor.png",
+    "guid": "c0a45aab86a2381bab007ab9ae7203a1",
+    "references": [
+      "Assets/Art/Materials/SurvivorHair.mat"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Textures/T_Hair_1_Normal.png",
+    "guid": "a8bf55a82c05d222da42e21851c4aba1",
+    "references": [
+      "Assets/Art/Materials/SurvivorHair.mat"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Textures/T_Superhero_Male_Dark.png",
+    "guid": "36d661f330185f77c98ce078c06ec1f4",
+    "references": [
+      "Assets/Art/Materials/SurvivorSkin.mat"
+    ]
+  },
+  {
+    "path": "Assets/Art/Imported/Characters/Survivor/Textures/T_Superhero_Male_Normal.png",
+    "guid": "9f7ede3ce1b9bc813bef479e79940f14",
+    "references": [
+      "Assets/Art/Materials/SurvivorSkin.mat"
+    ]
+  },
+  {
+    "path": "Assets/Art/Materials/Survivor.mat",
+    "guid": "25e819999449c5dbb85c46694aac9704",
+    "references": [
+      "Assets/Prefabs/Survivor.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Materials/SurvivorEyes.mat",
+    "guid": "2fa451d62332745ec8f23aa3942b72af",
+    "references": []
+  },
+  {
+    "path": "Assets/Art/Materials/SurvivorHair.mat",
+    "guid": "e1ebd2449eb48ecf98d6addab76b4721",
+    "references": [
+      "Assets/Prefabs/Network/NetworkPlayer.prefab",
+      "Assets/Prefabs/SurvivorHuman.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Art/Materials/SurvivorSkin.mat",
+    "guid": "8bc7031cf66afb88594b4097e2e77be5",
+    "references": [
+      "Assets/Prefabs/Network/NetworkPlayer.prefab",
+      "Assets/Prefabs/SurvivorHuman.prefab"
+    ]
+  },
+  {
+    "path": "Assets/Prefabs/Survivor.prefab",
+    "guid": "ee51c331eb5062269acd00f3595b48d2",
+    "references": []
+  },
+  {
+    "path": "Assets/Prefabs/SurvivorHuman.prefab",
+    "guid": "70dd64553e68fedb3932bf5bba561a45",
+    "references": [
+      "Assets/Scenes/Main.unity"
+    ]
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "focusedChecks": "passed",
+  "clips": 28,
+  "characters": 5,
+  "poseSamples": 280,
+  "clipAvatarPairs": 140,
+  "retiredAssets": 43,
+  "protectedImportedFiles": "byte-identical",
+  "oldSerializedGuidReferences": 0,
+  "networkRootComponents": "preserved",
+  "mainChangedCommonBlocks": [
+    "Player Transform child reference",
+    "AvatarAnimator Animator reference"
+  ],
+  "globalChecker": {
+    "tool": "check_unity_project",
+    "schema": 1,
+    "root": "/home/zerotwo/Proyectos/TheWildsUnity",
+    "files_checked": 2108,
+    "error_count": 4,
+    "warning_count": 1,
+    "errors": [
+      {
+        "code": "missing-script",
+        "file": "Assets/Settings/DefaultVolumeProfile.asset",
+        "line": 78,
+        "message": "script reference points to GUID 60f3b30c03e6ba64d9a27dc9dba8f28d, which no .meta in the project has",
+        "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 60f3b30c03e6ba64d9a27dc9dba8f28d) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+      },
+      {
+        "code": "missing-script",
+        "file": "Assets/Settings/DefaultVolumeProfile.asset",
+        "line": 119,
+        "message": "script reference points to GUID 0fd9ee276a1023e439cf7a9c393195fa, which no .meta in the project has",
+        "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 0fd9ee276a1023e439cf7a9c393195fa) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+      },
+      {
+        "code": "missing-script",
+        "file": "Assets/Settings/DefaultVolumeProfile.asset",
+        "line": 264,
+        "message": "script reference points to GUID 5a00a63fdd6bd2a45ab1f2d869305ffd, which no .meta in the project has",
+        "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 5a00a63fdd6bd2a45ab1f2d869305ffd) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+      },
+      {
+        "code": "missing-script",
+        "file": "Assets/Settings/DefaultVolumeProfile.asset",
+        "line": 836,
+        "message": "script reference points to GUID 74955a4b0b4243bc87231e8b59ed9140, which no .meta in the project has",
+        "fix": "if the .cs file was moved or renamed, put its original .meta (guid: 74955a4b0b4243bc87231e8b59ed9140) back next to it; otherwise restore the script, or remove the missing component in the Unity Editor"
+      }
+    ],
+    "warnings": [
+      {
+        "code": "class-name-mismatch",
+        "file": "Assets/Scripts/Runtime/TouchControls.cs",
+        "line": 7,
+        "message": "class 'VirtualJoystick' derives from MonoBehaviour but the file is 'TouchControls.cs'; Unity only links the script to a class with the same name as the file",
+        "fix": "rename the file to 'VirtualJoystick.cs' (and its .meta to 'VirtualJoystick.cs.meta'), or rename the class to 'TouchControls'"
+      }
+    ],
+    "truncated": false
+  },
+  "globalCheckerIssuesPreexisting": true,
+  "pending": [
+    "Visual adjustment of gait speed and contacts",
+    "Dedicated punch, pickup, carrier and firearm clips",
+    "Network session between devices",
+    "Redmi performance measurement"
+  ]
+}

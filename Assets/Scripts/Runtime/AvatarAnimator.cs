@@ -3,10 +3,9 @@ using UnityEngine;
 namespace Wilds
 {
     /// <summary>
-    /// Drives the survivor's Animator (Assets/Art/Generated/Characters/Survivor.controller, built by Phase4Fauna) from the
-    /// controller's state: a 1D locomotion blend tree on the real ground speed (thresholds = the speeds the clips were
-    /// authored at, so the feet do not slide), jump start/loop/land, and an upper-body layer for chop, punch and pick up.
-    /// The clips have no root motion: PlayerController moves the body, the Animator only poses it.
+    /// Drives the Survivalist Humanoid controller from PlayerController and gameplay actions.
+    /// Root motion is disabled. Missing dedicated punch, pickup and firearm clips keep their
+    /// compatibility parameters until suitable new animations are provided.
     /// </summary>
     public class AvatarAnimator : MonoBehaviour
     {
@@ -37,7 +36,7 @@ namespace Wilds
         PlayerHealth health;
         Camera cam;
 
-        // combat (the upper-body "Actions" layer of Survivor.controller; triggers and parameters sync through NetworkAnimator)
+        // combat (the Humanoid controller; triggers and parameters sync through NetworkAnimator)
         public void Shoot() { if (animator != null) Trigger(ShootId); }
         public void Reload() { if (animator != null) Trigger(ReloadId); }
         /// <summary>A hit reaction: mostly the chest, now and then the head.</summary>

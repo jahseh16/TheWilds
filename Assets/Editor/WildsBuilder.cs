@@ -46,7 +46,6 @@ namespace Wilds.EditorTools
             var ghostBad = Ghost("GhostBad", new Color(1f, 0.2f, 0.2f, 0.5f));
             var seaMat = AssetDatabase.LoadAssetAtPath<Material>(WaterShoreBaker.Dir + "/Water_Sea.mat");
             var skyMat = ShaderMat("Sky", "Wilds/GradientSky");
-            var avatarMat = ShaderMat("Survivor", "Wilds/VertexColorLit");
 
             // ---------- prefabs ----------
             var logDrop = SavePrefab("LogDrop", () =>
@@ -115,7 +114,7 @@ namespace Wilds.EditorTools
                 cover.Add(new IslandTerrain.CoverKind { mesh = SaveMesh(FloraGenerator.Plant(p, "Plant_" + name)), material = flora, meadow = r.meadow, chance = r.chance, maxCount = r.max, radius = 65f, minHabitat = 0.12f });
             }
 
-            var survivor = AvatarImporter.Import(Imp + "/Avatar/survivor.bytes", Gen + "/Avatar", avatarMat);
+            var survivor = CharacterMovementTestSetup.BuildPlayerVisual();
 
             AssetDatabase.SaveAssets();    // baking the terrain/water maps re-imports assets: persist every material first
 

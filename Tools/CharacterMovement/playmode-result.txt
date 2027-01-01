@@ -1,0 +1,1 @@
+PASS 140 clip/avatar pairs, 280 pose samples, one active model, touch movement, jump/landing, character/clip dropdowns and return button

@@ -12,7 +12,8 @@ namespace Wilds.EditorTools
 {
     /// <summary>
     /// Phase 4: the new survivor and the forest animals (sources and licences in Assets/Art/Imported/CREDITS.md).
-    ///  - Survivor: Quaternius "Universal Base Characters" male body (Humanoid, 2 bones per vertex, textures at 1024) with a
+    ///  - Historical character pipeline replaced by CharacterMovementTestSetup.
+    ///  - Previous implementation used Quaternius "Universal Base Characters" male body (Humanoid, 2 bones per vertex, textures at 1024) with a
     ///    hairstyle rigged to the head bone re-bound to the body's skeleton, and 13 clips of the "Universal Animation Library"
     ///    1 and 2 (the in-place files: no root motion, PlayerController moves the body). The clips are extracted to .anim assets
     ///    and the 48 MB library FBX files are removed from Assets afterwards (they stay in ASSETS_DESCARGADOS_REVISION).
@@ -26,25 +27,10 @@ namespace Wilds.EditorTools
     public static class Phase4Fauna
     {
         const string ScenePath = "Assets/Scenes/Main.unity";
-        const string CharSrc = "Assets/Art/Imported/Characters/Survivor";
-        const string UalSrc = "Assets/Art/Imported/Characters/_UALSource";
-        const string CharGen = "Assets/Art/Generated/Characters";
-        const string ClipDir = CharGen + "/SurvivorClips";
         const string AnimalSrc = "Assets/Art/Imported/Animals";
         const string AnimalGen = "Assets/Art/Generated/Animals";
         const string Mats = "Assets/Art/Materials";
         const string Prefabs = "Assets/Prefabs";
-        const string BodyFbx = CharSrc + "/Superhero_Male_FullBody.fbx";
-        const string HairFbx = CharSrc + "/Hair_SimpleParted.fbx";
-        const float SurvivorHeight = 1.75f;                 // CameraRig's eye height (1.62 m) was set for a 1.75 m survivor
-
-        public static readonly string[] SurvivorClips =
-        {
-            "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Jump_Start", "Jump_Loop", "Jump_Land",
-            "TreeChopping_Loop", "Punch_Jab", "Walk_Carry_Loop", "Farm_Harvest", "Swim_Idle_Loop", "Swim_Fwd_Loop",
-        };
-        // ground speed each clip was authored at (m/s): root displacement / length in UAL*_Standard_RM.glb
-        const float WalkClip = 0.97f, JogClip = 5.36f, SprintClip = 8.25f, CarryClip = 0.65f, SwimClip = 2.18f;
 
         class AnimalDef
         {
@@ -82,142 +68,9 @@ namespace Wilds.EditorTools
 
         // ================================================================== survivor
 
-        public static void ImportSurvivor()
-        {
-            Tex(CharSrc + "/Textures/T_Superhero_Male_Dark.png", false, 1024);
-            Tex(CharSrc + "/Textures/T_Superhero_Male_Normal.png", true, 1024);
-            Tex(CharSrc + "/Textures/T_Hair_1_BaseColor.png", false, 1024, true);
-            Tex(CharSrc + "/Textures/T_Hair_1_Normal.png", true, 1024);
-            Tex(CharSrc + "/Textures/T_Eye_Brown.png", false, 256);
-            Model(BodyFbx, ModelImporterAnimationType.Human, null, false, false, false);
-            Model(HairFbx, ModelImporterAnimationType.Generic, null, false, false, false);
-            var avatar = BodyAvatar();
-            if (avatar == null || !avatar.isValid || !avatar.isHuman)
-                throw new Exception("Wilds: the survivor's Humanoid avatar did not build (bone mapping) - " + BodyFbx);
-            Debug.Log("Wilds: survivor imported, Humanoid avatar valid");
-        }
-
-        static Avatar BodyAvatar() => AssetDatabase.LoadAllAssetsAtPath(BodyFbx).OfType<Avatar>().FirstOrDefault();
-
-        /// <summary>Imports the two animation libraries as Humanoid on the survivor's avatar, keeps only the clips the game
-        /// uses, copies them to .anim assets and deletes the library FBX files from Assets.</summary>
-        public static void ExtractSurvivorClips()
-        {
-            var fbxs = new[] { UalSrc + "/UAL1_Standard.fbx", UalSrc + "/UAL2_Standard.fbx" };
-            if (!fbxs.Any(File.Exists)) { Debug.Log("Wilds: no animation library in " + UalSrc + " (clips already extracted)"); return; }
-            Folder(ClipDir);
-            foreach (var fbx in fbxs)
-            {
-                if (!File.Exists(fbx)) continue;
-                var mi = (ModelImporter)AssetImporter.GetAtPath(fbx);
-                Common(mi);
-                mi.animationType = ModelImporterAnimationType.Human;
-                // the libraries' mannequin has other proportions than the body: its own avatar, the Humanoid clip is
-                // retargeted onto the survivor (copying the body's avatar gives a bone-length mismatch error)
-                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                mi.importAnimation = true;
-                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
-                var keep = new List<ModelImporterClipAnimation>();
-                foreach (var c in mi.defaultClipAnimations)
-                {
-                    string n = c.name.Contains("|") ? c.name.Substring(c.name.LastIndexOf('|') + 1) : c.name;
-                    if (!SurvivorClips.Contains(n) || keep.Any(k => k.name == n)) continue;
-                    c.name = n;
-                    c.loopTime = n.EndsWith("_Loop");
-                    // in-place clips: every root motion component stays in the pose, based on the original root
-                    c.lockRootRotation = true; c.keepOriginalOrientation = true;
-                    c.lockRootHeightY = true; c.keepOriginalPositionY = true;
-                    c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true;
-                    keep.Add(c);
-                }
-                mi.clipAnimations = keep.ToArray();
-                mi.SaveAndReimport();
-                foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>())
-                {
-                    if (clip.name.StartsWith("__preview__") || !SurvivorClips.Contains(clip.name)) continue;
-                    var copy = Object.Instantiate(clip);
-                    copy.name = clip.name;
-                    var st = AnimationUtility.GetAnimationClipSettings(clip);
-                    AnimationUtility.SetAnimationClipSettings(copy, st);
-                    string outPath = ClipDir + "/" + clip.name + ".anim";
-                    AssetDatabase.DeleteAsset(outPath);
-                    AssetDatabase.CreateAsset(copy, outPath);
-                }
-            }
-            AssetDatabase.SaveAssets();
-            var missing = SurvivorClips.Where(n => Clip(n) == null).ToArray();
-            if (missing.Length > 0) throw new Exception("Wilds: clips not found in the libraries: " + string.Join(", ", missing));
-            foreach (var n in SurvivorClips)
-                if (!Clip(n).humanMotion) throw new Exception("Wilds: clip " + n + " is not a Humanoid (muscle) clip");
-            AssetDatabase.DeleteAsset(UalSrc);
-            Debug.Log($"Wilds: {SurvivorClips.Length} survivor clips extracted to {ClipDir}; animation libraries removed from Assets");
-        }
-
-        static AnimationClip Clip(string n) => AssetDatabase.LoadAssetAtPath<AnimationClip>(ClipDir + "/" + n + ".anim");
-
-        public static GameObject BuildSurvivor()
-        {
-            Folder(CharGen); Folder(Prefabs);
-            var shader = Shader.Find("Wilds/CharacterLit");
-            var skin = CharMat("SurvivorSkin", shader, CharSrc + "/Textures/T_Superhero_Male_Dark.png", CharSrc + "/Textures/T_Superhero_Male_Normal.png", false);
-            // the hair texture is neutral grey without alpha (Quaternius tints it per material): dark brown, solid, both sides
-            var hair = CharMat("SurvivorHair", shader, CharSrc + "/Textures/T_Hair_1_BaseColor.png", CharSrc + "/Textures/T_Hair_1_Normal.png", false, new Color(0.30f, 0.20f, 0.13f), true);
-            var eyes = CharMat("SurvivorEyes", shader, CharSrc + "/Textures/T_Eye_Brown.png", null, false);
-
-            var root = new GameObject("SurvivorHuman");
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(BodyFbx));
-            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            model.name = "Model";
-            model.transform.SetParent(root.transform, false);
-
-            // the body FBX: "Face" = eyebrows (hair texture), "Face.001" = eyes, the rest = body
-            SkinnedMeshRenderer body = null;
-            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                string mn = smr.sharedMesh.name;
-                var m = mn == "Face" ? hair : mn == "Face.001" ? eyes : skin;
-                if (m == skin) body = smr;
-                Skinned(smr, m);
-            }
-
-            // hairstyle rigged to the head bone: its own copy of the skeleton is swapped for the body's bones (same names)
-            var bones = new Dictionary<string, Transform>();
-            foreach (var t in model.GetComponentsInChildren<Transform>(true)) if (!bones.ContainsKey(t.name)) bones.Add(t.name, t);
-            var hairInst = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(HairFbx));
-            PrefabUtility.UnpackPrefabInstance(hairInst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            foreach (var hs in hairInst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            {
-                hs.bones = hs.bones.Select(b => b != null && bones.TryGetValue(b.name, out var t) ? t : null).ToArray();
-                if (hs.rootBone != null && bones.TryGetValue(hs.rootBone.name, out var rb)) hs.rootBone = rb;
-                if (hs.bones.Any(b => b == null)) throw new Exception("Wilds: hair bone not found on the body skeleton");
-                hs.transform.SetParent(model.transform, false);
-                hs.gameObject.name = "Hair";
-                Skinned(hs, hair);
-            }
-            Object.DestroyImmediate(hairInst);
-
-            // height and feet on the ground, measured on the rest pose
-            var rest = new Mesh(); body.BakeMesh(rest, false);
-            var b0 = rest.bounds; Object.DestroyImmediate(rest);
-            float h = b0.size.y * body.transform.lossyScale.y;
-            float k = SurvivorHeight / Mathf.Max(0.1f, h);
-            model.transform.localScale = Vector3.one * k;
-            float feet = body.transform.TransformPoint(b0.min).y - root.transform.position.y;
-            model.transform.localPosition = new Vector3(0f, -feet, 0f);
-
-            var animator = model.GetComponent<Animator>();
-            if (animator == null) animator = model.AddComponent<Animator>();
-            animator.avatar = BodyAvatar();
-            animator.runtimeAnimatorController = SurvivorController();
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;   // no bone updates when neither seen nor casting a shadow
-            animator.keepAnimatorStateOnDisable = true;
-
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/SurvivorHuman.prefab");
-            Object.DestroyImmediate(root);
-            Debug.Log($"Wilds: survivor prefab built (rest height {h:F2} m scaled x{k:F3} to {SurvivorHeight} m)");
-            return prefab;
-        }
+        public static void ImportSurvivor() => CharacterMovementTestSetup.BuildPlayerVisual();
+        public static void ExtractSurvivorClips() => Debug.Log("Wilds: using the 28 independent Humanoid clips in Assets/Animations");
+        public static GameObject BuildSurvivor() => CharacterMovementTestSetup.BuildPlayerVisual();
 
         static void Skinned(SkinnedMeshRenderer smr, Material m)
         {
@@ -229,115 +82,6 @@ namespace Wilds.EditorTools
             smr.receiveShadows = true;
             smr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             smr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-        }
-
-        static AnimatorController SurvivorController()
-        {
-            string path = CharGen + "/Survivor.controller";
-            AssetDatabase.DeleteAsset(path);
-            var c = AnimatorController.CreateAnimatorControllerAtPath(path);
-            c.AddParameter("Speed", AnimatorControllerParameterType.Float);
-            c.AddParameter("Airborne", AnimatorControllerParameterType.Bool);
-            c.AddParameter("Chop", AnimatorControllerParameterType.Trigger);
-            c.AddParameter("Punch", AnimatorControllerParameterType.Trigger);
-            c.AddParameter("Pickup", AnimatorControllerParameterType.Trigger);
-            c.AddParameter("Carry", AnimatorControllerParameterType.Bool);
-            c.AddParameter("Swim", AnimatorControllerParameterType.Bool);
-
-            var sm = c.layers[0].stateMachine;
-            var loco = Tree(c, "Locomotion", ("Idle_Loop", 0f), ("Walk_Loop", WalkClip), ("Jog_Fwd_Loop", JogClip), ("Sprint_Loop", SprintClip));
-            var carry = Tree(c, "Carry", ("Idle_Loop", 0f), ("Walk_Carry_Loop", CarryClip));
-            var swim = Tree(c, "Swim", ("Swim_Idle_Loop", 0f), ("Swim_Fwd_Loop", SwimClip));
-            sm.defaultState = loco;
-            var jStart = sm.AddState("JumpStart"); jStart.motion = Clip("Jump_Start"); jStart.speed = 1.5f;
-            var jLoop = sm.AddState("JumpLoop"); jLoop.motion = Clip("Jump_Loop");
-            var jLand = sm.AddState("JumpLand"); jLand.motion = Clip("Jump_Land"); jLand.speed = 1.4f;
-
-            foreach (var ground in new[] { loco, carry })
-                Cond(ground.AddTransition(jStart), 0.1f, ("Airborne", AnimatorConditionMode.If));
-            Exit(jStart.AddTransition(jLoop), 0.85f, 0.15f);
-            Cond(jStart.AddTransition(jLand), 0.1f, ("Airborne", AnimatorConditionMode.IfNot));
-            Cond(jLoop.AddTransition(jLand), 0.1f, ("Airborne", AnimatorConditionMode.IfNot));
-            Cond(jLand.AddTransition(jStart), 0.1f, ("Airborne", AnimatorConditionMode.If));
-            Exit(jLand.AddTransition(loco), 0.45f, 0.25f);
-            Cond(loco.AddTransition(carry), 0.25f, ("Carry", AnimatorConditionMode.If));
-            Cond(carry.AddTransition(loco), 0.25f, ("Carry", AnimatorConditionMode.IfNot));
-            Cond(loco.AddTransition(swim), 0.3f, ("Swim", AnimatorConditionMode.If));
-            Cond(swim.AddTransition(loco), 0.3f, ("Swim", AnimatorConditionMode.IfNot));
-
-            // upper body: chop / punch / pick up over whatever the legs are doing
-            var mask = new AvatarMask { name = "SurvivorUpperBody" };
-            for (int p = 0; p < (int)AvatarMaskBodyPart.LastBodyPart; p++)
-            {
-                var part = (AvatarMaskBodyPart)p;
-                bool upper = part == AvatarMaskBodyPart.Body || part == AvatarMaskBodyPart.Head || part == AvatarMaskBodyPart.LeftArm ||
-                             part == AvatarMaskBodyPart.RightArm || part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers ||
-                             part == AvatarMaskBodyPart.LeftHandIK || part == AvatarMaskBodyPart.RightHandIK;
-                mask.SetHumanoidBodyPartActive(part, upper);
-            }
-            string maskPath = CharGen + "/SurvivorUpperBody.mask";
-            AssetDatabase.DeleteAsset(maskPath);
-            AssetDatabase.CreateAsset(mask, maskPath);
-            c.AddLayer("Actions");
-            var layers = c.layers;
-            layers[1].avatarMask = mask; layers[1].defaultWeight = 1f; layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
-            c.layers = layers;
-            var asm = c.layers[1].stateMachine;
-            var empty = asm.AddState("Empty");
-            asm.defaultState = empty;
-            foreach (var (trig, clip, speed) in new[] { ("Chop", "TreeChopping_Loop", 1.35f), ("Punch", "Punch_Jab", 1.2f), ("Pickup", "Farm_Harvest", 1.6f) })
-            {
-                var st = asm.AddState(trig); st.motion = Clip(clip); st.speed = speed;
-                var t = asm.AddAnyStateTransition(st);
-                t.canTransitionToSelf = true;                   // a new swing restarts the chop
-                Cond(t, 0.08f, (trig, AnimatorConditionMode.If));
-                Exit(st.AddTransition(empty), 0.92f, 0.2f);
-            }
-            AssetDatabase.SaveAssets();
-            return c;
-        }
-
-        static AnimatorState Tree(AnimatorController c, string name, params (string clip, float threshold)[] kids)
-        {
-            var st = c.CreateBlendTreeInController(name, out var tree, 0);
-            tree.blendType = BlendTreeType.Simple1D;
-            tree.blendParameter = "Speed";
-            tree.useAutomaticThresholds = false;
-            foreach (var (clip, th) in kids) tree.AddChild(Clip(clip), th);
-            return st;
-        }
-
-        static void Cond(AnimatorStateTransition t, float duration, params (string p, AnimatorConditionMode m)[] conds)
-        {
-            t.hasExitTime = false; t.duration = duration; t.hasFixedDuration = true;
-            foreach (var (p, m) in conds) t.AddCondition(m, 0f, p);
-        }
-
-        static void Exit(AnimatorStateTransition t, float exitTime, float duration)
-        {
-            t.hasExitTime = true; t.exitTime = exitTime; t.duration = duration; t.hasFixedDuration = true;
-        }
-
-        static Material CharMat(string name, Shader shader, string albedo, string normal, bool cutout, Color? tint = null, bool twoSided = false)
-        {
-            string path = Mats + "/" + name + ".mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
-            m.shader = shader;
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedo));
-            bool nrm = normal != null;
-            m.SetTexture("_BumpMap", nrm ? AssetDatabase.LoadAssetAtPath<Texture2D>(normal) : null);
-            m.SetFloat("_UseNormalMap", nrm ? 1f : 0f);
-            if (nrm) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
-            m.SetFloat("_AlphaClip", cutout ? 1f : 0f);
-            if (cutout) m.EnableKeyword("_ALPHATEST_ON"); else m.DisableKeyword("_ALPHATEST_ON");
-            m.SetFloat("_Cutoff", 0.5f);
-            m.SetFloat("_Cull", cutout || twoSided ? 0f : 2f);
-            m.SetColor("_BaseColor", tint ?? Color.white);
-            m.SetOverrideTag("RenderType", cutout ? "TransparentCutout" : "Opaque");
-            m.renderQueue = cutout ? 2450 : 2000;
-            EditorUtility.SetDirty(m);
-            return m;
         }
 
         // ================================================================== animals
@@ -595,9 +339,9 @@ namespace Wilds.EditorTools
             var animr = pc.GetComponent<Wilds.AvatarAnimator>();
             var old = new List<GameObject>();
             foreach (Transform ch in pc.transform)
-                if (ch.GetComponentInChildren<Animation>(true) != null || ch.name == "Survivor" || ch.name == "SurvivorHuman") old.Add(ch.gameObject);
+                if (ch.GetComponentInChildren<Animation>(true) != null || ch.name == "Survivor" || ch.name == "SurvivorHuman" || ch.name == "Survivalist") old.Add(ch.gameObject);
             foreach (var o in old) Object.DestroyImmediate(o);
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/SurvivorHuman.prefab");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterMovementTestSetup.VisualPrefab);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, pc.transform);
             inst.transform.localPosition = Vector3.zero; inst.transform.localRotation = Quaternion.identity;
             animr.animator = inst.GetComponentInChildren<Animator>();
