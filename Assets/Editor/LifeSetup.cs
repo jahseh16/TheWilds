@@ -255,7 +255,7 @@ namespace Wilds.EditorTools
                 {
                     // steps, axe, brush and pick-up: noisy, short and frequent -> ADPCM, no decoding while playing. The rest is Vorbis kept compressed;
                     // only the longest bed is streamed (each stream has a fixed ~200 KB buffer)
-                    loadType = hit ? AudioClipLoadType.DecompressOnLoad : name == "viento_pinos_loop" ? AudioClipLoadType.Streaming : AudioClipLoadType.CompressedInMemory,
+                    loadType = hit ? AudioClipLoadType.DecompressOnLoad : AudioClipLoadType.CompressedInMemory,
                     compressionFormat = hit ? AudioCompressionFormat.ADPCM : AudioCompressionFormat.Vorbis,
                     quality = loop ? 0.5f : 0.7f,
                     sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate,
@@ -288,9 +288,7 @@ namespace Wilds.EditorTools
         /// <summary>The recordings of 2027-01-01: steps, water, blows, voices, night. The steps are cut by Tools/audio_cortes.py.</summary>
         static void Voices(GameAudio ga)
         {
-            AudioClip[] Cuts(string name, int n) => Enumerable.Range(1, n).Select(i => New("Cortes/" + name + "_" + i.ToString("00"))).ToArray();
-            ga.dirt = ga.rock = Cuts("paso", 5); ga.run = Cuts("correr", 4); ga.puddle = Cuts("charco", 2);      // rock: provisional, played higher
-            ga.splash = New("General/chapuzon_02"); ga.stoneHit = New("General/golpe_seco_01"); ga.drink = New("Cortes/beber_01");
+            ga.drink = New("Cortes/beber_01");
             VoiceSet Set(string who, string tired) => new VoiceSet
             {
                 chop = New("Cortes/" + who.ToLowerInvariant() + "_esfuerzo_01"), tired = New($"Jugador/{who}/{tired}_01"), fear = New($"Jugador/{who}/{who.ToLowerInvariant()}_miedo_01"),
@@ -298,14 +296,14 @@ namespace Wilds.EditorTools
             };
             ga.man = Set("Hombre", "hombre_cansado"); ga.womanVoice = Set("Mujer", "mujer_cansada");
             ga.screams = new[] { New("Canibales/canibal_grito_lejano_01"), New("Canibales/canibal_grito_lejano_02") };
-            ga.farCry = New("Jugador/Mujer/mujer_llanto_cueva_01"); ga.suspense = New("Tension/suspenso_miedo_01"); ga.scare = New("Tension/suspenso_susto_01");
+            ga.farCry = New("Jugador/Mujer/mujer_llanto_cueva_01");
             ga.cannibalHurtMan = New("Canibales/canibal_h_dano_01"); ga.cannibalHurtWoman = New("Canibales/canibal_m_dano_01");
             ga.cannibalDeathMan = New("Canibales/canibal_h_muerte_01"); ga.cannibalDeathWoman = New("Canibales/canibal_m_muerte_01");
             ga.cannibalSteps = New("Canibales/canibal_pasos_01");
         }
 
-        /// <summary>Connects only those recordings to the "Audio" object and leaves everything else as it is.</summary>
-        [MenuItem("Wilds/Solo voces y pasos")]
+        /// <summary>Connects the retained survivor recordings to the Audio object.</summary>
+        [MenuItem("Wilds/Solo voces")]
         public static string ApplyVoices()
         {
             if (Application.isPlaying) return "Sal de Play primero.";
@@ -313,7 +311,6 @@ namespace Wilds.EditorTools
             int n = CannibalSetup.Audio();
             var ga = Object.FindFirstObjectByType<GameAudio>();
             Voices(ga);
-            ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5).Append(New("General/machete_madera_01")).ToArray();
             EditorUtility.SetDirty(ga); EditorSceneManager.MarkSceneDirty(ga.gameObject.scene);
             return n + " clips importados y conectados";
         }
@@ -322,30 +319,19 @@ namespace Wilds.EditorTools
         {
             var ga = Object.FindFirstObjectByType<GameAudio>();
             if (ga == null) ga = new GameObject("Audio").AddComponent<GameAudio>();
-            ga.wind = Clip("AMBIENTE/viento_pinos_loop"); ga.gusts = Clips("AMBIENTE/rafaga_ramas", 4); ga.branches = Clips("AMBIENTE/rama_cruje", 2);
-            ga.sea = Clip("AMBIENTE/olas_mar_loop"); ga.river = Clip("AMBIENTE/rio_loop"); ga.falls = Clip("AMBIENTE/cascada_loop");
-            ga.fire = Clip("AMBIENTE/fogata_loop"); ga.wading = Clip("PASOS/agua_pasos_loop");
-            ga.birds = Clips("AMBIENTE/pajaro", 13); ga.crickets = Clips("AMBIENTE/grillo", 9); ga.owl = Clip("AMBIENTE/buho");
-            ga.distant = new[] { "LEJANOS/lejano_criatura", "LEJANOS/lejano_lamento", "LEJANOS/lejano_rama", "LEJANOS/lejano_colimbo", "ANIMALES/zorro_grito" }.Select(Clip).ToArray();
-            ga.grass = Clips("PASOS/pasto", 4); Voices(ga);
-            ga.brushGrass = Clips("VEGETACION/roce_pasto", 5); ga.brushShrub = Clips("VEGETACION/roce_arbusto", 4);
-            ga.axeYoung = Clips("TALA_Y_MADERA/hacha_joven", 5).Append(New("General/machete_madera_01")).ToArray(); ga.crackYoung = Clips("TALA_Y_MADERA/crujido_joven", 2); ga.fallYoung = Clips("TALA_Y_MADERA/caida_joven", 2);
-            ga.axeThick = Clips("TALA_Y_MADERA/hacha_grueso", 5); ga.crackThick = Clips("TALA_Y_MADERA/crujido_grueso", 2); ga.fallThick = Clips("TALA_Y_MADERA/caida_gruesa", 2);
-            ga.logThud = Clip("TALA_Y_MADERA/tronco_golpe_suelo");
-            ga.pickWood = Clips("JUGADOR/recoger_madera", 3); ga.pickLeaves = Clips("JUGADOR/recoger_hojas", 2);
-            ga.foxScream = Clip("ANIMALES/zorro_grito"); ga.rabbitRustle = Clip("ANIMALES/conejo_hierba");
+            ga.sea = Clip("AMBIENTE/olas_mar_loop"); ga.river = Clip("AMBIENTE/rio_loop");
+            Voices(ga);
+            ga.fallYoung = Clips("TALA_Y_MADERA/caida_joven", 2);
+            ga.fallThick = Clips("TALA_Y_MADERA/caida_gruesa", 2);
             ga.timeOfDay = Object.FindFirstObjectByType<TimeOfDay>(); ga.trees = Object.FindFirstObjectByType<TreeField>();
-            ga.wildlife = Object.FindFirstObjectByType<WildlifeField>(); ga.build = Object.FindFirstObjectByType<BuildSystem>();
             ga.water = Object.FindFirstObjectByType<WildsWater>(); ga.sites = sites;
 
             var path = RiverSplineBuilder.ReadValleyPath(); var pts = new List<Vector3>();
             for (int i = 0; i < path.x.Length; i += 12) pts.Add(new Vector3(path.x[i], path.water[i], path.z[i]));
             for (int i = 0; i < path.sx.Length; i += 12) pts.Add(new Vector3(path.sx[i], path.swater[i], path.sz[i]));
             ga.riverPoints = pts.ToArray();
-            int fall = Enumerable.Range(0, path.x.Length - 12).OrderByDescending(i => path.water[i] - path.water[i + 12]).First() + 6;
-            ga.fallsPoint = new Vector3(path.x[fall], path.water[fall + 6] + 1f, path.z[fall]);
             EditorUtility.SetDirty(ga);
-            log.AppendLine($"Audio en escena: {pts.Count} puntos de río, cascada en {ga.fallsPoint}");
+            log.AppendLine($"Audio en escena: {pts.Count} puntos de río");
         }
 
         // ================================================================== fish

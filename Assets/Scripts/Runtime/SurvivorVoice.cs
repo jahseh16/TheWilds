@@ -42,7 +42,7 @@ namespace Wilds
                 if (!Speaking || fade > 0f) return false;
                 fade = HushSeconds; return true;
             }
-            if (clip == null || gain <= 0f || (Speaking && fade <= 0f && (cue < now || (cue == now && cue != VoiceCue.Hurt)))) return false;
+            if (src == null || clip == null || gain <= 0f || (Speaking && fade <= 0f && (cue < now || (cue == now && cue != VoiceCue.Hurt)))) return false;
             now = cue; level = volume * gain; fade = 0f;
             src.clip = clip; src.volume = level; src.spatialBlend = inHead ? 0f : 1f; src.pitch = UnityEngine.Random.Range(0.97f, 1.03f); src.Play();
             return true;
@@ -50,7 +50,7 @@ namespace Wilds
 
         void Update()
         {
-            if (fade <= 0f) return;
+            if (src == null || fade <= 0f) return;
             fade -= Time.deltaTime;
             if (fade > 0f) src.volume = level * (fade / HushSeconds);
             else { fade = 0f; src.Stop(); }
